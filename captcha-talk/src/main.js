@@ -84,7 +84,9 @@ function frame() {
   const key = s.scene + '.' + s.beat, tdur = TRANS_DUR[s.scene] || 0;
   const delay = (HDELAY[key] ?? .25) + (bt < 5 && s.beat === 0 && tdur > 0 ? tdur * .68 : 0);
   const ka = REDUCED ? 1 : ease(seg(bt, delay, delay + .5));
-  h1.textContent = s.h; sm.textContent = s.s;
+  // 「像人」不许断在两行（手机竖屏窄）：把这个词包进 nowrap，h1.textContent 仍与讲稿原文一致
+  if (h1.dataset.k !== s.h) { h1.dataset.k = s.h; const parts = s.h.split('「像人」'); h1.textContent = ''; parts.forEach((p, i) => { if (i) { const n = document.createElement('span'); n.style.whiteSpace = 'nowrap'; n.textContent = '「像人」'; h1.append(n); } h1.append(p); }); }
+  sm.textContent = s.s;
   hd.style.opacity = s.h || s.s ? ka : 0; hd.style.transform = `translateY(${(1 - ka) * 14}px)`;
   hd.className = 'hd ' + (w.ink === 'light' ? 'light' : 'dark') + (s.h ? '' : ' only-s') + (s.scene === 'sources' ? ' hide' : '');
 
@@ -132,6 +134,7 @@ addEventListener('keydown', e => {
 // 点：右侧七成下一步、左侧三成上一步；手指左右滑：往左滑下一步、往右滑上一步
 let downX = null;
 canvas.addEventListener('pointerdown', e => { downX = e.clientX; });
+canvas.addEventListener('pointercancel', () => { downX = null; });
 canvas.addEventListener('pointerup', e => {
   if (e.pointerType === 'mouse' && e.button !== 0) return;
   const dx = downX == null ? 0 : e.clientX - downX; downX = null;

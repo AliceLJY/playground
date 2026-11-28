@@ -1339,14 +1339,15 @@ function checkWorld() {
         }
       }
 
-      const lo = v3(-3.2, 3.3, 9.4 * port), hi = v3(-2.4, 24.5, 9.2 * port);
+      const px = W.port ? 2.4 : 0;   // 竖屏：镜头横移，让勾选框与「之后」标签都落在 390 宽以内
+      const lo = v3(-3.2 + px, 3.3, 9.4 * port), hi = v3(-2.4 + px, 24.5, 9.2 * port);
       const k2 = b === 1 ? easeInOutCubic(seg(t, 0, 2.0)) : 0;
       if (b === 0) {
-        cam.position.set(lerp(0, -3.2, tr), lerp(2.2, 3.3, tr), lerp(9.0, 9.4, tr) * port);
-        cam.lookAt(lerp(0, -2.6, tr), lerp(2.2, .1, tr), lerp(0, 1.8, tr));
+        cam.position.set(lerp(0, -3.2, tr) + px * tr, lerp(2.2, 3.3, tr), lerp(9.0, 9.4, tr) * port);
+        cam.lookAt(lerp(0, -2.6, tr) + px * tr, lerp(2.2, .1, tr), lerp(0, 1.8, tr));
       } else {
         cam.position.lerpVectors(lo, hi, k2);
-        cam.lookAt(lerp(-2.6, -3.4, k2), 0, lerp(1.8, 2.2, k2));
+        cam.lookAt(lerp(-2.6, -3.4, k2) + px, 0, lerp(1.8, 2.2, k2));
       }
     } else {
       // Beat 2：双赛道竞速（人类 4.2 秒 vs 机器人 1.4 秒直线激光！）
@@ -1612,13 +1613,13 @@ function labelWorld(widgetFn) {
       cam.lookAt(0, lerp(2.4, 1.65, k0), lerp(-1.7, .25, k0));
     } else if (b === 1) {
       const k1 = easeInOutCubic(seg(t, 0, 1.8));
-      cam.position.set(lerp(.2, -3.1, k1), lerp(2.35, 1.95, k1), lerp(8.9, 8.2, k1) * port);
+      cam.position.set(lerp(.2, W.port ? -1.2 : -3.1, k1), lerp(2.35, 1.95, k1), lerp(8.9, 8.2, k1) * (W.port ? lerp(2.45, 2.85, k1) : 1));
       cam.lookAt(lerp(0, .35, k1), lerp(1.65, 1.75, k1), .15);
     } else {
       const k2 = easeInOutCubic(seg(t, 0, 1.9));
       const imp = seg(t, 1.6, 1.95);
       const sh = imp > 0 && imp < 1 ? Math.sin(imp * 38) * (1 - imp) * .12 : 0;
-      cam.position.set(lerp(-3.1, 3.4, k2) + sh, lerp(1.95, 2.65, k2) + sh * .6, lerp(8.2, 8.6, k2) * port);
+      cam.position.set(lerp(W.port ? -1.2 : -3.1, W.port ? 1.6 : 3.4, k2) + sh, lerp(1.95, 2.65, k2) + sh * .6, lerp(8.2, 8.6, k2) * (W.port ? 2.85 : 1));
       cam.lookAt(lerp(.35, .65, k2), lerp(1.75, 1.55, k2), .1);
     }
     return { labels: [] };
@@ -1920,11 +1921,12 @@ function listWorld() {
       c.fillText(tt, 88, h / 2 + 2);
       caret(c, 92 + c.measureText(tt).width, 40, 94, o.t, '#0E9FC2');
       // 「你在这里」带瞄准角标
-      c.font = FONT(5, 42); c.fillStyle = o.hero > .3 ? '#0E9FC2' : '#7D8794';
+      const hf = W.port ? 62 : 42;   // 竖屏整条缩到 ~1/3，字要放大加深才看得清
+      c.font = FONT(5, hf); c.fillStyle = o.hero > .3 ? '#0E9FC2' : (W.port ? '#3A4350' : '#7D8794');
       c.textAlign = 'right'; c.fillText('你在这里', w - 74, h / 2 + 2);
       if (o.hero > .2) {
         c.strokeStyle = `rgba(14,159,194,${.75 * o.hero})`; c.lineWidth = 4;
-        c.strokeRect(w - 266, 48, 210, 80);
+        c.strokeRect(w - 74 - hf * 4 - 24, 48, hf * 4 + 42, 80);
       }
     }
     c.restore();
@@ -2011,7 +2013,7 @@ function listWorld() {
     cam.position.set(
       lerp(.08, .12, heroK) * cx + Math.sin(t * .25) * .02,
       lerp(-.06, -.20, heroK) - (W.port ? .12 : 0),
-      lerp(2.72 * port, 2.22 * port - closeK * .1 * port, heroK)
+      lerp(2.72 * port, (2.22 - closeK * .1) * (W.port ? 2.5 : port), heroK)
     );
     cam.lookAt(lerp(.08, .12, heroK) * cx, lerp(-.06, -.21, heroK) - (W.port ? .12 : 0), 0);
     return { labels: [] };
@@ -2142,7 +2144,7 @@ function closeShellWorld() {
     drawEnhancedPage(page, o);
     W.pmap.needsUpdate = true;
     S.background.set('#EEF0F2');
-    const pad = 1 + endTilt * 2.5;
+    const pad = W.aspect < 1 ? 1 - (endTilt / .021) * .06 : 1 + endTilt * 2.5;   // 竖屏框已占 93% 宽，不再放大，反而略退，让选框手柄留在屏内
     plane.scale.set(W.aspect * pad, pad, 1);
     cam.position.set(0, 0, DIST);
     cam.lookAt(0, 0, 0);

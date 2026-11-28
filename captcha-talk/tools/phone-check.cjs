@@ -39,6 +39,20 @@ const fs = require('fs');
   const before = await idx();
   await page.evaluate(() => { const c = document.getElementById('stage'); const ev = (t, x) => c.dispatchEvent(new PointerEvent(t, { clientX: x, clientY: 330, pointerType: 'touch', bubbles: true })); ev('pointerdown', 330); ev('pointerup', 120); });
   await page.waitForTimeout(300); if ((await idx()) !== before + 1) fails.push('往左滑没有翻到下一步');
+  // 5. 真实触摸序列（CDP Input.dispatchTouchEvent）：左滑、右滑、点按都要能翻页。
+  //    上面第 4 项用合成 PointerEvent，测不出 touch-action 让浏览器抢走手势、只发 pointercancel 的问题（2026-11-29 复核发现）。
+  const cdp = await ctx.newCDPSession(page);
+  const touch = async pts => { // pts: [[x,y],...]，第一点 touchStart，最后一点 touchEnd
+    await cdp.send('Input.dispatchTouchEvent', { type: 'touchStart', touchPoints: [{ x: pts[0][0], y: pts[0][1] }] });
+    for (const q of pts.slice(1)) { await page.waitForTimeout(16); await cdp.send('Input.dispatchTouchEvent', { type: 'touchMove', touchPoints: [{ x: q[0], y: q[1] }] }); }
+    await cdp.send('Input.dispatchTouchEvent', { type: 'touchEnd', touchPoints: [] }); await page.waitForTimeout(350);
+  };
+  const lerpPts = (a, b, k = 8) => Array.from({ length: k + 1 }, (_, i) => [a[0] + (b[0] - a[0]) * i / k, a[1] + (b[1] - a[1]) * i / k]);
+  await page.evaluate(() => window.__talk.go(3)); await page.waitForTimeout(300);
+  let a = await idx(); await touch(lerpPts([300, 330], [90, 330])); let z = await idx(); if (z !== a + 1) fails.push(`真实触摸左滑：第 ${a} 步滑后在第 ${z} 步（应为 ${a + 1}）`);
+  a = await idx(); await touch(lerpPts([90, 330], [300, 330])); z = await idx(); if (z !== a - 1) fails.push(`真实触摸右滑：第 ${a} 步滑后在第 ${z} 步（应为 ${a - 1}）`);
+  a = await idx(); await touch([[330, 330]]); z = await idx(); if (z !== a + 1) fails.push(`真实触摸点右侧：第 ${a} 步点后在第 ${z} 步（应为 ${a + 1}）`);
+  a = await idx(); await touch([[40, 330]]); z = await idx(); if (z !== a - 1) fails.push(`真实触摸点左侧：第 ${a} 步点后在第 ${z} 步（应为 ${a - 1}）`);
   console.log(`steps ${n}  errors ${errors.length}  fails ${fails.length}`); fails.forEach(f => console.log('  fail:', f)); errors.slice(0, 3).forEach(e => console.log('  error:', e));
   await browser.close(); process.exit(fails.length || errors.length ? 1 : 0);
 })().catch(e => { console.error('ERR', e.message); process.exit(2); });

@@ -29,7 +29,7 @@ export class Page {
     for (let x = (LW / 2) % 60; x < LW; x += 60) { c.beginPath(); c.moveTo(x, 0); c.lineTo(x, LH); c.stroke(); }
     for (let y = (LH / 2) % 60; y < LH; y += 60) { c.beginPath(); c.moveTo(0, y); c.lineTo(LW, y); c.stroke(); }
     // 第一场盖过的章留在纸上（损伤只累积）
-    if (o.stamp99) stamp(c, g.cx + 330, g.wy - 250, '99.8%', 70, 1, .16);
+    if (o.stamp99) stamp(c, Math.min(g.cx + 330, LW - 130), g.wy - 250, '99.8%', 70, 1, .16);
     // 抬头那行字
     const head = o.header ?? HEADER;
     c.font = FONT(5, 40); c.fillStyle = C.ink; c.textBaseline = 'middle';
