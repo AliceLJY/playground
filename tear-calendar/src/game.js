@@ -336,7 +336,7 @@ const sound=(()=>{
     const g=ctx.createGain();g.gain.setValueAtTime(0,t);g.gain.linearRampToValueAtTime(peak,t+0.003);g.gain.exponentialRampToValueAtTime(0.0008,t+dur);
     src.connect(bp).connect(hp).connect(g).connect(ctx.destination);src.start(t,rnd()*0.8);src.stop(t+dur+0.02);}
   S.rip=load=>{const p=0.18+0.22*Math.min(1,load/2);burst(1600+rnd()*2600,0.8,0.04+rnd()*0.05,p,0.94+rnd()*0.12);burst(5200,1.5,0.012,p*0.6);
-    if(navigator.vibrate)try{navigator.vibrate(6);}catch(e){}};
+    if(navigator.vibrate)try{navigator.vibrate(20);}catch(e){}};
   S.free=()=>burst(1300,0.5,0.16,0.3,0.9);
   S.rustle=v=>{if(rus&&ctx)rus.gain.setTargetAtTime(S.on?Math.min(0.06,v*0.03):0,ctx.currentTime,0.05);};
   return S;

@@ -171,7 +171,7 @@ const bubble={text:'',t:0,lookShown:false};
 function layout(){
   VW=window.innerWidth;VH=window.innerHeight;DPR=Math.min(2,window.devicePixelRatio||1);
   for(const c of [bg,gl_c,fx]){c.width=Math.round(VW*DPR);c.height=Math.round(VH*DPR);c.style.width=VW+'px';c.style.height=VH+'px';}
-  cw=Math.min(VW*0.98,(VH-250)*AT,760);ch=cw/AT;
+  cw=Math.min(VW*0.86,(VH-250)*AT,760);ch=cw/AT;
   ox=(VW-cw)/2;oy=Math.min(Math.max(96,(VH-ch)*0.5),VH-150-K.floor*ch);
   hand.w=Math.min(64,VW*0.17);hand.h=hand.w*1.15;hand.x=14;hand.y=12;hand.path=handPath(hand.w,hand.h);
   paintBg();
@@ -309,7 +309,7 @@ function animate(dt,t){
   if(cat.look&&st!=='bite'&&st!=='lick'){tailAng=0.22*Math.sin(t*4.4);tailTip=0.3*Math.sin(t*4.4-0.8);twitch=0.6;}
   if(asleep){headRot=0;breath=3.2*Math.sin(t*1.5);tailAng=0.02*Math.sin(t*0.5);tailTip=finger?0.25*Math.sin(t*7):0.03*Math.sin(t*0.7);   // slow deep breaths; the tip flicks when touched
     M.dream-=dt;if(M.dream<=0&&!finger){M.dream=5+Math.random()*5;M.dreamT=0.45;}if(M.dreamT>0){M.dreamT-=dt;twitch=1.4;tailTip=0.3*Math.sin(t*20);}}   // a little twitch in her dream
-  if(st==='warn'){crouch=standing?9:0;twitch=1.3;headRot=-0.04;const w=Math.sin(t*10.5);tailAng=0.38*w*Math.abs(w);tailTip=0.35*Math.sin(t*10.5-1.1);}
+  if(st==='warn'){crouch=standing?9:0;twitch=1.3;headRot=-0.04;const w=Math.sin(t*10.5);tailAng=0.32*w*Math.abs(w);tailTip=0.35*Math.sin(t*10.5-1.1);}
   if(st==='bite'){const nk=K.neckPivot,dx=(lastFinger.x-nk[0])*AT,dy=lastFinger.y-nk[1],m=Math.hypot(dx,dy)||1,reach=Math.min(0.028,m*0.3),ph=Math.min(1,cat.stateT/0.15);
     headOff=[dx/m*reach*ph/AT,dy/m*reach*ph];headRot=standing?-0.1*Math.sign(dy)*ph:0;crouch=standing?6:0;tailAng=0.3*Math.sin(t*12);}
   if(st==='lick'){headRot=-0.05;tailAng=0.06*Math.sin(t*2);}
