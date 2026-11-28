@@ -211,7 +211,8 @@ function paintBed(){
   // a few soft folds
   for(let k=0;k<5;k++){const y=ey+(0.15+k*0.19)*(h-ey),sg=bx.createLinearGradient(0,y-30*DPR,0,y+30*DPR);sg.addColorStop(0,'rgba(120,90,60,0)');sg.addColorStop(0.5,'rgba(120,90,60,0.08)');sg.addColorStop(1,'rgba(255,250,240,0.10)');
     bx.fillStyle=sg;bx.beginPath();bx.moveTo(0,y-30*DPR);bx.bezierCurveTo(w*0.3,y-60*DPR,w*0.7,y+40*DPR,w,y-10*DPR);bx.lineTo(w,y+50*DPR);bx.bezierCurveTo(w*0.7,y+90*DPR,w*0.3,y-10*DPR,0,y+30*DPR);bx.fill();}
-  bx.fillStyle='rgba(150,110,70,0.25)';bx.fillRect(0,ey,w,2*DPR);
+  // soft seam where the wall meets the fleece: a faint shade that fades into the rug, no hard line
+  {const sh=bx.createLinearGradient(0,ey-6*DPR,0,ey+16*DPR);sh.addColorStop(0,'rgba(150,110,70,0)');sh.addColorStop(0.3,'rgba(150,110,70,0.13)');sh.addColorStop(1,'rgba(150,110,70,0)');bx.fillStyle=sh;bx.fillRect(0,ey-6*DPR,w,22*DPR);}
   room=bx.getImageData(0,0,w,h);
 }
 
@@ -378,7 +379,7 @@ function drawFx(t){
     for(let i=0;i<3;i++){const r=ch*(0.05+i*0.025+0.006*Math.sin(t*7.5));c.beginPath();c.arc(x,y,r,Math.PI*0.55,Math.PI*0.95);c.stroke();}}
   const zz=S.cat.state==='sleep';
   const bt=bubble.t>0?bubble.text:M.purr>0.55?(zz?'呼噜……Zzz':'呼噜呼噜'):zz?'Zzz':'';
-  if(bt){const [x,y]=tToCss(K.neckPivot[0]-0.08,K.neckPivot[1]-0.36);drawBubble(c,bt,Math.max(60,Math.min(VW-60,x)),Math.max(hand.y+hand.h+24,y),bubble.t>0?Math.min(1,bubble.t*3):zz&&M.purr<0.55?0.55+0.2*Math.sin(t*1.5):0.55+0.45*M.purr);}
+  if(bt){const [x,y]=tToCss(K.neckPivot[0]-0.08,K.neckPivot[1]-0.36);drawBubble(c,bt,Math.max(60,Math.min(VW-60,x)),Math.max(hand.y+hand.h+24,y-(zz?8:0)),bubble.t>0?Math.min(1,bubble.t*3):zz&&M.purr<0.55?0.55+0.2*Math.sin(t*1.5):0.55+0.45*M.purr);}
   for(const p of P){c.save();c.translate(p.x,p.y);c.rotate(p.a);c.globalAlpha=p.phase==='off'?Math.max(0,1-p.t/2.4):1;
     c.strokeStyle='rgba(90,45,15,0.35)';c.lineWidth=2.6;c.beginPath();c.moveTo(-p.len/2,0);c.quadraticCurveTo(0,p.bend*p.len,p.len/2,0);c.stroke();
     c.strokeStyle=p.col;c.lineWidth=1.5;c.beginPath();c.moveTo(-p.len/2,0);c.quadraticCurveTo(0,p.bend*p.len,p.len/2,0);c.stroke();c.restore();}
