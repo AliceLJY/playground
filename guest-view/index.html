@@ -42,7 +42,7 @@ function __boot(buf) {
     if (data) return Promise.resolve(data);
     return fetch('data.bin').then(function (r) {
       if (!r.ok) throw new Error('net');
-      var total = +r.headers.get('content-length') || 6489815, got = 0, parts = [], rd = r.body && r.body.getReader ? r.body.getReader() : null;
+      var total = +r.headers.get('content-length') || 7988614, got = 0, parts = [], rd = r.body && r.body.getReader ? r.body.getReader() : null;
       if (!rd) return r.arrayBuffer();
       return (function pump() { return rd.read().then(function (x) { if (x.done) { var u = new Uint8Array(got), o = 0; parts.forEach(function (p) { u.set(p, o); o += p.length; }); return u.buffer; } parts.push(x.value); got += x.value.length; msg.textContent = '正在载入 ' + Math.min(99, Math.round(got / total * 100)) + '%'; return pump(); }); })();
     }).then(function (b) { data = b; return b; });
