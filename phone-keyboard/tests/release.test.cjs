@@ -79,7 +79,7 @@ test('3 CI 与打包脚本编译、运行的是同一组纯 Java 文件；所有
 });
 
 const javac = spawnSync('javac', ['-version'], { encoding: 'utf8' });
-test('4 按键状态机边界（tests/KeyStateEdgeTest.java）', { skip: javac.error ? '没有 javac：用 KeyStateEdgeTest.java 开头注释里的两行命令单独跑' : false }, () => {
+test('4 按键状态机边界（tests/KeyStateEdgeTest.java）', { skip: (javac.error || javac.status !== 0) ? '没有可用的 javac（macOS 没装 JDK 时 /usr/bin/javac 只是个会报错的占位程序）：用 KeyStateEdgeTest.java 开头注释里的两行命令单独跑' : false }, () => {
   const out = fs.mkdtempSync(path.join(os.tmpdir(), 'pk-edge-'));
   try {
     const c = spawnSync('javac', ['-encoding', 'UTF-8', '-d', out, 'src/com/alice/phonekb/Layout.java', 'src/com/alice/phonekb/KeyState.java', 'tests/KeyStateEdgeTest.java'], { cwd: DIR, encoding: 'utf8' });
