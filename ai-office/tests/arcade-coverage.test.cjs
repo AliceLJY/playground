@@ -15,6 +15,7 @@ const NOT_A_WORK={
   'interaction-lab':'交互实验的规格与提示词，没有可玩页面',
   'shadow-gong-flow':'旧版跳转页，已并入 shadow-gong',
   'covers':'首页图墙的封面图',
+  'guest-view':'凭口令看的受邀页面，有意不上首页也不进办公室',
 };
 
 test('every playground work has an entry in the pixel office',()=>{
