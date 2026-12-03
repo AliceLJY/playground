@@ -1,0 +1,75 @@
+<!doctype html>
+<html lang="zh-CN">
+<head>
+<meta http-equiv="Content-Security-Policy" content="default-src 'none'; script-src 'unsafe-inline' blob:; style-src 'unsafe-inline'; img-src data: blob:; connect-src 'self' data: blob:; font-src data:; object-src 'none'; base-uri 'none'; form-action 'none'">
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1,maximum-scale=1,user-scalable=no,viewport-fit=cover">
+<meta name="robots" content="noindex,nofollow,noarchive">
+<meta name="referrer" content="no-referrer">
+<link rel="icon" href="data:,">
+<title>受邀参观</title>
+<style id="gs">
+html,body{margin:0;height:100%;background:#17322a;color:#f3e3b7;font-family:-apple-system,"PingFang SC","Helvetica Neue","Microsoft YaHei",sans-serif}
+#gate{position:fixed;inset:0;display:flex;align-items:center;justify-content:center;padding:24px}
+#box{width:100%;max-width:340px;text-align:center}
+#gate h1{font:700 26px/1.4 "Songti SC","STSong",serif;margin:0 0 6px;letter-spacing:4px}
+#gate p{margin:0 0 22px;font-size:14px;color:#b9c9bd}
+#gate input{width:100%;height:50px;border-radius:10px;border:1px solid #5d7a6c;background:#0f251e;color:#fff;font-size:17px;text-align:center;outline:none;box-sizing:border-box}
+#gate input:focus{border-color:#d8612c}
+#gate button{width:100%;height:50px;margin-top:12px;border:0;border-radius:10px;background:#d8612c;color:#fff;font-size:17px;font-weight:600}
+#gate button:disabled{opacity:.6}
+#msg{min-height:22px;margin-top:14px;font-size:14px;color:#f0b9a0}
+</style>
+</head>
+<body>
+<div id="gate"><div id="box"><h1>受邀参观</h1><p>请输入邀请口令</p>
+<input id="pw" type="password" autocomplete="off" autocapitalize="off" spellcheck="false" aria-label="邀请口令" placeholder="口令">
+<button id="go">进入</button><div id="msg" role="status"></div></div></div>
+<script>
+// 解包并启动：包格式 = "JHP1" + 头长(u32 LE) + 头(JSON) + 数据。头里记着脚本和每个素材的位置。
+function __boot(buf) {
+  const u8 = new Uint8Array(buf);
+  if (String.fromCharCode(u8[0], u8[1], u8[2], u8[3]) !== 'JHP1') throw new Error('bad pack');
+  const hl = new DataView(buf).getUint32(4, true), head = JSON.parse(new TextDecoder().decode(u8.subarray(8, 8 + hl))), base = 8 + hl;
+  window.__ASSETS = {};
+  for (const k in head.assets) { const [o, l, t] = head.assets[k]; window.__ASSETS[k] = URL.createObjectURL(new Blob([u8.subarray(base + o, base + o + l)], { type: t })); }
+  const s = document.createElement('script'); s.textContent = new TextDecoder().decode(u8.subarray(base + head.js[0], base + head.js[0] + head.js[1])); document.body.appendChild(s);
+}
+
+(function () {
+  var ITER = 400000, pw = document.getElementById('pw'), go = document.getElementById('go'), msg = document.getElementById('msg'), data = null;
+  function fetchData() {
+    if (data) return Promise.resolve(data);
+    return fetch('data.bin').then(function (r) {
+      if (!r.ok) throw new Error('net');
+      var total = +r.headers.get('content-length') || 6482836, got = 0, parts = [], rd = r.body && r.body.getReader ? r.body.getReader() : null;
+      if (!rd) return r.arrayBuffer();
+      return (function pump() { return rd.read().then(function (x) { if (x.done) { var u = new Uint8Array(got), o = 0; parts.forEach(function (p) { u.set(p, o); o += p.length; }); return u.buffer; } parts.push(x.value); got += x.value.length; msg.textContent = '正在载入 ' + Math.min(99, Math.round(got / total * 100)) + '%'; return pump(); }); })();
+    }).then(function (b) { data = b; return b; });
+  }
+  function open(pass) {
+    go.disabled = true; msg.textContent = '正在载入…';
+    return fetchData().then(function (buf) {
+      msg.textContent = '正在核对口令…'; var u = new Uint8Array(buf);
+      return crypto.subtle.importKey('raw', new TextEncoder().encode(pass), 'PBKDF2', false, ['deriveKey']).then(function (k) {
+        return crypto.subtle.deriveKey({ name: 'PBKDF2', salt: u.subarray(0, 16), iterations: ITER, hash: 'SHA-256' }, k, { name: 'AES-GCM', length: 256 }, false, ['decrypt']);
+      }).then(function (key) { return crypto.subtle.decrypt({ name: 'AES-GCM', iv: u.subarray(16, 28) }, key, u.subarray(28)); });
+    }).then(function (plain) {
+      try { sessionStorage.setItem('k', pass); } catch (e) {}
+      if (location.hash) history.replaceState(null, '', location.pathname + location.search);
+      document.getElementById('gate').remove(); document.getElementById('gs').remove(); document.title = '三维参观'; document.body.style.background = '#dfe5e6'; __boot(plain);
+    }).catch(function (e) {
+      go.disabled = false; try { sessionStorage.removeItem('k'); } catch (x) {}
+      msg.textContent = e && e.message === 'net' ? '网络不通，稍后再试' : (e && e.name === 'OperationError' ? '口令不对，再核对一下' : '打不开：' + (e && e.message || e));
+    });
+  }
+  go.onclick = function () { if (pw.value) open(pw.value.trim()); };
+  pw.onkeydown = function (e) { if (e.key === 'Enter') go.onclick(); };
+  if (!window.crypto || !crypto.subtle) { msg.textContent = '这个浏览器打不开，请换系统自带浏览器或微信里打开'; go.disabled = true; return; }
+  var h = decodeURIComponent((location.hash || '').replace(/^#/, '')), saved = null; try { saved = sessionStorage.getItem('k'); } catch (e) {}
+  if (h) open(h); else if (saved) open(saved); else pw.focus();
+  addEventListener('hashchange', function () { var x = decodeURIComponent((location.hash || '').replace(/^#/, '')); if (x && document.getElementById('gate')) open(x); });
+})();
+</script>
+</body>
+</html>

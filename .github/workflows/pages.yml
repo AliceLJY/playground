@@ -856,6 +856,15 @@ jobs:
           mkdir -p ../_site/dino-craft
           cp dist/index.html ../_site/dino-craft/index.html
 
+      - name: Copy guest view
+        run: |
+          # 受邀参观页：口令页加一份加密数据，不上首页；源文件与口令不在本仓。口令页里不许出现内容文字，也不许加载站外资源
+          test -s guest-view/data.bin
+          ! grep -Eq 'https?://' guest-view/index.html
+          grep -q "default-src 'none'" guest-view/index.html
+          mkdir -p _site/guest-view
+          cp guest-view/index.html guest-view/data.bin _site/guest-view/
+
       - name: Show what will be published
         run: find _site -type f | sort
 
