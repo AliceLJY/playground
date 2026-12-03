@@ -862,8 +862,11 @@ jobs:
           test -s guest-view/data.bin
           ! grep -Eq 'https?://' guest-view/index.html
           grep -q "default-src 'none'" guest-view/index.html
-          mkdir -p _site/guest-view
+          mkdir -p _site/guest-view/p
           cp guest-view/index.html guest-view/data.bin _site/guest-view/
+          # 各落脚点的加密全景（每点 h、m 两档），页面按需取；钥匙在 data.bin 里
+          test "$(ls guest-view/p/*.bin | wc -l)" -ge 2
+          cp guest-view/p/*.bin _site/guest-view/p/
 
       - name: Show what will be published
         run: find _site -type f | sort
