@@ -296,6 +296,14 @@ jobs:
           node --test tests/*.test.cjs
           node tools/build.mjs
 
+      - name: Check Floorplan, Nanchan Temple, Sandworm and Phone Keyboard tests
+        run: |
+          # 这四个作品的 node:test 用例。写成一步、不设 working-directory：
+          # phone-keyboard/tests/release.test.cjs 会读本文件里第一处 working-directory: phone-keyboard 的步骤
+          for d in floorplan nanchan-temple sandworm phone-keyboard; do
+            (cd "$d" && node --test tests/*.test.cjs)
+          done
+
       - name: Assemble _site
         run: |
           mkdir -p _site/aju _site/shanhe _site/xiaoju-racing _site/rooftop-splash
