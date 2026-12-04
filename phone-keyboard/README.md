@@ -1,6 +1,6 @@
 # Phone Keyboard · OPPO Find N6 edition
 
-**Download**: [phone-keyboard-v0.4.apk](https://github.com/AliceLJY/playground/releases/download/phone-keyboard-v0.4/phone-keyboard-v0.4.apk) (25 KB, Android 10+). The layout is tuned for the Find N6's square inner screen; other Android phones work only if the system keeps `BluetoothHidDevice` enabled.
+**Download**: [phone-keyboard-v0.5.apk](https://github.com/AliceLJY/playground/releases/download/phone-keyboard-v0.5/phone-keyboard-v0.5.apk) (25 KB, Android 10+). The layout is tuned for the Find N6's square inner screen; other Android phones work only if the system keeps `BluetoothHidDevice` enabled.
 
 Turns an Android phone into a Bluetooth keyboard for an iPad, so you can leave the hardware keyboard at home.
 

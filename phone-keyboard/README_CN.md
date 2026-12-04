@@ -2,7 +2,7 @@
 
 把安卓手机变成一把蓝牙键盘加触控板，给 iPad 用。出门不用再带妙控键盘。布局按 Find N6 展开的方屏排的。
 
-**下载**：[phone-keyboard-v0.4.apk](https://github.com/AliceLJY/playground/releases/download/phone-keyboard-v0.4/phone-keyboard-v0.4.apk)（25 KB，安卓 10+）· 介绍页 <https://aliceljy.github.io/playground/phone-keyboard/>
+**下载**：[phone-keyboard-v0.5.apk](https://github.com/AliceLJY/playground/releases/download/phone-keyboard-v0.5/phone-keyboard-v0.5.apk)（25 KB，安卓 10+）· 介绍页 <https://aliceljy.github.io/playground/phone-keyboard/>
 
 其他安卓手机也能装，但手机系统得支持「模拟蓝牙键盘」（`BluetoothHidDevice`），部分品牌的系统把它关掉了。
 
