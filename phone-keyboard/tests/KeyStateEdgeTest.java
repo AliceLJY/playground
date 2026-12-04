@@ -85,20 +85,29 @@ public class KeyStateEdgeTest {
         s.down(1, cmd); s.up(1); s.down(1, cmd); s.up(1);
         check(s.latched() == Layout.MOD_SHIFT, "⌘ 点两下（锁上又取消）不影响已锁的 ⇧");
 
-        // 7. 【疑似问题，钉住现状】锁住 ⇧ 后点快捷键「复制」/「中/英」：锁住的 ⇧ 也被带上。
-        //    KeyState.modifiers() 的注释说锁住的修饰键「只在有普通键按下时才带上」，但判断写的是「不是修饰键」，
-        //    组合键（KIND_COMBO）也算了进去：复制发成 ⌘⇧C、中/英发成 Ctrl+Shift+Space。
-        //    修好后这两条会报「像是修好了」，请改成正向断言（⌘C = 08、Ctrl+Space = 01）。
-        for (String[] c : new String[][]{{"复制", "08", "0A", "06"}, {"中/英", "01", "03", "2C"}}) {
+        // 7. 锁住 ⇧ 后点快捷按钮「复制」/「中/英」：不带锁住的 ⇧（复制 = ⌘C，中/英 = Ctrl+Space），
+        //    锁也不被这一下用掉，接着按字母仍是大写，按完才清。2026-12-04 修：以前 KIND_COMBO 被当成普通键。
+        for (String[] c : new String[][]{{"复制", "08", "06"}, {"中/英", "01", "2C"}}) {
             Layout.Key combo = c[0].equals("复制") ? key(Layout.TOOLS.keys(), c[0]) : key(c[0]);
             s = new KeyState();
             s.down(0, shift); s.up(0);
             s.down(1, combo);
             String mod = String.format("%02X", s.report()[0]), use = String.format("%02X", s.report()[2]);
-            if (mod.equals(c[1])) check(false, "[钉住] 锁 ⇧ 后点" + c[0] + " 只发 " + c[1] + "：问题像是修好了，请把这条改成正向断言");
-            else check(mod.equals(c[2]) && use.equals(c[3]), "[钉住] 锁 ⇧ 后点" + c[0] + " 仍多带 Shift（修饰位 " + mod + "，键 " + use + "；应为 " + c[1] + "）");
+            check(mod.equals(c[1]) && use.equals(c[2]), "锁 ⇧ 后点" + c[0] + " 只发修饰位 " + c[1] + "、键 " + c[2] + "（实际 " + mod + " / " + use + "）");
             s.up(1);
+            check(s.latched() == Layout.MOD_SHIFT, "点完" + c[0] + "，锁住的 ⇧ 还在");
+            s.down(2, key("a"));
+            check(s.report()[0] == Layout.MOD_SHIFT && s.report()[2] == 0x04, "接着按 a 仍是 Shift+a");
+            s.up(2);
+            check(s.latched() == 0, "按完 a，锁清掉");
         }
+
+        // 8. 手指按着 ⇧ 再点「复制」：按着的照发（⌘⇧C），这是用户自己要的组合
+        s = new KeyState();
+        s.down(0, shift);
+        s.down(1, key(Layout.TOOLS.keys(), "复制"));
+        check(s.report()[0] == 0x0A && s.report()[2] == 0x06, "按着 ⇧ 点复制 → ⌘⇧C");
+        s.up(1); s.up(0);
 
         System.out.println(fails == 0 ? "ALL PASS" : fails + " FAILED");
         System.exit(fails == 0 ? 0 : 1);

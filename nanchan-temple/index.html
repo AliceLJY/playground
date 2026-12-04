@@ -1272,8 +1272,9 @@ function setFen(value) {
   chip("column").textContent = `${Math.round(c.column)} 分 = ${(cmOf(c.column) / 100).toFixed(2)} m`;
   chip("eave").textContent = `${Math.round(c.eave)} 分 = ${(cmOf(c.eave) / 100).toFixed(2)} m · 示意`;
   chip("ju").textContent = `${c.ju} 分 = ${(cmOf(c.ju) / 100).toFixed(2)} m · 1:${c.ratio.toFixed(2)}`;
-  const step = review ? STEPS.find(s=>s.id===review) : STEPS[Math.max(0, done - 1)];
-  if (done > 0) say(sayFor(step.id));
+  // 一步正在动时 done 还没加 1，读数要跟着正在搭的这一步，而不是上一步
+  const step = review ? STEPS.find(s=>s.id===review) : STEPS[busy ? done : Math.max(0, done - 1)];
+  if (done > 0 || busy) say(sayFor(step.id));
 }
 fenInput.addEventListener("input", () => setFen(fenInput.value));
 

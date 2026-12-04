@@ -88,9 +88,9 @@ test('9 键盘：空格/回车/→ 走下一步，Esc/Home 从头来；分值滑
   assert.equal(p.get('[data-fen-note]').textContent, '推算（张荣 2022）');
 });
 
-// 疑似问题：一步正在动的时候拖分值滑杆，右下读数会换成「上一步」的读数（live.js setFen 里用的是 STEPS[done-1]，
-// done 要等这一步动画结束才加 1）。这里钉住现状：读数确实是上一步的。修好后这条会红，届时改成断言等于当前这步。
-test('10 已知问题（钉住）：动画中拖分值滑杆，读数跳成上一步的', async () => {
+// 一步正在动的时候拖分值滑杆：读数跟着正在搭的这一步重算（done 要等动画结束才加 1，
+// setFen 以前拿 STEPS[done-1]，读数会跳回上一步；2026-12-04 修）。
+test('10 动画中拖分值滑杆，读数仍是正在搭的这一步', async () => {
   const M = await model();
   const p = open();
   for (let i = 0; i < 3; i++) { p.nc.press(i); p.settle(); }
@@ -98,7 +98,16 @@ test('10 已知问题（钉住）：动画中拖分值滑杆，读数跳成上�
   assert.equal(p.nc.state().busy, true);
   assert.equal(p.readout(), M.STEPS[3].say(16.5), '前提：按下后读数是斗栱的');
   p.nc.setFen(17);
-  const now = p.readout();
-  assert.notEqual(now, M.STEPS[3].say(17), '读数已是「斗栱」17 mm 的了：问题像是修好了，请把这条改成正向断言');
-  assert.equal(now, M.STEPS[2].say(17), `读数既不是斗栱的也不是阑额的：${now}`);
+  assert.equal(p.readout(), M.STEPS[3].say(17), '动画中改分值，读数应是斗栱 17 mm 的');
+  p.settle();
+  assert.equal(p.readout(), M.STEPS[3].say(17), '这一步结束后读数不变');
+});
+
+test('10b 第一步还在动时拖分值滑杆，读数是第一步的，不留在空地', async () => {
+  const M = await model();
+  const p = open();
+  p.nc.press(0);
+  assert.equal(p.nc.state().busy, true);
+  p.nc.setFen(17);
+  assert.equal(p.readout(), M.STEPS[0].say(17));
 });

@@ -26,8 +26,8 @@ public final class KeyState {
 
     public void up(int pointer) {
         Layout.Key key = held.remove(pointer);
-        if (key != null && key.kind != Layout.KIND_MODIFIER) {
-            latched = 0;             // 用过一次就清
+        if (key != null && key.kind == Layout.KIND_NORMAL) {
+            latched = 0;             // 用过一次就清；快捷按钮没用到锁住的修饰键，不清
         }
     }
 
@@ -54,11 +54,12 @@ public final class KeyState {
     /**
      * 发给 iPad 的修饰位：手指按着的照发；点一下锁住的，只在有普通键按下时才带上。
      * 否则单点一下 ⇧ 会被 iPad 拼音当成「单按 Shift 切中英」。
+     * 快捷按钮（复制、中/英这类 KIND_COMBO）自带修饰位，不算普通键：锁住 ⇧ 后点「复制」仍是 ⌘C。
      */
     public int modifiers() {
         int m = heldModifiers();
         for (Layout.Key k : held.values()) {
-            if (k.kind != Layout.KIND_MODIFIER) { m |= latched; break; }
+            if (k.kind == Layout.KIND_NORMAL) { m |= latched; break; }
         }
         return m;
     }
