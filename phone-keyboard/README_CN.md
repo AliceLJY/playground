@@ -33,7 +33,7 @@ Android 9+ 自带 `BluetoothHidDevice`，App 注册成标准启动键盘（报�
 
 ## 发版
 
-`bash tools/build.sh` 出包，改 `AndroidManifest.xml` 的 `versionCode` / `versionName`，再 `gh release create phone-keyboard-v<版本> build/phone-keyboard.apk#phone-keyboard-v<版本>.apk`，介绍页与 README 的下载链接跟着改。签名钥匙不在仓库里（另有离线备份），换了钥匙已安装的人只能卸载重装。
+先改 `AndroidManifest.xml` 的 `versionCode` / `versionName`，再 `bash tools/build.sh` 出包，把 `build/phone-keyboard.apk` 复制成 `phone-keyboard-v<版本>.apk` 后 `gh release create phone-keyboard-v<版本> phone-keyboard-v<版本>.apk`（`文件#名字` 的写法只改显示名，下载链接里的文件名不会变），介绍页与 README 的下载链接跟着改。签名钥匙不在仓库里（另有离线备份），换了钥匙已安装的人只能卸载重装。
 
 ## 谁会点开、AI 素材
 
