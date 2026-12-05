@@ -1,7 +1,7 @@
 #!/bin/bash
 # 判官段：生成判官输入 → 交给 Kimi（只读，最后只写 scores.json）→ 校验每一分的出处。
 # 用法：tools/judge.sh <轮目录> <审美账.md> <制作意见账.md> [history.json]
-# 判官不能是生成者（Codex）。Kimi 失败或打分没过校验时自动换 Grok（tools/judge-grok.sh，隔离目录、只读工具）。
+# 判官不能是生成者（AGY；旧轮次是 Codex）。Kimi 失败或打分没过校验时自动换 Grok（tools/judge-grok.sh，隔离目录、只读工具）。
 set -euo pipefail
 LAB="$(cd "$(dirname "$0")/.." && pwd)"
 ROUND="$(cd "${1:?用法: judge.sh <轮目录> <审美账> <制作意见账> [history]}" && pwd)"

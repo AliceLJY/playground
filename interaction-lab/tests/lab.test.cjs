@@ -54,6 +54,14 @@ test('判官是生成者会被抓出', () => {
   const s = good(); s.judge = 'codex';
   assert.match(validate(s, rows, cks).join('\n'), /不能是生成者/);
 });
+test('判官是现在的生成者 AGY / Gemini 也会被抓出，Kimi 不会', () => {
+  for (const j of ['agy', 'AGY', 'gemini-4-neon-high']) {
+    const s = good(); s.judge = j;
+    assert.match(validate(s, rows, cks).join('\n'), /不能是生成者/, j);
+  }
+  const k = good(); k.judge = 'kimi';
+  assert.doesNotMatch(validate(k, rows, cks).join('\n'), /不能是生成者/);
+});
 test('意外项和留下的同种类会被抓出', () => {
   assert.match(validate(good(), rows, { a: ok('x'), b: ok('y'), c: { ...bad('x') } }).join('\n'), /种类和留下的重复/);
 });

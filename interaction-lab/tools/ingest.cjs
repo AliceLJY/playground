@@ -44,7 +44,7 @@ function groupReadme(entries) {
   const rows = entries.map((p) => `| [${p.name}](${p.slug}/README.md) | \`${p.slug}\` | ${p.oneLine || ''} | ${p.spring ? `${p.spring.k} / ${p.spring.c} / ${zeta(p.spring).toFixed(2)}` : '—'} | ${p.quotes.map((q) => `「${q.quote}」`).join(' ') || '—'} | ${p.source.date} |`);
   return `# 交互实验室：弹簧小交互
 
-由 playground \`interaction-lab/\` 自动生成和筛选：Codex 每轮生成 8 个带弹簧手感的小交互，脚本录 3 秒、做十项自动检查（按下 100 毫秒内有反应、动完落稳、点击区 ≥44 像素、零外部请求等），再由另一个 AI 只拿作者说过的原话当判据打分，留下的收在这里。2026-11-03 两轮手动试跑后开始每周自动跑一次。
+由 playground \`interaction-lab/\` 自动生成和筛选：AGY 每轮生成 8 个带弹簧手感的小交互（2026-12 之前的轮次由 Codex 生成），脚本录 3 秒、做十项自动检查（按下 100 毫秒内有反应、动完落稳、点击区 ≥44 像素、零外部请求等），再由另一个 AI 只拿作者说过的原话当判据打分，留下的收在这里。2026-11-03 两轮手动试跑后开始每周自动跑一次。
 
 **取用**：做网页、小游戏、视频里要一个「按下去有弹性」的按钮、卡片、开关时，先在下表挑手感，再打开对应目录的 \`index.html\` 看，搬代码照该条 README 的「怎么用」。每条都没在真机上试过手感。
 

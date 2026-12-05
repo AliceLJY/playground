@@ -10,13 +10,13 @@
 
 在本目录下运行。`<轮目录>` 是这一轮的暂存目录，`<媒体目录>` 放 mp4 和 gif。
 
-1. **生成**（Codex，后台跑，约 5–10 分钟）
+1. **生成**（AGY，后台跑，约 5–10 分钟）
 
    ```bash
    tools/generate.sh <轮目录> [种子] [个数=8]
    ```
 
-   按种子从 `kinds.json` 加权抽种类，填好 `generate-prompt.md`（候选合同原样从 SPEC 嵌入），经 `codex-run.sh` 带 Done Gate 写进 `<轮目录>/candidates/<slug>/index.html`。
+   按种子从 `kinds.json` 加权抽种类，填好 `generate-prompt.md`（候选合同原样从 SPEC 嵌入），经 `agy-acp-run.sh --allow-edits` 带 Done Gate 写进 `<轮目录>/candidates/<slug>/index.html`。
 
 2. **录屏与自动检查**（本机 Playwright + ffmpeg，8 个约 2 分钟）
 
@@ -56,4 +56,4 @@ node --test tests/*.test.cjs
 
 ## 谁会点开、AI 素材
 
-写给想看「AI 怎么自己挑交互」的开发者。本目录的代码由 AI 协作完成；候选交互由 Codex 生成，判官是 Kimi。
+写给想看「AI 怎么自己挑交互」的开发者。本目录的代码由 AI 协作完成；候选交互由 AGY 生成（2026-12 之前是 Codex），判官是 Kimi。

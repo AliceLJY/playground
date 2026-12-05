@@ -12,7 +12,7 @@
 
 | 段 | 谁做 | 产物 |
 |---|---|---|
-| 生成 | Codex（`codex-run.sh -m write`） | `<轮目录>/candidates/<slug>/index.html`，每轮 8 个 |
+| 生成 | AGY（`agy-acp-run.sh --allow-edits`；2026-12 之前是 Codex） | `<轮目录>/candidates/<slug>/index.html`，每轮 8 个 |
 | 录屏与自动检查 | `tools/record.cjs`（本机 Playwright + ffmpeg） | 每个候选：首帧截图、3 秒 mp4、6 格联系表、`checks.json` |
 | 判官 | 另一个端（Kimi，撞额度换 Grok），不能是生成者 | `scores.json`（每一分都引用原话或检查项），`tools/validate-scores.cjs` 校验 |
 | 入库 | `tools/ingest.cjs` | 弹药库分组目录：每种交互一个目录、`history.json`、分组 README 表 |
@@ -78,5 +78,5 @@
 | 2 | 自动检查真能抓坏样本 | `tests/fixtures/` 里一个故意用 CSS transition、点击区 30 px、按下 200 ms 才动的坏候选，跑 record 后 C5/C7/C8 都红 | 三项都红 |
 | 3 | 判官每一分有出处，引用逐字在原文里 | `validate-scores.cjs` | 0 条无出处、0 条对不上 |
 | 4 | 留下 2–3 条 + 1 条意外项，意外项和留下的 kind 不同 | 同上 | 成立 |
-| 5 | 判官不是生成者 | `scores.json` 的 `judge` 字段 ≠ `codex` | 成立 |
+| 5 | 判官不是生成者 | `scores.json` 的 `judge` 字段不是生成者（AGY / Gemini；旧轮次 Codex） | 成立 |
 | 6 | 生成、录屏、判官三段各有一条能复跑的命令 | README | 三条 |

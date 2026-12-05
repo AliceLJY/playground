@@ -9,7 +9,8 @@ const norm = (s) => String(s).replace(/[\s「」“”"'，。,.!！?？~～…�
 function validate(scores, rows, checksBySlug, { minQuote = 4, maxSameRow = 2 } = {}) {
   const errs = [], byId = new Map([...rows.taste, ...rows.craft].map((r) => [r.id, r]));
   if (!scores || !Array.isArray(scores.candidates)) return ['scores.json 缺 candidates 数组'];
-  if (!scores.judge || /codex/i.test(scores.judge)) errs.push(`判官是「${scores.judge}」：不能缺，也不能是生成者 codex`);
+  // 生成者：2026-12-06 起是 AGY（底层 Gemini），此前是 Codex；两个都不许当判官
+  if (!scores.judge || /codex|agy|gemini|antigravity/i.test(scores.judge)) errs.push(`判官是「${scores.judge}」：不能缺，也不能是生成者（AGY / Gemini，旧轮次是 Codex）`);
   const seen = new Set();
   for (const c of scores.candidates) {
     const ck = checksBySlug[c.slug];
