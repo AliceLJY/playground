@@ -14,7 +14,9 @@ const CATS={
   heimao:{name:'黑猫',kind:'黑猫',note:'高冷，慢热',over:0.9,content:0.6,say:{look:'……？'},hair:['#2a2a2e','#55555c'],ring:'45,45,50'},
   lihua:{name:'狸花',kind:'狸花猫',note:'警觉，逆毛一碰就回头',over:1.2,opt:{lookOn:0.28,annoyGain:0.9,overAgainst:0.32},
     hair:['#8b7355','#3a3128','#cdbb9c'],ring:'125,100,72'},
-  lanmao:{name:'蓝猫',kind:'英短蓝猫',note:'憨憨的，怎么撸都不烦',over:0.6,content:1.1,say:{look:'嗯？'},hair:['#8d949f','#b9bfc8'],ring:'125,132,145'},
+  lanmao:{name:'英短蓝猫',kind:'英短蓝猫',note:'憨憨的，怎么撸都不烦',over:0.6,content:1.1,say:{look:'嗯？'},hair:['#8d949f','#b9bfc8'],ring:'125,132,145'},
+  jinjianceng:{name:'金渐层',kind:'英短金渐层',note:'乖但胆小，慢慢来',over:0.8,content:0.8,opt:{lookOn:0.4},hair:['#c9a36a','#efe2c4','#5a4a38'],ring:'190,150,95'},
+  meiduan:{name:'美短',kind:'美短银虎斑',note:'精力旺，撸嗨了也容易上头',over:1.15,content:1.3,hair:['#b9bcc0','#2e2e31','#e6e6e4'],ring:'135,138,142'},
   budou:{name:'布偶',kind:'布偶猫',note:'黏人，秒打呼噜，掉毛大户',over:0.5,content:1.6,opt:{pick:0.6,hairsPerUnit:1},
     hint:'布偶掉毛多，撸两下就一手',hair:['#f3ecdf','#cbb9a2','#6b5546'],ring:'190,170,150'},
 };

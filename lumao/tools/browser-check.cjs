@@ -10,7 +10,7 @@ const out=process.argv[2]||'check-out',base=process.argv[3]||'http://127.0.0.1:8
 const page0=new URL(base),dir=page0.pathname.replace(/[^/]*$/,'');
 const rel=u=>{const x=new URL(u);return x.origin===page0.origin&&x.pathname.startsWith(dir)?x.pathname.slice(dir.length):null;};
 const STATES={stand:['purr','look','warn','bite','lick'],belly:['purr','look','warn','bite','lick'],sleep:['drowsy','awake','purr','look','warn','bite','lick']};
-const CATS=['xiaoju','sanhua','nainiu','heimao','lihua','lanmao','budou'];
+const CATS=['xiaoju','sanhua','nainiu','heimao','lihua','lanmao','jinjianceng','meiduan','budou'];
 const catDir=(c,p)=>c==='xiaoju'?`assets/${p}`:`assets/cats/${c}/${p}`;
 const ALLOWED=new Set(['','index.html','src/core.js','src/cat-data.js','src/cats.js','src/game.js','assets/thumb.webp','src/core.js?v=20261128d','src/cat-data.js?v=20261128d','src/game.js?v=20261128d',
   'assets/sfx/meow-cute.mp3','assets/sfx/meow-ask.mp3','assets/sfx/meow-startle.mp3','assets/sfx/meow-wake.mp3','assets/sfx/meow-bite.mp3','assets/sfx/hiss.mp3',
@@ -195,7 +195,7 @@ const overlap=(a,b)=>!!(a&&b&&a.x<b.x+b.w&&b.x<a.x+a.w&&a.y<b.y+b.h&&b.y<a.y+a.h
     const sheet=await page.evaluate(()=>{const s=document.getElementById('cats'),bs=[...document.querySelectorAll('#catlist button')];const r=document.getElementById('catlist').getBoundingClientRect();
       return{open:!s.hidden,n:bs.length,faces:bs.filter(b=>{const i=b.querySelector('img');return i.complete&&i.naturalWidth>0;}).length,pressed:bs.filter(b=>b.getAttribute('aria-pressed')==='true').map(b=>b.dataset.cat),
         fits:r.left>=0&&r.right<=innerWidth+0.5&&r.top>=0&&r.bottom<=innerHeight+0.5,small:bs.filter(b=>{const q=b.getBoundingClientRect();return q.width<44||q.height<44;}).length};});
-    check('picker: opens with all seven cats, every face loaded, the current one marked',sheet.open&&sheet.n===CATS.length&&sheet.faces===CATS.length&&sheet.pressed.join()==='xiaoju',sheet);
+    check('picker: opens with all the cats, every face loaded, the current one marked',sheet.open&&sheet.n===CATS.length&&sheet.faces===CATS.length&&sheet.pressed.join()==='xiaoju',sheet);
     check('picker: the sheet fits the phone and every card is a big enough target',sheet.fits&&sheet.small===0,sheet);
     await page.screenshot({path:`${out}/picker.png`});
     await page.click('#catlist button[data-cat="sanhua"]');
