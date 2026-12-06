@@ -2,7 +2,7 @@
 
 [English version](README.md)
 
-开场先挑一只猫：三花、小橘（这两只照家里的猫画的）、奶牛猫、黑猫、狸花、蓝猫、布偶。每只脾气不一样：小橘超乖，冲到脸只会委屈地「喵呜……」，从来不哈人；狸花一点就炸；布偶脾气好，就是毛多，湿了瘦得最惨。湿了都会瘦一圈，吹干就回到原来的样子。右上角「换猫」随时换。
+开场先挑一只猫：三花、小橘（这两只照家里的猫画的）、奶牛猫、黑猫、狸花、英短蓝猫、英短金渐层、美短、布偶。每只脾气不一样：小橘超乖，冲到脸只会委屈地「喵呜……」，从来不哈人；狸花一点就炸；布偶脾气好，就是毛多，湿了瘦得最惨。湿了都会瘦一圈，吹干就回到原来的样子。右上角「换猫」随时换。
 
 （文件夹名 `sanhua-bath` 是第一版只有三花时起的。）
 
@@ -41,9 +41,9 @@ cd sanhua-bath && python3 -m http.server 8973 --bind 127.0.0.1
 
 打开 `http://127.0.0.1:8973/`。测试：`node --test tests/*.test.cjs`。浏览器检查：`NODE_PATH="$(npm root -g)" node tools/browser-check.cjs <输出目录>`。素材由 `tools/prep_assets.py`（Pillow + numpy）从生成的绿底图里抠出来、按头对齐。
 
-挑猫：`?cat=sanhua|xiaoju|nainiu|heimao|lihua|lanmao|budou`。固定机位：`?view=dusty`（刚打开）、`wet`、`foam`、`rinse`、`fluffy`、`done`、`hiss`、`shake`、`annoyed`。`?seed=n` 换一身灰。规格见 [SPEC.md](SPEC.md)，验证记录见 [VERIFICATION.md](VERIFICATION.md)。
+挑猫：`?cat=sanhua|xiaoju|nainiu|heimao|lihua|lanmao|jinjian|meiduan|budou`。固定机位：`?view=dusty`（刚打开）、`wet`、`foam`、`rinse`、`fluffy`、`done`、`hiss`、`shake`、`annoyed`。`?seed=n` 换一身灰。规格见 [SPEC.md](SPEC.md)，验证记录见 [VERIFICATION.md](VERIFICATION.md)。
 
 ## 谁会点开、AI 素材
 
 - 谁会点开：给猫洗过澡、被哈过、被甩过一脸水的人；以及看「给猫洗澡」解压视频停不下来的人。
-- AI 素材清单：猫的图是 AI 生成的。三花和小橘的全身底图由 Gemini 照作者家猫的照片生成，奶牛猫、黑猫、狸花、蓝猫、布偶由 Gemini 按花色描述生成（拿三花那张当构图参考，没用别人家的猫照片）；湿透版和表情由 Grok 在同一张图上改出来（另出过吹蓬版，只用来定吹干的范围，画面上不用）；照片原图不在仓库和页面里。灰、泡沫、木盆、水、浴室、工具、水花是代码画的，水声、沙沙声、吹风机、呼噜是代码合成的；哈气和猫叫不是 AI 生成，是和[撸猫撸了一手毛](../lumao/)同一批 Wikimedia Commons 上标为公有领域或 CC0 的真猫录音（来源见那边的 README），这里用了其中四段。代码由人与 AI 协作完成。
+- AI 素材清单：猫的图是 AI 生成的。三花和小橘的全身底图由 Gemini 照作者家猫的照片生成，奶牛猫、黑猫、狸花、英短蓝猫、英短金渐层、美短、布偶由 Gemini 按花色描述生成（拿三花那张当构图参考，没用别人家的猫照片）；湿透版和表情由 Grok 在同一张图上改出来（另出过吹蓬版，只用来定吹干的范围，画面上不用）；照片原图不在仓库和页面里。灰、泡沫、木盆、水、浴室、工具、水花是代码画的，水声、沙沙声、吹风机、呼噜是代码合成的；哈气和猫叫不是 AI 生成，是和[撸猫撸了一手毛](../lumao/)同一批 Wikimedia Commons 上标为公有领域或 CC0 的真猫录音（来源见那边的 README），这里用了其中四段。代码由人与 AI 协作完成。
