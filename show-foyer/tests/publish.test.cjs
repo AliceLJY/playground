@@ -73,7 +73,7 @@ test('验收 10 剧目信息只用公开事实，并在节目单里写明来源�
   }
 });
 
-for (const [file, heading] of [['README_CN.md', '谁会点开、AI 素材'], ['README.md', 'Audience and AI materials']]) {
+for (const [file, heading] of [['README_CN.md', '谁会点开、AI 素材'], ['README.md', "Who it's for, AI assets"]]) {
   test(`F1 交付边界：${file} 有受众披露、性能预算和人工验收边界`, () => {
     const text = read(file), sections = text.split(/^## /m);
     assert.ok(sections.at(-1).startsWith(heading), '末节缺受众与 AI 素材披露');
