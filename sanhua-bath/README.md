@@ -1,15 +1,15 @@
-# Sanhua doesn't want a bath
+# Cats don't want a bath
 
 [中文版](README_CN.md)
 
 First pick a cat: Sanhua the calico and Xiaoju the ginger (both drawn from the author's own cats), a cow cat, a black cat, a Li Hua tabby, a British blue and a Ragdoll. Each has her own temper: Xiaoju is so sweet she never hisses, only gives a sad little "mew" when you get her face; the Li Hua explodes at the slightest thing; the Ragdoll is easygoing but has the most fur, and looks the skinniest when wet. "换猫" (swap cat) in the top right switches any time.
 
-Your cat, Sanhua or otherwise, sits in a wooden tub with water up to her belly and a face that says "no". She has just crawled out from under the bed and is grey with dust. Wash her into a fluffy, sweet-smelling ball in four steps; the toolbar at the bottom unlocks them one by one:
+Your cat, Sanhua or otherwise, sits in a wooden tub with water up to her belly and a face that says "no". She has just crawled out from under the bed and is grey with dust. Wash her clean and sweet-smelling in four steps; the toolbar at the bottom unlocks them one by one:
 
 1. **Wet**: wherever the shower hits, the fur goes flat; she gets thinner and darker.
 2. **Lather**: rub the bath puff on wet fur and foam builds up; the dust goes into the foam, which turns grey-brown. Dry fur won't lather.
 3. **Rinse**: the foam slides down her body in sheets and floats off in the tub, the water turns murky, and clean shiny fur shows underneath.
-4. **Dry**: the hair dryer puffs her up patch by patch until she is one big round furball.
+4. **Dry**: patch by patch the flattened wet fur fluffs back, until she is clean, dry and her normal size again.
 
 Once a step is about 85–90% done, the last bits fill in on their own, so you never hunt for a missed spot.
 
@@ -27,7 +27,7 @@ Keyboard: 1–4 pick a step, Space makes one stroke on her.
 
 ## How it works
 
-The cat is three full-body pictures with the same framing: dry (before the dust), soaked, and blown dry, plus five heads with different faces (the usual sulk, airplane ears, hissing, blissful, startled). A 48×60 grid over the picture holds wetness, foam, how dirty the foam is, dust and fluff for each cell; a finger only changes cells near it. Whenever the grid changes, Canvas 2D mixes the three pictures cell by cell — dry × "neither wet nor fluffed", soaked × "wet", blown-dry × "fluffed" — with smooth interpolation, so the edges are soft. The soaked picture is thinner and the blown-dry one fatter, so wet patches pull the outline in and dried patches push it out. Dust and foam are code-drawn textures laid over the fur through the same grid. The head is drawn on top and swapped by mood.
+The cat is two full-body pictures with the same framing, dry (before the dust) and soaked, plus five heads with different faces (the usual sulk, airplane ears, hissing, blissful, startled). A 48×60 grid over the picture holds wetness, foam, how dirty the foam is, dust and fluff for each cell; a finger only changes cells near it. Whenever the grid changes, Canvas 2D mixes the three pictures cell by cell — dry × "not wet or dried again", soaked × "wet" — with smooth interpolation, so the edges are soft. The soaked picture is thinner, so wet patches pull the outline in and dried patches bring it back. Dust and foam are code-drawn textures laid over the fur through the same grid. The head is drawn on top and swapped by mood.
 
 The tub, water, bathroom, shower, bath puff, dryer and every splash are drawn in code. No third-party libraries, no build step.
 
@@ -44,4 +44,4 @@ Pick a cat: `?cat=sanhua|xiaoju|nainiu|heimao|lihua|lanmao|budou`. Camera views:
 ## Who it's for, and the AI assets
 
 - Who it's for: anyone who has bathed a cat, been hissed at and had water shaken all over them; and anyone who can't stop watching cat-bath videos.
-- AI assets: the cat pictures are AI-generated. The full-body bases of Sanhua and Xiaoju were made by Gemini from photos of the author's own cats; the cow cat, black cat, Li Hua, British blue and Ragdoll were made by Gemini from a description of the coat (using Sanhua's picture only as a layout reference; no photos of other people's cats); the soaked and blown-dry versions and the faces were edited from each base by Grok. The original photos are not in the repo or the page. Dust, foam, tub, water, bathroom, tools and splashes are drawn in code; water, scrubbing, dryer and purr sounds are synthesised. The hiss and meows are not AI-generated: they are the same public-domain / CC0 cat recordings from Wikimedia Commons used in [lumao](../lumao/) (sources in its README), four of them. The code was written by a person working with AI.
+- AI assets: the cat pictures are AI-generated. The full-body bases of Sanhua and Xiaoju were made by Gemini from photos of the author's own cats; the cow cat, black cat, Li Hua, British blue and Ragdoll were made by Gemini from a description of the coat (using Sanhua's picture only as a layout reference; no photos of other people's cats); the soaked versions and the faces were edited from each base by Grok (a blown-dry version was made too; it only sets how far the drying reaches and is not drawn). The original photos are not in the repo or the page. Dust, foam, tub, water, bathroom, tools and splashes are drawn in code; water, scrubbing, dryer and purr sounds are synthesised. The hiss and meows are not AI-generated: they are the same public-domain / CC0 cat recordings from Wikimedia Commons used in [lumao](../lumao/) (sources in its README), four of them. The code was written by a person working with AI.

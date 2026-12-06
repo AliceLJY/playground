@@ -211,7 +211,8 @@ hy = np.clip((HEAD['cy'] + HEAD['ry'] * 0.1 - yy) / (HEAD['ry'] * 0.25), 0, 1)
 top_cut = hx * hy
 for name, (a, al) in bodies.items():
     layers[name] = al * (1 - top_cut)      # the state grid follows what is actually drawn (no foam floating by the ears)
-    save(despill(a, al, KEY), layers[name], name)
+    if name != 'fluffy':                   # the blown-dry picture only shapes the grid now; the game draws her dry coat
+        save(despill(a, al, KEY), layers[name], name)
 
 heads = {}
 for name, src in [('calm', 'base-pad'), ('annoyed', 'h-annoyed'), ('hiss', 'h-hiss'), ('comfy', 'h-comfy'), ('shock', 'h-shock')]:

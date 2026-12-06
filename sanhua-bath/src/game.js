@@ -1,4 +1,4 @@
-// 三花不想洗澡 game. The cat is three full-body pictures (dry, soaked, blown-dry) blended cell by cell from the bath
+// 猫猫不想洗澡 game (folder sanhua-bath). The cat is two full-body pictures (dry, soaked) blended cell by cell from the bath
 // state in core.js, plus code-drawn dust and foam, plus a swappable head on top. The tub, water, tools and all the
 // water are drawn in Canvas 2D. Numbers are in SPEC.md.
 (function(){
@@ -28,7 +28,7 @@ let rnd=C.rng(seed*31+5);
 // ---------- pictures (per cat, loaded when she is picked) ----------
 let IM={};const IMC={};
 function loadCat(id){
-  const d=CATS[id],list=['dry','wet','fluffy'].concat(HEADS.filter(h=>d.heads[h]).map(h=>'head-'+h));
+  const d=CATS[id],list=['dry','wet'].concat(HEADS.filter(h=>d.heads[h]).map(h=>'head-'+h));
   IMC[id]=IMC[id]||{};const cache=IMC[id];
   return Promise.all(list.map(n=>cache[n]?Promise.resolve():new Promise((ok,no)=>{const im=new Image();im.onload=()=>{cache[n]=im;ok();};im.onerror=no;im.src=`assets/${id}/${n}.webp?v=20261206b`;}))).then(()=>{IM=cache;});
 }
@@ -78,7 +78,8 @@ function composite(){
   cc.globalCompositeOperation='source-over';cc.clearRect(0,0,PW,PH);
   maskTo(k=>(1-w(k))*(1-f(k)));tc.drawImage(IM.dry,0,0);cc.drawImage(tmp,0,0);
   maskTo(k=>w(k)*(1-f(k)));tc.drawImage(IM.wet,0,0);cc.drawImage(tmp,0,0);
-  maskTo(k=>f(k));tc.drawImage(IM.fluffy,0,0);cc.drawImage(tmp,0,0);
+  // blown dry = her own dry coat again, clean (12-06: a wet cat is thin, a dried one is her normal size, not a ball)
+  maskTo(k=>f(k));tc.drawImage(IM.dry,0,0);cc.drawImage(tmp,0,0);
   // dust only sits on fur: drawn "atop" what is already there
   maskTo(k=>smooth(0.05,0.6,S.dust[k]));tc.drawImage(dustTex,0,0);
   cc.globalCompositeOperation='source-atop';cc.drawImage(tmp,0,0);cc.globalCompositeOperation='source-over';
@@ -343,10 +344,10 @@ function updateUI(dt){
 }
 function showEnd(){const st=C.stats(S);const m=Math.floor(st.seconds/60),s=st.seconds%60;
   $('eTime').textContent=m?`${m}分${s}秒`:`${s}秒`;$('eHiss').textContent=st.hisses;$('eShake').textContent=st.shakes;
-  $('eDesc').textContent=`${CAT.name}变成了一个香喷喷的毛球。`+(CAT.hissy||!st.complaints?'':`被冲到脸 ${st.complaints} 次，一次都没哈你。`);
+  $('eDesc').textContent=`${CAT.name}洗得干干净净，香喷喷的。`+(CAT.hissy||!st.complaints?'':`被冲到脸 ${st.complaints} 次，一次都没哈你。`);
   $('end').hidden=false;$('tools').hidden=true;hintEl.hidden=true;endShown=true;}
 $('again').addEventListener('click',()=>{reset();});
-function reset(){S=C.create(D,seed,CAT);$('moodName').textContent=CAT.name+'的耐心';stepSel=0;selectStep(0);P.length=0;$('end').hidden=true;$('tools').hidden=false;endShown=false;endTimer=-1;uiCache='';compVersion=-1;M.rise=0;bot=null;autoplay=false;}
+function reset(){S=C.create(D,seed,CAT);$('moodName').textContent=CAT.name+'的耐心';document.title=CAT.name+'不想洗澡';stepSel=0;selectStep(0);P.length=0;$('end').hidden=true;$('tools').hidden=false;endShown=false;endTimer=-1;uiCache='';compVersion=-1;M.rise=0;bot=null;autoplay=false;}
 // ---------- the cat picker ----------
 const pickEl=$('pick'),pickGrid=$('pickGrid');
 let picking=false;
@@ -491,11 +492,11 @@ window.__bath={ready:false,get viewDone(){return viewDone;},
 window.__PLAYTEST__={get ready(){return window.__bath.ready;},snapshot:()=>window.__bath.probe(),reset,setSeed(n){seed=n;reset();},step(ms){const n=Math.round(ms/16.67);for(let i=0;i<n;i++){simFrame(1/60);stepParticles(1/60);animate(1/60);}}};
 
 loadCat(CAT.id).then(()=>{
-  makeTextures();S=C.create(D,seed,CAT);$('moodName').textContent=CAT.name+'的耐心';layout();window.addEventListener('resize',layout);
+  makeTextures();S=C.create(D,seed,CAT);$('moodName').textContent=CAT.name+'的耐心';if(qs.get('cat'))document.title=CAT.name+'不想洗澡';layout();window.addEventListener('resize',layout);
   selectStep(0);
   // first visit: pick a cat (skipped when the address already names one, and for the camera views)
   if(!VIEW&&!qs.get('cat'))openPicker();
   if(VIEW&&VIEW!=='dusty')runView(VIEW);else if(VIEW==='dusty'){setTimeout(()=>{frozen=true;viewDone=true;},250);}
   window.__bath.ready=true;requestAnimationFrame(frame);
-}).catch(e=>{$('nocv').hidden=false;$('nocv').textContent='三花的照片没加载出来，刷新一下试试。';console.error(e);});
+}).catch(e=>{$('nocv').hidden=false;$('nocv').textContent='猫的照片没加载出来，刷新一下试试。';console.error(e);});
 })();
