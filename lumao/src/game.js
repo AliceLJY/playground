@@ -4,12 +4,17 @@
 // untouched fur is the picture itself. The fur state lives in core.js. Numbers are in SPEC.md.
 (function(){
 'use strict';
-const C=window.LumaoCore,POSES=window.LumaoCat.poses;
+const C=window.LumaoCore;
+const CATS=window.LumaoCats.CATS;
+const DATA={xiaoju:window.LumaoCat.poses};
+const catDir=(c,p)=>c==='xiaoju'?`assets/${p}`:`assets/cats/${c}/${p}`;
+const say=(k,d)=>(CATS[CAT].say||{})[k]||d;
 const qs=new URLSearchParams(location.search);
 // three poses: standing side-on, on her back (belly up, a trap), asleep on her side (stroke her awake)
-const POSE_OPT={stand:{},belly:{overMul:3},sleep:{asleep:true}};   // on her back she purrs first, then the trap shuts
 const POSE_NAME={stand:'站着',belly:'躺着',sleep:'睡着'};
-let POSE=POSES[qs.get('pose')]?qs.get('pose'):'stand',K=POSES[POSE];
+let stored=null;try{stored=localStorage.getItem('lumao.cat');}catch(e){}
+let CAT=CATS[qs.get('cat')]?qs.get('cat'):(!qs.get('view')&&CATS[stored])?stored:'xiaoju';
+let POSE=POSE_NAME[qs.get('pose')]?qs.get('pose'):'stand',K=DATA.xiaoju[POSE];
 const VIEW=qs.get('view')||'',LAYERS=qs.get('q')==='low'?6:10;
 const $=id=>document.getElementById(id);
 const bg=$('bg'),gl_c=$('gl'),fx=$('fx'),hintEl=$('hint'),soundBtn=$('sound');
@@ -25,7 +30,8 @@ const c2t=(cx,cy)=>[T0[0]+cy*(T1[0]-T0[0]),T0[1]+cx/ACROSS*(T1[1]-T0[1])];
 // fur grain on a cat's side: backward, and a little downward lower on the flank
 function flow(x){const f=0.32*(x/ACROSS),m=Math.hypot(f,1);return[f/m,1/m];}
 const maskAt=(x,y)=>{const i=Math.floor(x/ACROSS*56),j=Math.floor(y*100);return(i<0||j<0||i>=56||j>=100)?0:+(K.mask[j][i]==='1');};
-function usePose(p){POSE=p;K=POSES[p];AT=K.aspect;T0=K.torso.p0;T1=K.torso.p1;}
+function usePose(c,p){CAT=c;POSE=p;K=DATA[c][p];AT=K.aspect;T0=K.torso.p0;T1=K.torso.p1;}
+const pk=()=>CAT+'/'+POSE;
 
 // ---------- WebGL ----------
 const gl=gl_c.getContext('webgl',{premultipliedAlpha:false,alpha:true,antialias:false});
@@ -86,7 +92,7 @@ void main(){
   vec4 body=tex(u_base,src);
   // ---- fur: strands only where the hand changed something ----
   vec2 c=toC(src);
-  float kin=tex(u_kmask,vec2(c.x/ACROSS,c.y)).r*step(0.5,body.a);
+  float kin=tex(u_kmask,vec2(c.x/ACROSS,c.y)).r*step(0.5,body.a)*smoothstep(ACROSS,ACROSS*0.84,c.x);   // fades out at the lower edge of the fur map: on a deep-bodied cat that edge crosses the flank
   if(kin>0.01){
     vec4 mp=texture2D(u_map,vec2(c.x/ACROSS,c.y));
     vec2 dir=normalize(mp.rg*2.-1.+1e-5);float mess=mp.b;
@@ -218,12 +224,12 @@ function paintBed(){
 
 // ---------- session ----------
 function newSession(){
-  if(!PT[POSE])return;
-  S=C.createSession(Object.assign({flow,mask:maskAt,seed},POSE_OPT[POSE]));
+  if(!PT[pk()])return;
+  S=C.createSession(Object.assign({flow,mask:maskAt,seed},window.LumaoCats.sessionOpt(CAT,POSE)));
   TEX.mapBuf=C.packRGBA(S.fur);if(TEX.map)gl.deleteTexture(TEX.map);TEX.map=texFrom(TEX.mapBuf,4,S.fur.nx,S.fur.ny);
-  stroked=false;hintEl.hidden=false;hintEl.textContent=POSE==='sleep'?'它睡着了，轻轻顺着毛撸':POSE==='belly'?'摸摸肚皮……小心':'从头往尾巴，顺着毛撸撸它';
+  stroked=false;hintEl.hidden=false;hintEl.textContent=POSE==='sleep'?'它睡着了，轻轻顺着毛撸':POSE==='belly'?'摸摸肚皮……小心':(CATS[CAT].hint||'从头往尾巴，顺着毛撸撸它');
   M.cur=M.prev=VARS[POSE][S.cat.state]||'base';M.fade=1;Object.assign(M,{arch:0,butt:0,crouch:0,hop:0,hopV:0,twitch:0,headRot:0,headOff:[0,0],tailAng:0,tailTip:0});lastState=S.cat.state;wakeSeen=0;
-  if(PT[POSE])maskPix=PT[POSE].pix;
+  if(PT[pk()])maskPix=PT[pk()].pix;
 }
 // screen css ↔ picture units, including the body's current push, so the fur under the finger is the fur you see
 const sm=(a,b,x)=>{const k=Math.max(0,Math.min(1,(x-a)/(b-a)));return k*k*(3-2*k);};
@@ -255,10 +261,16 @@ function up(){finger=null;S.up();}
 function noteStroke(){if(!stroked){stroked=true;hintEl.hidden=true;}}
 
 // ---------- loose hair ----------
+function hairCol(){
+  const pal=CATS[CAT].hair;
+  if(CAT!=='xiaoju'&&maskPix){const k=pix(lastFinger.x+(Math.random()-0.5)*0.03,lastFinger.y+(Math.random()-0.5)*0.03);
+    if(k>=0&&maskPix.a[k+3]>200){const a=maskPix.a,m=v=>Math.round(v+(255-v)*0.12);return`rgb(${m(a[k])},${m(a[k+1])},${m(a[k+2])})`;}}
+  return pal[Math.random()<0.75?0:1+Math.floor(Math.random()*(pal.length-1))];
+}
 function spawnHair(cx,cy){
   if(P.length>360)return;
   P.push({x:cx-14+Math.random()*18,y:cy-22+Math.random()*14,vx:(Math.random()-0.5)*40,vy:-30-Math.random()*45,a:Math.random()*6.28,va:(Math.random()-0.5)*5,
-    len:10+Math.random()*9,bend:(Math.random()-0.5)*0.9,col:Math.random()<0.75?'#df8b3f':'#f4e2c6',t:0,float:0.45+Math.random()*0.7,phase:'float',fx:0,fy:0,sx:0,sy:0});
+    len:10+Math.random()*9,bend:(Math.random()-0.5)*0.9,col:hairCol(),t:0,float:0.45+Math.random()*0.7,phase:'float',fx:0,fy:0,sx:0,sy:0});
 }
 function stuckSpot(){for(let i=0;i<40;i++){const x=Math.random()*hand.w,y=Math.random()*hand.h;if(hc.isPointInPath(hand.path,x,y))return[x,y];}return[hand.w*0.5,hand.h*0.7];}
 function updateHairs(dt){
@@ -289,12 +301,12 @@ function animate(dt,t){
   if(st!==lastState){
     if(st==='bite'){bubble.text='啊呜！';bubble.t=1.1;hand.flinch=0.5;audio.bite();audio.play('meow-bite',0.9);vibe(HAPTIC.bite);}
     if(st==='lick'){bubble.text='舔舔';bubble.t=1.4;}
-    if(st==='warn'){bubble.text='……';bubble.t=1.6;audio.play('hiss',0.85);vibe(HAPTIC.warn);}   // angry: she hisses at you
+    if(st==='warn'){bubble.text=say('warn','……');bubble.t=1.6;audio.play('hiss',0.85);vibe(HAPTIC.warn);}   // angry: she hisses at you
     if(st==='drowsy'&&lastState==='sleep'){bubble.text='嗯……？';bubble.t=1.4;}
     lastState=st;
   }
   for(;wakeSeen<cat.events.length;wakeSeen++){const e=cat.events[wakeSeen];if(e.type==='wake'){bubble.text=e.rude?'喵！？':'醒啦';bubble.t=1.3;audio.play(e.rude?'meow-startle':'meow-wake');if(e.rude){M.hopV+=40;vibe(HAPTIC.startle);}}}
-  if(st!=='bite'&&st!=='lick'&&cat.look&&!bubble.lookShown){bubble.text='喵？';bubble.t=1.0;bubble.lookShown=true;audio.play('meow-ask',1,1.5);}
+  if(st!=='bite'&&st!=='lick'&&cat.look&&!bubble.lookShown){bubble.text=say('look','喵？');bubble.t=1.0;bubble.lookShown=true;audio.play('meow-ask',1,1.5);}
   if(!cat.look)bubble.lookShown=false;
   const onBack=finger&&!finger.head&&maskAt(finger.x,finger.y)>0;
   const happy=cat.happy&&st!=='warn'&&st!=='bite'&&st!=='lick';
@@ -340,7 +352,7 @@ function vibe(p){try{haptics.calls.push(p);if(navigator.vibrate&&(!navigator.use
 
 // ---------- drawing ----------
 const trailU=new Float32Array(32);
-function bindHead(unit,name){const T=PT[POSE].tex;gl.activeTexture(gl.TEXTURE0+unit);gl.bindTexture(gl.TEXTURE_2D,T[name]||T.base);return name==='base'?1:0;}
+function bindHead(unit,name){const T=PT[pk()].tex;gl.activeTexture(gl.TEXTURE0+unit);gl.bindTexture(gl.TEXTURE_2D,T[name]||T.base);return name==='base'?1:0;}
 function draw(t){
   if(room)bx.putImageData(room,0,0);
   const L=DPR;
@@ -348,11 +360,11 @@ function draw(t){
   const fy=(oy+K.floor*ch)*L,lift=Math.min(1,M.hop/30);
   bx.save();const sg=bx.createRadialGradient(0,0,0,0,0,1);sg.addColorStop(0,`rgba(70,40,15,${0.32*(1-lift*0.6)})`);sg.addColorStop(1,'rgba(70,40,15,0)');
   bx.translate((ox+cw*0.52)*L,fy);bx.scale(cw*0.42*L*(1-lift*0.15),ch*0.045*L);bx.fillStyle=sg;bx.beginPath();bx.arc(0,0,1,0,Math.PI*2);bx.fill();bx.restore();
-  if(!loaded||!PT[POSE])return;const PTX=PT[POSE].tex;
+  if(!loaded||!PT[pk()])return;const PTX=PT[pk()].tex;
   gl.viewport(0,0,gl_c.width,gl_c.height);gl.clearColor(0,0,0,0);gl.clear(gl.COLOR_BUFFER_BIT);
   if(S.fur.dirty){C.packRGBA(S.fur,TEX.mapBuf);gl.activeTexture(gl.TEXTURE4);gl.bindTexture(gl.TEXTURE_2D,TEX.map);gl.texSubImage2D(gl.TEXTURE_2D,0,0,0,S.fur.nx,S.fur.ny,gl.RGBA,gl.UNSIGNED_BYTE,TEX.mapBuf);S.fur.dirty=null;}
   gl.activeTexture(gl.TEXTURE0);gl.bindTexture(gl.TEXTURE_2D,PTX.base);gl.activeTexture(gl.TEXTURE3);gl.bindTexture(gl.TEXTURE_2D,PTX.masks);
-  gl.activeTexture(gl.TEXTURE4);gl.bindTexture(gl.TEXTURE_2D,TEX.map);gl.activeTexture(gl.TEXTURE5);gl.bindTexture(gl.TEXTURE_2D,PT[POSE].kmask);
+  gl.activeTexture(gl.TEXTURE4);gl.bindTexture(gl.TEXTURE_2D,TEX.map);gl.activeTexture(gl.TEXTURE5);gl.bindTexture(gl.TEXTURE_2D,PT[pk()].kmask);
   gl.uniform1f(U.u_at,AT);gl.uniform1f(U.u_py,1/K.pxH);gl.uniform1f(U.u_floor,K.floor);gl.uniform1f(U.u_bellyY,K.belly);
   const ab=bindHead(1,M.prev),bb=bindHead(2,M.cur);
   for(const [n,u] of [['u_base',0],['u_va',1],['u_vb',2],['u_masks',3],['u_map',4],['u_kmask',5]])gl.uniform1i(U[n],u);
@@ -395,7 +407,7 @@ function drawHand(c,t){
   const shake=hand.flinch>0?Math.sin(t*70)*hand.flinch*10:0,clapK=hand.clapT;
   c.translate(hand.x+shake,hand.y);
   const lvl=C.handLevel({hairs:hand.shown});
-  if(lvl>=3){c.save();c.strokeStyle=lvl>=4?'rgba(226,140,60,0.9)':'rgba(226,140,60,0.6)';c.lineWidth=1.3;
+  if(lvl>=3){c.save();c.strokeStyle=`rgba(${CATS[CAT].ring},${lvl>=4?0.9:0.6})`;c.lineWidth=1.3;
     for(let i=0;i<(lvl>=4?160:80);i++){const a=i*2.399,r=hand.w*0.5;let x=hand.w*0.5+Math.cos(a)*r*0.75,y=hand.h*0.55+Math.sin(a)*r*0.95;
       for(let s=0;s<6;s++){if(!hc.isPointInPath(hand.path,x,y))break;x+=Math.cos(a)*3;y+=Math.sin(a)*3;}
       c.beginPath();c.moveTo(x-Math.cos(a)*2,y-Math.sin(a)*2);c.lineTo(x+Math.cos(a+Math.sin(i)*0.6)*(lvl>=4?9:6),y+Math.sin(a+Math.sin(i)*0.6)*(lvl>=4?9:6));c.stroke();}
@@ -512,40 +524,56 @@ function catBox(){
   return{x:x0,y:y0,w:x1-x0,h:y1-y0};
 }
 function backStats(){return C.regionStats(S.fur,0.03,0.25,0.3,0.9);}
-window.__lumao={get ready(){return started&&loaded&&viewDone&&!switching&&!!S;},view:VIEW,setPose,
+window.__lumao={get ready(){return started&&loaded&&viewDone&&!switching&&!!S;},view:VIEW,setPose,setCat,cats:()=>Object.keys(CATS),hairColours:()=>P.concat(hand.stuck).map(h=>h.col),
   hapticCalls:()=>haptics.calls.slice(),sounds:()=>({loaded:Object.keys(audio.sfx).length,played:audio.played.slice()}),
   probe(){const st=backStats();return{view:VIEW,state:S.cat.state,happy:S.cat.happy,look:S.cat.look,bites:S.cat.bites,content:+S.cat.content.toFixed(3),over:+S.cat.over.toFixed(3),annoy:+S.cat.annoy.toFixed(3),
     hairsCore:S.fur.hand.hairs,hairsShown:hand.shown,airborne:P.length,handLevel:C.handLevel({hairs:hand.shown}),backMess:+st.mess.toFixed(3),backShine:+st.shine.toFixed(3),hint:!hintEl.hidden,frozen,layers:LAYERS,
-    pose:POSE,sleep:+S.cat.sleep.toFixed(3),head:M.cur,arch:+M.arch.toFixed(2),butt:+M.butt.toFixed(2),crouch:+M.crouch.toFixed(2),tailAng:+M.tailAng.toFixed(3),hop:+M.hop.toFixed(2),
+    cat:CAT,pose:POSE,sleep:+S.cat.sleep.toFixed(3),head:M.cur,arch:+M.arch.toFixed(2),butt:+M.butt.toFixed(2),crouch:+M.crouch.toFixed(2),tailAng:+M.tailAng.toFixed(3),hop:+M.hop.toFixed(2),
     layout:{VW,VH,ox,oy,cw,ch,hand:{x:hand.x,y:hand.y,w:hand.w,h:hand.h},label:{x:hand.x+hand.w+8,y:hand.y+hand.h*0.22,w:130,h:36},cat:catBox(),floor:oy+K.floor*ch}};},
   coreToCss:(x,y)=>cToCss(x,y),stroke(dir){auto.push(dir==='against'?AGAINST(0.15):WITH(0.15));},clap,
   renderer(){const d=gl.getExtension('WEBGL_debug_renderer_info');return d?gl.getParameter(d.UNMASKED_RENDERER_WEBGL):gl.getParameter(gl.RENDERER);}};
 window.__PLAYTEST__={get ready(){return started&&loaded&&viewDone&&!switching&&!!S;},snapshot:()=>window.__lumao.probe(),reset(){newSession();frozen=false;},setSeed(n){seed=n|0||7;newSession();},step(ms){sim(ms/1000);}};
 
 layout();started=true;requestAnimationFrame(frame);
-function loadPose(p){
-  if(PT[p])return Promise.resolve(PT[p]);
-  const k=POSES[p];
-  return Promise.all(['base','masks',...k.states].map(n=>loadImg(n==='masks'?`assets/${p}/cat-masks.png`:`assets/${p}/cat-${n}.webp`).then(img=>[n,img]))).then(list=>{
+function loadPose(c,p){
+  const key=c+'/'+p,dir=catDir(c,p);
+  if(PT[key])return Promise.resolve(PT[key]);
+  const data=DATA[c]&&DATA[c][p]?Promise.resolve(DATA[c][p]):fetch(dir+'/data.json').then(r=>{if(!r.ok)throw new Error('missing '+dir);return r.json();}).then(k=>{(DATA[c]=DATA[c]||{})[p]=k;return k;});
+  return data.then(k=>Promise.all(['base','masks',...k.states].map(n=>loadImg(n==='masks'?`${dir}/cat-masks.png`:`${dir}/cat-${n}.webp`).then(img=>[n,img]))).then(list=>{
     const tex={};const units={base:0,masks:3};
     for(const [n,img] of list)tex[n]=texFrom(img,units[n]!=null?units[n]:1);
-    // CPU copies of the picture's alpha and the head region, for hit tests and the layout check
+    // CPU copies of the picture (colour and alpha) and the head region, for hit tests, hair colour and the layout check
     const cv=document.createElement('canvas');cv.width=k.size[0];cv.height=k.size[1];const cx=cv.getContext('2d',{willReadFrequently:true});
     const im=list.find(l=>l[0]==='base')[1],mk=list.find(l=>l[0]==='masks')[1];
     cx.drawImage(im,0,0);const a=cx.getImageData(0,0,cv.width,cv.height).data;cx.clearRect(0,0,cv.width,cv.height);cx.drawImage(mk,0,0);const d=cx.getImageData(0,0,cv.width,cv.height).data;
-    PT[p]={tex,kmask:kmaskTex(k),pix:{w:cv.width,h:cv.height,a,d}};return PT[p];
-  });
+    PT[key]={tex,kmask:kmaskTex(k),pix:{w:cv.width,h:cv.height,a,d}};return PT[key];
+  }));
 }
-// switching pose keeps the hair on your hand; the cat (and her fur) start fresh
+// switching pose or cat keeps the hair on your hand; the cat (and her fur) start fresh
 let switching=false;
-function setPose(p,then){
-  if(switching||!POSES[p])return;switching=true;
-  loadPose(p).then(()=>{usePose(p);finger=null;pid=null;auto.length=0;autoCur=null;layout();newSession();
+const FX_LABEL=fx.getAttribute('aria-label');
+function setCat(c,p,then){
+  if(switching||!CATS[c]||!POSE_NAME[p])return;switching=true;
+  loadPose(c,p).then(()=>{usePose(c,p);finger=null;pid=null;auto.length=0;autoCur=null;layout();newSession();
     for(const b of poseBtns.querySelectorAll('button'))b.setAttribute('aria-pressed',String(b.dataset.pose===p));
+    catBtn.querySelector('img').src=thumb(c);catBtn.querySelector('span').textContent=CATS[c].name;
+    for(const b of catList.querySelectorAll('button'))b.setAttribute('aria-pressed',String(b.dataset.cat===c));
+    fx.setAttribute('aria-label',FX_LABEL.replace('一只橘猫',`${CATS[c].name}，一只${CATS[c].kind}，`));
+    try{if(!VIEW)localStorage.setItem('lumao.cat',c);}catch(e){}
     switching=false;loaded=true;if(then)then();})
   .catch(e=>{switching=false;$('nogl').textContent='猫的图没加载出来，刷新一下试试。';$('nogl').hidden=false;console.error(e);});
 }
+function setPose(p,then){setCat(CAT,p,then);}
+// the cat picker: a button under the sound switch opens a sheet with every cat's face, name and temper
+const thumb=c=>c==='xiaoju'?'assets/thumb.webp':`assets/cats/${c}/thumb.webp`;
+const catBtn=$('cat'),catSheet=$('cats'),catList=$('catlist');
+for(const c of Object.keys(CATS)){const b=document.createElement('button');b.type='button';b.dataset.cat=c;b.setAttribute('aria-pressed','false');
+  const i=document.createElement('img');i.src=thumb(c);i.alt='';i.width=i.height=64;const n=document.createElement('b');n.textContent=CATS[c].name;const t=document.createElement('small');t.textContent=CATS[c].note;
+  b.append(i,n,t);b.addEventListener('click',()=>{catSheet.hidden=true;if(c!==CAT)setCat(c,POSE);});catList.append(b);}
+catBtn.addEventListener('click',()=>{audio.init();catSheet.hidden=false;});
+catSheet.addEventListener('click',e=>{if(e.target===catSheet)catSheet.hidden=true;});
+window.addEventListener('keydown',e=>{if(e.key==='Escape')catSheet.hidden=true;});
 const poseBtns=$('poses');
 for(const b of poseBtns.querySelectorAll('button'))b.addEventListener('click',()=>{audio.init();if(b.dataset.pose!==POSE)setPose(b.dataset.pose);});
-setPose(POSE,()=>{if(VIEW)goView(VIEW);});
+setCat(CAT,POSE,()=>{if(VIEW)goView(VIEW);});
 })();

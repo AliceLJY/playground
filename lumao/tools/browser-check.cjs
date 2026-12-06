@@ -10,9 +10,11 @@ const out=process.argv[2]||'check-out',base=process.argv[3]||'http://127.0.0.1:8
 const page0=new URL(base),dir=page0.pathname.replace(/[^/]*$/,'');
 const rel=u=>{const x=new URL(u);return x.origin===page0.origin&&x.pathname.startsWith(dir)?x.pathname.slice(dir.length):null;};
 const STATES={stand:['purr','look','warn','bite','lick'],belly:['purr','look','warn','bite','lick'],sleep:['drowsy','awake','purr','look','warn','bite','lick']};
-const ALLOWED=new Set(['','index.html','src/core.js','src/cat-data.js','src/game.js','src/core.js?v=20261128d','src/cat-data.js?v=20261128d','src/game.js?v=20261128d',
+const CATS=['xiaoju','sanhua','nainiu','heimao','lihua','lanmao','budou'];
+const catDir=(c,p)=>c==='xiaoju'?`assets/${p}`:`assets/cats/${c}/${p}`;
+const ALLOWED=new Set(['','index.html','src/core.js','src/cat-data.js','src/cats.js','src/game.js','assets/thumb.webp','src/core.js?v=20261128d','src/cat-data.js?v=20261128d','src/game.js?v=20261128d',
   'assets/sfx/meow-cute.mp3','assets/sfx/meow-ask.mp3','assets/sfx/meow-startle.mp3','assets/sfx/meow-wake.mp3','assets/sfx/meow-bite.mp3','assets/sfx/hiss.mp3',
-  ...Object.entries(STATES).flatMap(([p,ss])=>[`assets/${p}/cat-base.webp`,`assets/${p}/cat-masks.png`,...ss.map(s=>`assets/${p}/cat-${s}.webp`)])]);
+  ...CATS.flatMap(c=>[`assets/cats/${c}/thumb.webp`,...Object.entries(STATES).flatMap(([p,ss])=>[`${catDir(c,p)}/data.json`,`${catDir(c,p)}/cat-base.webp`,`${catDir(c,p)}/cat-masks.png`,...ss.map(s=>`${catDir(c,p)}/cat-${s}.webp`)])])]);
 fs.mkdirSync(out,{recursive:true});
 // interaction runs at 1× pixels: on a software renderer (SwiftShader) 3× makes one stroke take ~8 s, far from a person's pace
 const SIZES={iphone1x:{viewport:{width:390,height:664},deviceScaleFactor:1,hasTouch:true,isMobile:true},android1x:{viewport:{width:412,height:700},deviceScaleFactor:1,hasTouch:true,isMobile:true},
@@ -56,6 +58,8 @@ const overlap=(a,b)=>!!(a&&b&&a.x<b.x+b.w&&b.x<a.x+a.w&&a.y<b.y+b.h&&b.y<a.y+a.h
     const pr=await probe(page),l=pr.layout,cat=l.cat;
     const tag=`${pose}/${size}`;
     check(`${tag}: reports the pose it was asked for`,pr.pose===pose,pr.pose);
+    const catb=await box(page,'#cat'),snd0=await box(page,'#sound');
+    check(`${tag}: the cat picker button is inside the viewport, clear of the cat, the hand label and the sound button`,catb&&inside(catb,l.VW,l.VH,2)&&!overlap(catb,cat)&&!overlap(catb,l.label)&&!overlap(catb,l.hand)&&!overlap(catb,snd0),{catb,cat,label:l.label,snd0});
     check(`${tag}: whole cat inside the viewport`,inside(cat,l.VW,l.VH,4),cat);
     check(`${tag}: hand and its label clear of the cat`,!overlap(l.hand,cat)&&!overlap(l.label,cat)&&inside(l.label,l.VW,l.VH,2),{hand:l.hand,label:l.label,cat});
     const hint=await box(page,'#hint'),snd=await box(page,'#sound'),bar=await box(page,'#poses');
@@ -173,6 +177,62 @@ const overlap=(a,b)=>!!(a&&b&&a.x<b.x+b.w&&b.x<a.x+a.w&&a.y<b.y+b.h&&b.y<a.y+a.h
     check('sound: when she gets angry she hisses, before the bite meow',hi>=0&&bi>hi,bs);
     await page.screenshot({path:`${out}/belly-after-real.png`});
     check('belly page: no page errors',!errors.length,errors);await ctx.close();
+  }
+  // ---------- the other cats ----------
+  // every cat in every pose: her own pictures load, the whole cat is inside the phone viewport, nothing outside is fetched
+  for(const c of CATS.slice(1))for(const pose of ['stand','belly','sleep']){
+    const {ctx,page,errors,stray}=await open(`?cat=${c}&pose=${pose}&view=hero`,'iphone');const pr=await probe(page),l=pr.layout,tag=`${c}/${pose}`;
+    check(`${tag}: reports the cat and pose it was asked for`,pr.cat===c&&pr.pose===pose,[pr.cat,pr.pose]);
+    check(`${tag}: whole cat inside the viewport, clear of the hand and its label`,inside(l.cat,l.VW,l.VH,4)&&!overlap(l.hand,l.cat)&&!overlap(l.label,l.cat),l.cat);
+    const catb=await box(page,'#cat');check(`${tag}: picker button clear of her`,catb&&!overlap(catb,l.cat),{catb,cat:l.cat});
+    await page.waitForTimeout(150);await page.screenshot({path:`${out}/cat-${c}-${pose}.png`});
+    check(`${tag}: no page errors`,!errors.length,errors);check(`${tag}: no outside requests`,!stray.length,stray);await ctx.close();
+  }
+  // the picker: opens from the button, shows every cat with a face that loaded, picking one swaps the cat and keeps the pose and the hair on your hand; the choice survives a reload
+  {
+    const {ctx,page,errors}=await open('?pose=sleep','iphone1x');
+    await page.click('#cat');await page.waitForTimeout(250);
+    const sheet=await page.evaluate(()=>{const s=document.getElementById('cats'),bs=[...document.querySelectorAll('#catlist button')];const r=document.getElementById('catlist').getBoundingClientRect();
+      return{open:!s.hidden,n:bs.length,faces:bs.filter(b=>{const i=b.querySelector('img');return i.complete&&i.naturalWidth>0;}).length,pressed:bs.filter(b=>b.getAttribute('aria-pressed')==='true').map(b=>b.dataset.cat),
+        fits:r.left>=0&&r.right<=innerWidth+0.5&&r.top>=0&&r.bottom<=innerHeight+0.5,small:bs.filter(b=>{const q=b.getBoundingClientRect();return q.width<44||q.height<44;}).length};});
+    check('picker: opens with all seven cats, every face loaded, the current one marked',sheet.open&&sheet.n===CATS.length&&sheet.faces===CATS.length&&sheet.pressed.join()==='xiaoju',sheet);
+    check('picker: the sheet fits the phone and every card is a big enough target',sheet.fits&&sheet.small===0,sheet);
+    await page.screenshot({path:`${out}/picker.png`});
+    await page.click('#catlist button[data-cat="sanhua"]');
+    await page.waitForFunction(()=>window.__lumao.ready&&window.__lumao.probe().cat==='sanhua',null,{polling:100,timeout:30000});
+    const pr=await probe(page),lab=await page.evaluate(()=>({btn:document.querySelector('#cat span').textContent,closed:document.getElementById('cats').hidden,aria:document.getElementById('fx').getAttribute('aria-label').slice(0,12)}));
+    check('picker: picking 三花 swaps the cat, keeps the pose (asleep), closes the sheet and renames the button',pr.cat==='sanhua'&&pr.pose==='sleep'&&pr.state==='sleep'&&lab.closed&&lab.btn==='三花'&&lab.aria.includes('三花'),{pr:[pr.cat,pr.pose,pr.state],lab});
+    await page.reload({waitUntil:'domcontentloaded'});await page.waitForFunction(()=>window.__lumao&&window.__lumao.ready,null,{polling:100,timeout:30000});
+    const again=await probe(page);check('picker: the choice is remembered after a reload',again.cat==='sanhua',again.cat);
+    await page.click('#cat');await page.keyboard.press('Escape');await page.waitForTimeout(100);
+    check('picker: Escape closes it',await page.evaluate(()=>document.getElementById('cats').hidden),null);
+    check('picker page: no page errors',!errors.length,errors);await ctx.close();
+  }
+  // 三花 has a temper: the same real strokes with the grain that only make 小橘 purr get a purr first and then a hiss out of her
+  {
+    const {ctx,page,errors}=await open('?cat=sanhua','iphone1x');const l=(await probe(page)).layout;const seen=[];
+    for(let i=0;i<16&&!seen.includes('warn');i++){await drag(page,l,0.1+(i%3)*0.06,0.12,0.1+(i%3)*0.06,0.9,14);const p=await probe(page);if(seen.at(-1)!==p.state)seen.push(p.state);
+      if(p.state==='warn')await page.screenshot({path:`${out}/sanhua-warn-real.png`});}
+    const snd=await sounds(page);
+    check('三花: real strokes with the grain make her purr first, then she has had enough',seen.includes('happy')&&seen.includes('warn')&&seen.indexOf('happy')<seen.indexOf('warn'),seen);
+    check('三花: the warning comes with the hiss',snd.played.includes('hiss'),snd.played);
+    check('三花 page: no page errors',!errors.length,errors);await ctx.close();
+  }
+  // loose hair is the colour of the fur under the finger: dark off the black cat, never the first cat's orange
+  {
+    const {ctx,page,errors}=await open('?cat=heimao','iphone1x');const l=(await probe(page)).layout;
+    for(let i=0;i<4;i++)await drag(page,l,0.1+(i%3)*0.06,0.12,0.1+(i%3)*0.06,0.9,14);
+    const cols=await page.evaluate(()=>window.__lumao.hairColours());
+    const lum=cols.map(c=>{const m=c.match(/\d+/g);return m&&m.length>=3?(+m[0]+ +m[1]+ +m[2])/3:parseInt(c.slice(1,3),16)*0.33+parseInt(c.slice(3,5),16)*0.33+parseInt(c.slice(5,7),16)*0.33;});
+    check('黑猫: the hair that comes off is dark',cols.length>=5&&lum.filter(v=>v<110).length>=cols.length*0.8,{n:cols.length,sample:cols.slice(0,5)});
+    await page.waitForTimeout(600);await page.screenshot({path:`${out}/heimao-hair.png`});
+    check('黑猫 page: no page errors',!errors.length,errors);await ctx.close();
+  }
+  for(const [q,ok] of [['cat=sanhua&view=warn',p=>p.state==='warn'&&p.head==='warn'],['cat=sanhua&view=bite',p=>p.state==='bite'&&p.head==='bite'],['cat=budou&view=furry',p=>p.handLevel>=3],
+    ['cat=lanmao&view=smooth',p=>p.state==='happy'&&p.head==='purr'],['cat=nainiu&pose=belly&view=bite',p=>p.state==='bite'&&p.head==='bite'],['cat=lihua&view=ruffle',p=>p.look&&(p.head==='look'||p.head==='warn')],['cat=heimao&pose=sleep&view=awake',p=>p.sleep<0.15]]){
+    const {ctx,page,errors}=await open('?'+q,'iphone');const pr=await probe(page);
+    check(`view ${q}: reached`,ok(pr),{state:pr.state,head:pr.head,look:pr.look,hand:pr.handLevel});
+    await page.waitForTimeout(200);await page.screenshot({path:`${out}/view-${q.replace(/[&=]/g,'-')}.png`});check(`view ${q}: no page errors`,!errors.length,errors);await ctx.close();
   }
   // fixed views report the state they were asked for
   const want={hero:p=>p.state==='idle'&&p.head==='base',smooth:p=>p.state==='happy'&&p.head==='purr'&&p.backShine>0.6,rump:p=>p.butt>20&&p.arch>10,ruffle:p=>p.look&&p.head==='look'&&p.backMess>0.25,
