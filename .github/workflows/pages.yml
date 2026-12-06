@@ -190,6 +190,13 @@ jobs:
           for f in src/*.js tools/*.cjs; do node --check "$f"; done
           node --test tests/*.test.cjs
 
+      - name: Check Sanhua Bath
+        working-directory: sanhua-bath
+        run: |
+          # 三花不想洗澡：core.js、cat-data.js、game.js 都是普通脚本
+          for f in src/*.js tools/*.cjs; do node --check "$f"; done
+          node --test tests/*.test.cjs
+
       - name: Check Sui Sui Ping An
         working-directory: suisui
         run: |
@@ -521,6 +528,14 @@ jobs:
           cp lumao/index.html _site/lumao/index.html
           cp -R lumao/src _site/lumao/
           cp -R lumao/assets _site/lumao/
+
+      - name: Assemble Sanhua Bath
+        run: |
+          # 三花不想洗澡：Canvas 2D，没有构建步骤，页面、源码和猫的图层（assets/）原样发布
+          mkdir -p _site/sanhua-bath
+          cp sanhua-bath/index.html _site/sanhua-bath/index.html
+          cp -R sanhua-bath/src _site/sanhua-bath/
+          cp -R sanhua-bath/assets _site/sanhua-bath/
 
       - name: Assemble Sui Sui Ping An
         run: |

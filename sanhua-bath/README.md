@@ -1,0 +1,45 @@
+# Sanhua doesn't want a bath
+
+[中文版](README_CN.md)
+
+Sanhua, a calico, sits in a wooden tub with water up to her belly and a face that says "no". She has just crawled out from under the bed and is grey with dust. Wash her into a fluffy, sweet-smelling ball in four steps; the toolbar at the bottom unlocks them one by one:
+
+1. **Wet**: wherever the shower hits, the fur goes flat; she gets thinner and darker.
+2. **Lather**: rub the bath puff on wet fur and foam builds up; the dust goes into the foam, which turns grey-brown. Dry fur won't lather.
+3. **Rinse**: the foam slides down her body in sheets and floats off in the tub, the water turns murky, and clean shiny fur shows underneath.
+4. **Dry**: the hair dryer puffs her up patch by patch until she is one big round furball.
+
+Once a step is about 85–90% done, the last bits fill in on their own, so you never hunt for a missed spot.
+
+She is not happy about any of this:
+
+- **Don't spray her face.** She hisses at once. Point the dryer at her face and her eyes go round.
+- Keep spraying or blowing and she gets crosser; "Sanhua's patience" in the top left drops. First airplane ears and a glare, then she stands up in the tub to get away, then a violent shake that throws water all over your screen.
+- **A chin scratch calms her.** Rub the puff under her chin and on her cheeks and she squints and purrs. A back scrub in the foam helps too.
+
+The end card shows how long it took, how many times she hissed and how many times she shook water at you; you can wash her again.
+
+Made for a phone held upright, one thumb, sound off (her face changes, and the speech bubbles say it). Water, scrubbing, bubbles popping, the dryer and the purr are synthesised in code; the hiss and the meows are real cat recordings. On Android the phone buzzes when she hisses, when she shakes and when a step is done.
+
+Keyboard: 1–4 pick a step, Space makes one stroke on her.
+
+## How it works
+
+The cat is three full-body pictures with the same framing: dry (before the dust), soaked, and blown dry, plus five heads with different faces (the usual sulk, airplane ears, hissing, blissful, startled). A 48×60 grid over the picture holds wetness, foam, how dirty the foam is, dust and fluff for each cell; a finger only changes cells near it. Whenever the grid changes, Canvas 2D mixes the three pictures cell by cell — dry × "neither wet nor fluffed", soaked × "wet", blown-dry × "fluffed" — with smooth interpolation, so the edges are soft. The soaked picture is thinner and the blown-dry one fatter, so wet patches pull the outline in and dried patches push it out. Dust and foam are code-drawn textures laid over the fur through the same grid. The head is drawn on top and swapped by mood.
+
+The tub, water, bathroom, shower, bath puff, dryer and every splash are drawn in code. No third-party libraries, no build step.
+
+## Run locally
+
+```bash
+cd sanhua-bath && python3 -m http.server 8973 --bind 127.0.0.1
+```
+
+Open `http://127.0.0.1:8973/`. Tests: `node --test tests/*.test.cjs`. Browser check: `NODE_PATH="$(npm root -g)" node tools/browser-check.cjs <out-dir>`. The layers are cut from the generated green-screen pictures and aligned by the head with `tools/prep_assets.py` (Pillow + numpy).
+
+Camera views: `?view=dusty` (just opened), `wet`, `foam`, `rinse`, `fluffy`, `done`, `hiss`, `shake`, `annoyed`. `?seed=n` gives her a different coat of dust. Spec in [SPEC.md](SPEC.md) (Chinese), verification in [VERIFICATION.md](VERIFICATION.md) (Chinese).
+
+## Who it's for, and the AI assets
+
+- Who it's for: anyone who has bathed a cat, been hissed at and had water shaken all over them; and anyone who can't stop watching cat-bath videos.
+- AI assets: the cat pictures are AI-generated. The dry full-body base was made by Gemini from photos of the author's own calico; the soaked and blown-dry versions and the four faces were edited from that same picture by Grok. The original photos are not in the repo or the page. Dust, foam, tub, water, bathroom, tools and splashes are drawn in code; water, scrubbing, dryer and purr sounds are synthesised. The hiss and meows are not AI-generated: they are the same public-domain / CC0 cat recordings from Wikimedia Commons used in [lumao](../lumao/) (sources in its README), four of them. The code was written by a person working with AI.

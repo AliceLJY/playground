@@ -1,0 +1,99 @@
+// Browser acceptance for 三花不想洗澡, run by hand (not part of CI). Needs a Playwright install; uses its bundled Chromium.
+//   python3 -m http.server 8973 --bind 127.0.0.1            (inside sanhua-bath/)
+//   NODE_PATH="$(npm root -g)" node tools/browser-check.cjs <output-dir> [page-url]
+// page-url defaults to http://127.0.0.1:8973/index.html; online it is https://aliceljy.github.io/playground/sanhua-bath/
+// Writes screenshots and report.json into <output-dir>; exits 1 when any check fails. Read the screenshots: green here only
+// means the page runs, lays out and reacts to real drags; whether the bath feels good still needs a person.
+const {chromium}=require('playwright');
+const fs=require('fs');
+const out=process.argv[2]||'check-out',base=process.argv[3]||'http://127.0.0.1:8973/index.html';
+const page0=new URL(base),dir=page0.pathname.replace(/[^/]*$/,'');
+const rel=u=>{const x=new URL(u);return x.origin===page0.origin&&x.pathname.startsWith(dir)?x.pathname.slice(dir.length):null;};
+fs.mkdirSync(out,{recursive:true});
+const SIZES={iphone:{viewport:{width:390,height:664},deviceScaleFactor:1,hasTouch:true,isMobile:true},
+  android:{viewport:{width:412,height:700},deviceScaleFactor:1,hasTouch:true,isMobile:true},
+  desktop:{viewport:{width:1280,height:720},deviceScaleFactor:1}};
+const VIEWS=['dusty','wet','foam','rinse','fluffy','done','hiss','shake','annoyed'];
+const report={base,checks:[]};let failed=0;
+const check=(name,pass,detail)=>{report.checks.push({name,pass:!!pass,detail});if(!pass)failed++;console.log(pass?'ok  ':'FAIL',name,detail==null?'':JSON.stringify(detail));};
+const url=q=>base.replace(/[?#].*$/,'')+q;
+const overlap=(a,b)=>!!(a&&b&&a.x<b.x+b.w-1&&b.x<a.x+a.w-1&&a.y<b.y+b.h-1&&b.y<a.y+a.h-1);
+(async()=>{
+  const browser=await chromium.launch();report.browser=browser.version();
+  async function open(query,size){
+    const ctx=await browser.newContext(SIZES[size]),page=await ctx.newPage(),errors=[],stray=[];
+    page.on('pageerror',e=>errors.push(e.message));
+    page.on('console',m=>{if(m.type()==='error'&&!/vibrate/.test(m.text()))errors.push(m.text());});
+    page.on('request',r=>{const u=r.url();if(u.startsWith('data:'))return;const p=rel(u);if(p==null||!/^(|index\.html|src\/(core|cat-data|game)\.js(\?v=\w+)?|assets\/[\w-]+\.webp(\?v=\w+)?|assets\/sfx\/[\w-]+\.mp3)$/.test(p))stray.push(u);});
+    await page.goto(url(query),{waitUntil:'domcontentloaded',timeout:60000});
+    await page.waitForFunction(()=>window.__bath&&window.__bath.ready,null,{polling:100,timeout:30000});
+    return{ctx,page,errors,stray};
+  }
+  const probe=p=>p.evaluate(()=>window.__bath.probe());
+  const boxes=p=>p.evaluate(()=>{const r=id=>{const e=document.getElementById(id);if(!e||e.hidden||getComputedStyle(e).display==='none')return null;const b=e.getBoundingClientRect();return{x:b.x,y:b.y,w:b.width,h:b.height};};
+    return{mood:r('mood'),sound:r('sound'),tools:r('tools'),hint:r('hint'),end:r('end')};});
+  // a drag along a path given in picture units, the way a finger would (touch: the tool acts 36 px above the finger)
+  async function drag(page,pts,touch,ms=900){
+    const css=await page.evaluate(([pts,touch])=>pts.map(([x,y])=>{const [cx,cy]=window.__bath.picToCss(x,y);return[cx,cy+(touch?36:0)];}),[pts,touch]);
+    await page.mouse.move(css[0][0],css[0][1]);await page.mouse.down();
+    const steps=Math.max(8,Math.round(ms/16));
+    for(let i=1;i<=steps;i++){const f=i/steps*(css.length-1),a=Math.floor(f),b=Math.min(css.length-1,a+1),t=f-a;
+      await page.mouse.move(css[a][0]+(css[b][0]-css[a][0])*t,css[a][1]+(css[b][1]-css[a][1])*t);await page.waitForTimeout(16);}
+    await page.mouse.up();
+  }
+  for(const size of Object.keys(SIZES)){
+    const touch=!!SIZES[size].hasTouch;
+    // ---- layout on every view ----
+    for(const v of VIEWS){
+      const {ctx,page,errors,stray}=await open('?view='+v,size);
+      await page.waitForFunction(()=>window.__bath.viewDone,null,{polling:100,timeout:40000});await page.waitForTimeout(120);
+      await page.screenshot({path:`${out}/${size}-${v}.png`});
+      const pr=await probe(page),b=await boxes(page),L=pr.layout,vw=L.VW,vh=L.VH;
+      const [cx,cy,cw,ch]=L.cat,[tx,ty,tw,th]=L.tub;
+      const catTop=cy+ch*0.035;
+      const ok=catTop>=0&&cx>=-1&&cx+cw<=vw+1&&tx>=-1&&tx+tw<=vw+1;
+      const ui=[b.mood,b.sound,b.tools,b.hint,b.end].filter(Boolean);let clash=null;
+      for(let i=0;i<ui.length;i++)for(let j=i+1;j<ui.length;j++)if(overlap(ui[i],ui[j]))clash=[i,j];
+      const tubCovered=b.tools&&b.tools.y<ty+th*0.55;
+      check(`${size} ${v}: cat and tub on screen, ui boxes apart, no errors`,ok&&!clash&&!errors.length&&!stray.length&&!tubCovered,{cat:L.cat.map(Math.round),tub:L.tub.map(Math.round),clash,errors,stray,tubCovered});
+      const want={dusty:p=>p.step===0&&p.expr==='calm',wet:p=>p.progress[0]>=0.5,foam:p=>p.step===2&&p.progress[1]>=0.85&&p.stepSel===1,rinse:p=>p.step===2&&p.progress[2]>0.4,fluffy:p=>p.step===3&&p.progress[3]>0.4,
+        done:p=>p.done&&p.endShown,hiss:p=>p.expr==='hiss'&&p.hisses===1,shake:p=>p.shakes===1&&p.shakeT>0,annoyed:p=>p.expr==='annoyed'};
+      check(`${size} ${v}: reached its moment`,want[v](pr),{step:pr.step,progress:pr.progress.map(x=>+x.toFixed(2)),expr:pr.expr,hisses:pr.hisses,shakes:pr.shakes});
+      await ctx.close();
+    }
+    // ---- real drags ----
+    {
+      const {ctx,page,errors}=await open('',size);
+      const p0=await probe(page);
+      await page.keyboard.press('2');
+      check(`${size}: a locked step cannot be picked`,(await probe(page)).stepSel===0);
+      // zigzag down her chest with the shower
+      const zig=[];for(let r=0;r<6;r++){const y=0.34+r*0.055;zig.push([r%2?0.66:0.34,y],[r%2?0.34:0.66,y]);}
+      await drag(page,zig,touch,2400);
+      const p1=await probe(page);
+      check(`${size}: dragging the shower over her wets her`,p1.progress[0]>p0.progress[0]+0.2,{before:p0.progress[0],after:+p1.progress[0].toFixed(2)});
+      await page.screenshot({path:`${out}/${size}-drag-wet.png`});
+      // water on her face → hiss
+      const h=await page.evaluate(()=>window.BathCat.head);
+      await drag(page,[[h.cx-0.04,h.cy],[h.cx+0.04,h.cy]],touch,300);
+      const p2=await probe(page);
+      check(`${size}: shower on the face makes her hiss once`,p2.hisses===1,{hisses:p2.hisses,expr:p2.expr});
+      // sponge on dry fur makes no foam and says why
+      await page.evaluate(()=>window.__PLAYTEST__.reset());
+      await page.evaluate(()=>{window.__bath.autoplay(true);window.__PLAYTEST__.step(70000);window.__bath.autoplay(false);});
+      await page.waitForTimeout(400);
+      let p3=await probe(page);
+      if(!p3.done){await page.evaluate(()=>{window.__bath.autoplay(true);window.__PLAYTEST__.step(70000);window.__bath.autoplay(false);});await page.waitForTimeout(400);p3=await probe(page);}
+      await page.waitForTimeout(1800);p3=await probe(page);
+      check(`${size}: autoplay finishes the bath and the end card shows`,p3.done&&p3.endShown,{step:p3.step,progress:p3.progress.map(x=>+x.toFixed(2)),seconds:p3.seconds});
+      await page.screenshot({path:`${out}/${size}-end.png`});
+      await page.click('#again');await page.waitForTimeout(150);
+      const p4=await probe(page);
+      check(`${size}: 再洗一次 starts clean`,!p4.done&&!p4.endShown&&p4.step===0&&p4.hisses===0&&p4.shakes===0&&p4.progress[0]===0,{p4:{step:p4.step,hisses:p4.hisses,progress:p4.progress}});
+      check(`${size}: no errors during play`,!errors.length,errors);
+      await ctx.close();
+    }
+  }
+  report.failed=failed;fs.writeFileSync(`${out}/report.json`,JSON.stringify(report,null,1));
+  console.log(failed?`${failed} failed`:'all passed');await browser.close();process.exit(failed?1:0);
+})();

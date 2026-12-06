@@ -1,0 +1,69 @@
+<!doctype html>
+<html lang="zh-CN">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1,maximum-scale=1,user-scalable=no,viewport-fit=cover">
+<meta name="theme-color" content="#efe7da">
+<link rel="icon" href="data:,">
+<title>三花不想洗澡</title>
+<meta name="description" content="三花刚钻过床底，蒙了一身灰。用花洒打湿、浴球搓出泡泡、冲干净、吹风机吹干，把她洗成一个香喷喷的毛球。别冲她的脸，她会哈你；惹毛了她会甩你一脸水。">
+<style>
+html,body{margin:0;height:100%;background:#efe7da;overflow:hidden;overscroll-behavior:none}
+canvas{position:fixed;left:0;top:0;display:block}
+#main{touch-action:none;-webkit-user-select:none;user-select:none;-webkit-tap-highlight-color:transparent;cursor:crosshair}
+.ui{position:fixed;font:500 15px "PingFang SC","Hiragino Sans GB","Noto Sans CJK SC",system-ui,sans-serif;color:#46392d}
+#mood{left:max(10px,env(safe-area-inset-left));top:max(8px,env(safe-area-inset-top));padding:7px 12px 9px;border-radius:14px;background:rgba(250,246,238,0.9);border:1px solid rgba(70,57,45,0.18);min-width:132px}
+#mood .lab{font-size:13px;display:flex;justify-content:space-between;gap:8px}
+#mood .lab b{font-weight:600}
+#mood .bar{margin-top:5px;height:8px;border-radius:4px;background:rgba(70,57,45,0.12);overflow:hidden}
+#mood .fill{height:100%;width:85%;border-radius:4px;background:#6bb37a;transition:background-color .2s}
+#mood.low{border-color:#d9583b}
+#mood.low .fill{animation:pulse .5s infinite alternate}
+@keyframes pulse{from{opacity:1}to{opacity:.45}}
+#sound{right:max(10px,env(safe-area-inset-right));top:max(8px,env(safe-area-inset-top));min-height:40px;padding:0 14px;border:1px solid rgba(70,57,45,0.25);border-radius:999px;background:rgba(250,246,238,0.9);color:#46392d;font:inherit;cursor:pointer;touch-action:manipulation}
+#tools{left:50%;transform:translateX(-50%);bottom:max(10px,calc(env(safe-area-inset-bottom) + 6px));display:flex;gap:6px;padding:6px;border-radius:20px;background:rgba(250,246,238,0.94);border:1px solid rgba(70,57,45,0.18);box-shadow:0 4px 14px rgba(70,57,45,0.12)}
+#tools button{position:relative;width:76px;min-height:64px;padding:6px 2px 10px;border:0;border-radius:14px;background:transparent;color:#46392d;font:500 13px/1.1 "PingFang SC","Hiragino Sans GB","Noto Sans CJK SC",system-ui,sans-serif;cursor:pointer;touch-action:manipulation;display:flex;flex-direction:column;align-items:center;gap:3px}
+#tools button svg{width:28px;height:28px}
+#tools button[aria-pressed="true"]{background:#e07b39;color:#fff8ee}
+#tools button:disabled{opacity:.38;cursor:default}
+#tools button .pg{position:absolute;left:10px;right:10px;bottom:5px;height:3px;border-radius:2px;background:rgba(70,57,45,0.14);overflow:hidden}
+#tools button .pg i{display:block;height:100%;width:0;background:#e07b39}
+#tools button[aria-pressed="true"] .pg{background:rgba(255,248,238,0.35)}
+#tools button[aria-pressed="true"] .pg i{background:#fff8ee}
+#tools button .ok{position:absolute;top:3px;right:6px;font-size:12px;color:#4f9a5e}
+#tools button[aria-pressed="true"] .ok{color:#fff8ee}
+#hint{left:50%;transform:translateX(-50%);bottom:max(90px,calc(env(safe-area-inset-bottom) + 86px));padding:9px 16px;border-radius:999px;background:rgba(48,36,26,0.8);color:#fff8ee;white-space:nowrap;pointer-events:none;font-size:14px;transition:opacity .25s}
+#hint.warn{background:rgba(196,72,44,0.92)}
+#end{left:50%;transform:translateX(-50%);bottom:max(12px,calc(env(safe-area-inset-bottom) + 8px));width:min(340px,calc(100vw - 24px));box-sizing:border-box;padding:16px 18px 14px;border-radius:20px;background:rgba(250,246,238,0.97);border:1px solid rgba(70,57,45,0.18);box-shadow:0 8px 24px rgba(70,57,45,0.18);text-align:left}
+#end h2{margin:0 0 2px;font-size:20px;font-weight:600}
+#end p{margin:0 0 10px;font-size:14px;color:#6b5a49}
+#end ul{margin:0 0 14px;padding:0;list-style:none;display:flex;gap:8px}
+#end li{flex:1;padding:8px 4px;border-radius:12px;background:rgba(70,57,45,0.07);text-align:center;font-size:12px;color:#6b5a49}
+#end li b{display:block;font-size:19px;font-weight:600;color:#46392d;font-variant-numeric:tabular-nums}
+#end .row{display:flex;gap:8px;align-items:center}
+#again{flex:1;min-height:44px;border:0;border-radius:999px;background:#e07b39;color:#fff8ee;font:600 15px "PingFang SC","Hiragino Sans GB",system-ui,sans-serif;cursor:pointer;touch-action:manipulation}
+#end a{min-height:44px;display:inline-flex;align-items:center;padding:0 12px;color:#6b5a49;font-size:14px}
+#nocv{inset:0;display:grid;place-items:center;padding:24px;text-align:center}
+[hidden]{display:none!important}
+</style>
+</head>
+<body>
+<canvas id="bg" aria-hidden="true"></canvas>
+<canvas id="main" tabindex="0" aria-label="一只三花猫坐在木盆里。拖动手指在她身上用当前的工具：花洒打湿和冲水，浴球搓泡泡，吹风机吹干；别冲她的脸。键盘按 1 到 4 选步骤，空格在她身上自动抹一笔。"></canvas>
+<div id="mood" class="ui" role="status" aria-live="polite"><div class="lab"><span>三花的耐心</span><b id="moodTxt">还行</b></div><div class="bar"><div class="fill" id="moodFill"></div></div></div>
+<button id="sound" class="ui" type="button" aria-pressed="true">声音 开</button>
+<div id="hint" class="ui"></div>
+<div id="tools" class="ui" role="group" aria-label="洗澡的步骤">
+<button type="button" data-step="0" aria-pressed="true"><svg viewBox="0 0 32 32" aria-hidden="true"><path d="M23 4c4 0 6 3 6 7" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round"/><ellipse cx="17" cy="11" rx="8" ry="4" transform="rotate(-25 17 11)" fill="currentColor"/><g fill="currentColor"><circle cx="8" cy="18" r="1.4"/><circle cx="12" cy="21" r="1.4"/><circle cx="16" cy="23" r="1.4"/><circle cx="7" cy="24" r="1.4"/><circle cx="11" cy="27" r="1.4"/></g></svg>打湿<span class="pg"><i></i></span><span class="ok" hidden>✓</span></button>
+<button type="button" data-step="1" aria-pressed="false" disabled><svg viewBox="0 0 32 32" aria-hidden="true"><circle cx="14" cy="18" r="8" fill="none" stroke="currentColor" stroke-width="2.2"/><circle cx="24" cy="9" r="4" fill="none" stroke="currentColor" stroke-width="2"/><circle cx="25" cy="21" r="2.4" fill="none" stroke="currentColor" stroke-width="1.8"/><path d="M10 15a5 5 0 0 1 4-2" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round"/></svg>搓泡泡<span class="pg"><i></i></span><span class="ok" hidden>✓</span></button>
+<button type="button" data-step="2" aria-pressed="false" disabled><svg viewBox="0 0 32 32" aria-hidden="true"><path d="M16 4c5 7 8 11 8 15a8 8 0 0 1-16 0c0-4 3-8 8-15z" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linejoin="round"/><path d="M12 20a4 4 0 0 0 4 4" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round"/></svg>冲干净<span class="pg"><i></i></span><span class="ok" hidden>✓</span></button>
+<button type="button" data-step="3" aria-pressed="false" disabled><svg viewBox="0 0 32 32" aria-hidden="true"><circle cx="19" cy="12" r="7" fill="none" stroke="currentColor" stroke-width="2.2"/><path d="M12 9H4v6h8" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linejoin="round"/><path d="M19 19l2 9h-5l-1-8" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linejoin="round"/><circle cx="19" cy="12" r="2.4" fill="currentColor"/></svg>吹干<span class="pg"><i></i></span><span class="ok" hidden>✓</span></button>
+</div>
+<div id="end" class="ui" hidden role="dialog" aria-label="洗完了"><h2>洗好啦！</h2><p>三花变成了一个香喷喷的毛球。</p><ul><li><b id="eTime">0</b>用时</li><li><b id="eHiss">0</b>被哈了几次</li><li><b id="eShake">0</b>被甩了一脸水</li></ul><div class="row"><button id="again" type="button">再洗一次</button><a href="../">回到小玩意</a></div></div>
+<div id="nocv" class="ui" hidden>这台设备的浏览器画不了这只猫。</div>
+<noscript><div class="ui" style="inset:0;display:grid;place-items:center">给三花洗澡需要打开 JavaScript。</div></noscript>
+<script src="src/core.js?v=20261206a"></script>
+<script src="src/cat-data.js?v=20261206a"></script>
+<script src="src/game.js?v=20261206a"></script>
+</body>
+</html>
