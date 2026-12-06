@@ -98,6 +98,16 @@ const overlap=(a,b)=>!!(a&&b&&a.x<b.x+b.w-1&&b.x<a.x+a.w-1&&a.y<b.y+b.h-1&&b.y<a
       await page.click('#again');await page.waitForTimeout(150);
       const p4=await probe(page);
       check(`${size}: 再洗一次 starts clean`,!p4.done&&!p4.endShown&&p4.step===0&&p4.hisses===0&&p4.shakes===0&&p4.progress[0]===0,{p4:{step:p4.step,hisses:p4.hisses,progress:p4.progress}});
+      // mid-bath: 换猫 then 「继续洗三花」 keeps the progress; the same cat card does too
+      await drag(page,zig.slice(0,4),touch,800);
+      const pm=await probe(page);
+      await page.click('#swap');await page.waitForTimeout(150);
+      const back=await page.evaluate(()=>{const b=document.getElementById('pickBack');return{shown:!b.hidden,text:b.textContent};});
+      await page.click('#pickBack');await page.waitForTimeout(150);
+      const pb=await probe(page);
+      await page.click('#swap');await page.waitForTimeout(150);await page.click('#pickGrid button[data-cat="sanhua"]');await page.waitForTimeout(200);
+      const pc=await probe(page);
+      check(`${size}: mid-bath, the picker offers 继续洗三花 and both ways back keep her progress`,back.shown&&back.text==='继续洗三花'&&!pb.picking&&pb.progress[0]===pm.progress[0]&&pc.progress[0]===pm.progress[0]&&pm.progress[0]>0,{back,before:pm.progress[0],after:pb.progress[0],sameCard:pc.progress[0]});
       // 换猫 → 小橘: she gets a complaint, not a hiss, when the shower hits her face
       await page.click('#swap');await page.waitForTimeout(150);
       if(await page.$('#pickGrid button[data-cat="xiaoju"]')){

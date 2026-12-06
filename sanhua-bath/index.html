@@ -53,6 +53,7 @@ canvas{position:fixed;left:0;top:0;display:block}
 #pickGrid img{width:70px;height:70px;object-fit:contain}
 #pickGrid b{font-size:15px;font-weight:600}
 #pickGrid span{font-size:12px;line-height:1.3;color:#6b5a49;text-align:center}
+#pickBack{margin-top:14px;min-height:44px;padding:0 22px;border:0;border-radius:999px;background:#e07b39;color:#fff8ee;font:600 15px "PingFang SC","Hiragino Sans GB",system-ui,sans-serif;cursor:pointer;touch-action:manipulation}
 #again2{min-height:44px;padding:0 14px;border:1px solid rgba(70,57,45,0.3);border-radius:999px;background:transparent;color:#46392d;font:500 14px "PingFang SC","Hiragino Sans GB",system-ui,sans-serif;cursor:pointer;touch-action:manipulation}
 #nocv{inset:0;display:grid;place-items:center;padding:24px;text-align:center}
 [hidden]{display:none!important}
@@ -72,11 +73,11 @@ canvas{position:fixed;left:0;top:0;display:block}
 <button type="button" data-step="3" aria-pressed="false" disabled><svg viewBox="0 0 32 32" aria-hidden="true"><circle cx="19" cy="12" r="7" fill="none" stroke="currentColor" stroke-width="2.2"/><path d="M12 9H4v6h8" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linejoin="round"/><path d="M19 19l2 9h-5l-1-8" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linejoin="round"/><circle cx="19" cy="12" r="2.4" fill="currentColor"/></svg>吹干<span class="pg"><i></i></span><span class="ok" hidden>✓</span></button>
 </div>
 <div id="end" class="ui" hidden role="dialog" aria-label="洗完了"><h2>洗好啦！</h2><p id="eDesc">洗得干干净净，香喷喷的。</p><ul><li><b id="eTime">0</b>用时</li><li><b id="eHiss">0</b>被哈了几次</li><li><b id="eShake">0</b>被甩了一脸水</li></ul><div class="row"><button id="again" type="button">再洗一次</button><button id="again2" type="button">换只猫</button></div></div>
-<div id="pick" class="ui" hidden role="dialog" aria-label="挑一只猫"><h2>挑一只来洗澡</h2><p>每只脾气不一样。别冲她们的脸。</p><div id="pickGrid"></div><p style="margin-top:14px"><a href="../" style="color:#6b5a49">回到小玩意</a></p></div>
+<div id="pick" class="ui" hidden role="dialog" aria-label="挑一只猫"><h2>挑一只来洗澡</h2><p>每只脾气不一样。别冲她们的脸。</p><div id="pickGrid"></div><button id="pickBack" type="button" hidden>继续洗</button><p style="margin-top:14px"><a href="../" style="color:#6b5a49">回到小玩意</a></p></div>
 <div id="nocv" class="ui" hidden>这台设备的浏览器画不了这只猫。</div>
 <noscript><div class="ui" style="inset:0;display:grid;place-items:center">给猫洗澡需要打开 JavaScript。</div></noscript>
 <script src="src/core.js?v=20261206b"></script>
-<script src="src/cats/index.js?v=20261206c"></script>
+<script src="src/cats/index.js?v=20261206d"></script>
 <script src="src/cats/sanhua.js?v=20261206b"></script>
 <script src="src/cats/xiaoju.js?v=20261206b"></script>
 <script src="src/cats/nainiu.js?v=20261206b"></script>
@@ -86,6 +87,6 @@ canvas{position:fixed;left:0;top:0;display:block}
 <script src="src/cats/budou.js?v=20261206b"></script>
 <script src="src/cats/jinjian.js?v=20261206c"></script>
 <script src="src/cats/meiduan.js?v=20261206c"></script>
-<script src="src/game.js?v=20261206c"></script>
+<script src="src/game.js?v=20261206d"></script>
 </body>
 </html>

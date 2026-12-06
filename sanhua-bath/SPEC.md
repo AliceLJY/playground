@@ -81,6 +81,7 @@
 
 - `?view=` `dusty`（刚打开）、`wet`（打湿一半）、`foam`（满身泡泡）、`rinse`（冲到一半，泡沫往下滑）、`fluffy`（吹到一半）、`done`（结尾卡）、`hiss`（冲脸那一刻）、`shake`（甩水那一刻）、`annoyed`（飞机耳）：自动驾驶走真实笔触推进到那一刻再定格（wet、rinse、fluffy 定格前再实时跑 0.7 秒，截图里有工具和水）。
 - `?cat=<id>` 指定猫（不弹挑猫），可和 `?view=` 一起用。
+- 洗到一半点「换猫」，挑猫页多一个「继续洗<她>」按钮；点她自己的卡片也是接着洗，不清进度。
 - `window.__bath`：`ready`、`probe()`（猫、是否在挑猫、步骤、各步进度、烦、舒服、表情、站起高度、被哈次数、被冲脸抱怨次数、被甩次数、布局）、`pickCat(id)`、`head`、`autoplay()`。
 - `window.__PLAYTEST__`：`ready`、`snapshot()`、`reset()`、`setSeed(n)`、`step(ms)`。
 - 键盘：1–4 选工具，空格在身上自动抹一笔。

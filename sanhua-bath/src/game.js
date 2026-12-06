@@ -354,9 +354,15 @@ let picking=false;
 for(const c of LIST){const b=document.createElement('button');b.type='button';b.dataset.cat=c.id;
   b.innerHTML=`<img alt="" src="assets/${c.id}/head-calm.webp?v=20261206b"><b>${c.name}</b><span>${c.temper}</span>`;
   b.addEventListener('click',()=>{audio.init();chooseCat(c.id);});pickGrid.appendChild(b);}
-function openPicker(){pickEl.hidden=false;$('tools').hidden=true;$('end').hidden=true;hintEl.hidden=true;picking=true;ptr.down=false;}
+// mid-bath the picker offers a way back: 「继续洗<她>」, and tapping the same cat also just closes it
+function midBath(){return S&&S.startT>=0&&!S.done;}
+function openPicker(){pickEl.hidden=false;$('tools').hidden=true;$('end').hidden=true;hintEl.hidden=true;picking=true;ptr.down=false;
+  const k=$('pickBack');k.hidden=!midBath();k.textContent=`继续洗${CAT.name}`;}
+function closePicker(){pickEl.hidden=true;picking=false;$('tools').hidden=endShown;if(endShown)$('end').hidden=false;}
+$('pickBack').addEventListener('click',()=>closePicker());
 function chooseCat(id){
   const c=LIST.find(x=>x.id===id);if(!c)return Promise.resolve();
+  if(id===CAT.id&&midBath()){closePicker();return Promise.resolve();}
   return loadCat(id).then(()=>{CAT=c;D=CATS[id];reset();layout();pickEl.hidden=true;picking=false;
     const u=new URL(location.href);u.searchParams.set('cat',id);history.replaceState(null,'',u);});
 }
