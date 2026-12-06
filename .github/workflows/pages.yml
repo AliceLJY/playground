@@ -200,6 +200,14 @@ jobs:
           for f in src/*.js tools/*.cjs; do node --check "$f"; done
           node --test tests/*.test.cjs
 
+      - name: Check Hou Yi Shoots the Sun
+        working-directory: houyi-shot
+        run: |
+          # 后羿射日：physics.js 是普通脚本；测试含三条知识的消融检验
+          node --check src/physics.js
+          node --check tools/browser-check.cjs
+          node --test tests/*.test.cjs
+
       - name: Check Sui Sui Ping An
         working-directory: suisui
         run: |
@@ -531,6 +539,14 @@ jobs:
           cp lumao/index.html _site/lumao/index.html
           cp -R lumao/src _site/lumao/
           cp -R lumao/assets _site/lumao/
+
+      - name: Assemble Hou Yi Shoots the Sun
+        run: |
+          # 后羿射日：Canvas 2D，没有构建步骤；页面、物理脚本、知识账和煤球素材原样发布
+          mkdir -p _site/houyi-shot
+          cp houyi-shot/index.html houyi-shot/knowledge.json _site/houyi-shot/
+          cp -R houyi-shot/src _site/houyi-shot/
+          cp -R houyi-shot/assets _site/houyi-shot/
 
       - name: Assemble Sanhua Bath
         run: |

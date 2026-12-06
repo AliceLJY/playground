@@ -1,0 +1,585 @@
+<!doctype html>
+<html lang="zh-CN">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover,user-scalable=no">
+<title>较真神话 · 后羿射日</title>
+<meta name="description" content="天上冒出十个太阳，小黑煤球替后羿拉弓。三关，每关撞上一条射不下太阳的真原因。">
+<style>
+  html,body{margin:0;height:100%;background:#081d2c;overflow:hidden;overscroll-behavior:none}
+  canvas{display:block;width:100vw;height:100vh;height:100dvh;touch-action:none;-webkit-user-select:none;user-select:none}
+</style>
+</head>
+<body>
+<canvas id="c" aria-label="后羿射日小游戏画面"></canvas>
+<script src="src/physics.js"></script>
+<script>
+'use strict';
+const P = window.HOUYI;
+const W = 1080, H = 1920;
+const FONT = '"Yuanti SC","PingFang SC","Hiragino Sans GB","Noto Sans SC","Microsoft YaHei",sans-serif';
+const C = { cyan:'#8fd8e6', gold:'#ffd98a', white:'#ffffff', coral:'#ff7a6b', red:'#ff5a5a', green:'#7be0a0', pill:'rgba(6,20,40,.72)', dim:'rgba(234,246,255,.55)' };
+const cv = document.getElementById('c'), ctx = cv.getContext('2d');
+const qs = new URLSearchParams(location.search);
+
+// ---------- 画布：逻辑 1080×1920，等比塞进屏幕 ----------
+let view = { s:1, ox:0, oy:0, dpr:1 };
+function resize(){
+  const dpr = Math.min(window.devicePixelRatio || 1, 2.5);
+  const cw = cv.clientWidth, ch = cv.clientHeight;
+  cv.width = Math.round(cw*dpr); cv.height = Math.round(ch*dpr);
+  const s = Math.min(cw/W, ch/H);
+  view = { s, ox:(cw - W*s)/2, oy:(ch - H*s)/2, dpr };
+}
+window.addEventListener('resize', resize); resize();
+const toLogical = (cx, cy) => [(cx - view.ox)/view.s, (cy - view.oy)/view.s];
+
+// ---------- 素材 ----------
+const POSE = {};
+for (const [k,n] of Object.entries({focused:'S007-side-focused', happy:'S003-side-happy', puzzled:'S001-host-puzzled'})) {
+  const im = new Image(); im.onload = () => { POSE[k] = im; }; im.src = `assets/${n}.svg`;
+}
+function drawCobbler(pose, x, y, size, {flip=false, rot=0, alpha=1, sy=1}={}){
+  const im = POSE[pose]; if (!im) return; const k = size/300;
+  ctx.save(); ctx.globalAlpha *= alpha; ctx.translate(x,y); ctx.rotate(rot); ctx.scale((flip?-1:1)*k, k*sy);
+  ctx.drawImage(im, -256, -440, 512, 512); ctx.restore();
+}
+
+// ---------- 背景、太阳、文字（画风照较真神话 01）----------
+const STARS = []; { const r = P.rng(7); for (let i=0;i<260;i++) STARS.push({x:r()*W, y:r()*H, s:.8+r()*2.4, ph:r()*6.28, sp:.6+r()*2, f:r()<.12}); }
+const NEB = [[180,420,900,'rgba(24,150,160,.18)'],[900,980,1000,'rgba(40,95,195,.15)'],[300,1500,820,'rgba(220,95,110,.09)'],[820,240,760,'rgba(60,70,175,.14)']];
+function drawBg(t){
+  const g = ctx.createLinearGradient(0,0,0,H); g.addColorStop(0,'#081d2c'); g.addColorStop(1,'#102348');
+  ctx.fillStyle = g; ctx.fillRect(0,0,W,H);
+  for (const [x,y,r,col] of NEB){ const rg = ctx.createRadialGradient(x,y,0,x,y,r); rg.addColorStop(0,col); rg.addColorStop(1,'rgba(0,0,0,0)'); ctx.fillStyle = rg; ctx.fillRect(0,0,W,H); }
+  ctx.fillStyle = '#eaf6ff';
+  for (const s of STARS){ ctx.globalAlpha = .35 + .5*(.5+.5*Math.sin(t*s.sp + s.ph)); ctx.beginPath(); ctx.arc(s.x, s.y, s.f? s.s*.9 : s.s*.5, 0, 6.283); ctx.fill(); }
+  ctx.globalAlpha = 1;
+}
+function drawSun(x, y, R, t, glow=1){
+  for (const [k,a] of [[2.1,.05],[1.76,.07],[1.48,.10],[1.23,.16]]){ ctx.fillStyle = `rgba(255,200,87,${a*glow})`; ctx.beginPath(); ctx.arc(x,y,R*k,0,6.283); ctx.fill(); }
+  ctx.save(); ctx.translate(x,y); ctx.rotate(t*.05);
+  for (let i=0;i<18;i++){ ctx.rotate(6.283/18); ctx.fillStyle = `rgba(255,232,170,${.05*glow})`; ctx.beginPath(); ctx.moveTo(R*.9,-R*.06); ctx.lineTo(R*2.4,-R*.16); ctx.lineTo(R*2.4,R*.16); ctx.lineTo(R*.9,R*.06); ctx.fill(); }
+  ctx.restore();
+  const g = ctx.createRadialGradient(x-R*.28, y-R*.3, R*.05, x, y, R); g.addColorStop(0,'#fff7dc'); g.addColorStop(.55,'#ffc857'); g.addColorStop(1,'#ff8f4a');
+  ctx.fillStyle = g; ctx.beginPath(); ctx.arc(x,y,R,0,6.283); ctx.fill();
+}
+function drawPlanet(x, y, R, c1, c2){
+  const g = ctx.createRadialGradient(x-R*.35, y-R*.35, R*.1, x, y, R); g.addColorStop(0,c1); g.addColorStop(1,c2);
+  ctx.fillStyle = g; ctx.beginPath(); ctx.arc(x,y,R,0,6.283); ctx.fill();
+}
+function font(size, weight=700){ return `${weight} ${size}px ${FONT}`; }
+function pill(x, y, text, {size=44, color=C.white, bg=C.pill, anchor='center', pad=28, weight=700}={}){
+  ctx.save(); ctx.font = font(size, weight); const w = ctx.measureText(text).width + pad*2, h = size*1.6;
+  const x0 = anchor==='center'? x - w/2 : anchor==='left'? x : x - w;
+  ctx.fillStyle = bg; ctx.beginPath(); ctx.roundRect(x0, y-h/2, w, h, h/2); ctx.fill();
+  ctx.fillStyle = color; ctx.textBaseline = 'middle'; ctx.textAlign = 'left'; ctx.fillText(text, x0+pad, y+size*.04); ctx.restore();
+  return {x:x0, y:y-h/2, w, h};
+}
+function wrap(text, maxW){ const out=[]; let line=''; for (const ch of text){ if (ctx.measureText(line+ch).width > maxW && line){ out.push(line); line = ch; } else line += ch; } if (line) out.push(line); return out; }
+// 底部字幕卡：多行，自动换行
+function card(lines, {y=1640, size=44, color=C.white, maxW=900, title=null, titleColor=C.gold}={}){
+  ctx.save(); ctx.font = font(size);
+  const rows = []; if (title) rows.push({t:title, c:titleColor, s:size*1.05});
+  for (const l of lines) for (const r of wrap(l, maxW)) rows.push({t:r, c:color, s:size});
+  const lh = size*1.45, h = rows.length*lh + 56, w = maxW + 80;
+  const top = y - h/2;
+  ctx.fillStyle = C.pill; ctx.beginPath(); ctx.roundRect(W/2 - w/2, top, w, h, 34); ctx.fill();
+  ctx.textAlign = 'center'; ctx.textBaseline = 'middle';
+  rows.forEach((r,i) => { ctx.font = font(r.s); ctx.fillStyle = r.c; ctx.fillText(r.t, W/2, top + 28 + lh*(i+.5)); });
+  ctx.restore(); return {top, h};
+}
+// 画在画布上的按钮
+let buttons = [];
+function button(id, x, y, text, {primary=true, size=46}={}){
+  ctx.save(); ctx.font = font(size); const w = Math.max(320, ctx.measureText(text).width + 90), h = 112;
+  const r = {id, x:x-w/2, y:y-h/2, w, h};
+  ctx.fillStyle = primary? '#ffc857' : 'rgba(6,20,40,.75)'; ctx.strokeStyle = primary? 'transparent' : C.gold; ctx.lineWidth = 3;
+  ctx.beginPath(); ctx.roundRect(r.x, r.y, w, h, h/2); ctx.fill(); if (!primary) ctx.stroke();
+  ctx.fillStyle = primary? '#2a1a08' : C.gold; ctx.textAlign = 'center'; ctx.textBaseline = 'middle'; ctx.fillText(text, x, y+2);
+  ctx.restore(); buttons.push(r); return r;
+}
+function arrowShape(x, y, ang, s=1){
+  ctx.save(); ctx.translate(x,y); ctx.rotate(ang); ctx.scale(s,s);
+  ctx.fillStyle = '#f3f7fb'; ctx.beginPath(); ctx.roundRect(-60,-4,110,8,4); ctx.fill();
+  ctx.fillStyle = '#ffd98a'; ctx.beginPath(); ctx.moveTo(48,-12); ctx.lineTo(74,0); ctx.lineTo(48,12); ctx.fill();
+  ctx.fillStyle = '#ff8f4a'; ctx.beginPath(); ctx.moveTo(-60,-4); ctx.lineTo(-80,-18); ctx.lineTo(-50,-4); ctx.fill(); ctx.beginPath(); ctx.moveTo(-60,4); ctx.lineTo(-80,18); ctx.lineTo(-50,4); ctx.fill();
+  ctx.restore();
+}
+function vecArrow(x1, y1, x2, y2, col, w=6){
+  const a = Math.atan2(y2-y1, x2-x1);
+  ctx.save(); ctx.strokeStyle = col; ctx.fillStyle = col; ctx.lineWidth = w; ctx.lineCap = 'round';
+  ctx.beginPath(); ctx.moveTo(x1,y1); ctx.lineTo(x2 - Math.cos(a)*w*2, y2 - Math.sin(a)*w*2); ctx.stroke();
+  ctx.beginPath(); ctx.moveTo(x2,y2); ctx.lineTo(x2 - Math.cos(a-.45)*w*4, y2 - Math.sin(a-.45)*w*4); ctx.lineTo(x2 - Math.cos(a+.45)*w*4, y2 - Math.sin(a+.45)*w*4); ctx.fill();
+  ctx.restore();
+}
+
+// ---------- 数字格式 ----------
+function fmtDist(km){ if (km < 1) return `${Math.round(km*1000)} 米`; if (km < 1e4) return `${km < 10? km.toFixed(1) : Math.round(km)} 公里`; return `${Math.round(km/1e4)} 万公里`; }
+function fmtSpeed(kms){ return kms < 1 ? `每秒 ${Math.round(kms*1000)} 米` : `每秒 ${kms.toFixed(1)} 公里`; }
+function fmtTime(s){ if (s < 90) return `${Math.round(s)} 秒`; if (s < 5400) return `${Math.round(s/60)} 分钟`; if (s < 86400*2) return `${(s/3600).toFixed(1)} 小时`; return `${Math.round(s/86400)} 天`; }
+const wan = km => Math.round(km/1e4);
+
+// ---------- 沿圆锥曲线播放：按开普勒第二定律把真实时间映射到动画时间 ----------
+function makeTrack(o, nuA, nuB, {stopR=null, n=360}={}){
+  const pts = []; let t = 0;
+  for (let i=0;i<=n;i++){
+    const nu = nuA + (nuB - nuA)*i/n;
+    if (i>0){ const m = nuA + (nuB-nuA)*(i-.5)/n, r = o.radius(m); t += r*r/Math.abs(o.h)*(nuB-nuA)/n; }
+    const p = o.point(nu); pts.push({nu, t, p});
+    if (stopR && Math.hypot(p[0],p[1]) <= stopR) break;
+  }
+  return pts;
+}
+function trackAt(track, k){ // k: 0..1 按真实时间比例
+  const T = track[track.length-1].t * k;
+  let i = 1; while (i < track.length-1 && track[i].t < T) i++;
+  const a = track[i-1], b = track[i], f = b.t > a.t ? (T - a.t)/(b.t - a.t) : 1;
+  return { p:[a.p[0] + (b.p[0]-a.p[0])*f, a.p[1] + (b.p[1]-a.p[1])*f], i, nu:a.nu + (b.nu-a.nu)*f };
+}
+
+// ---------- 游戏状态 ----------
+const G = {
+  scene:'title', phase:'aim', t:0, phaseT:0,
+  drag:null,                  // {x0,y0,x,y}
+  weapon:0, unlocked:0, l1:null, l1Shots:0,
+  l2:null, l2Fails:0,
+  l3:null,                    // {orbit, track, flybyIndex, best, log, pending}
+  record:null, stars:0,
+};
+function setScene(s){ G.scene = s; G.phase = 'aim'; G.phaseT = 0; G.drag = null; G.l1 = null; G.l2 = null;
+  if (s === 'l3') G.l3 = { orbit:null, track:null, n:0, best:Infinity, log:[], fb:null, aimSide:0, aimD:0 };
+}
+function setPhase(p){ G.phase = p; G.phaseT = 0; }
+
+// ================= 第一关：地球附近 =================
+const L1 = {
+  cam: { cx:0, cy:P.EARTH.R + 0.4, scale: 300 },   // scale: 像素/公里
+  aimScale(){ return [300, 2.2, 0.06][G.weapon]; },
+  anchor:[540, 1180],                                  // 煤球脚下在屏幕上的位置（瞄准时）
+};
+function l1Project(p){ const c = L1.cam; return [L1.anchor[0] + (p[0]-c.cx)*c.scale, L1.anchor[1] - (p[1]-c.cy)*c.scale]; }
+function l1Power(){ if (!G.drag) return 0; return Math.min(1, Math.hypot(G.drag.x-G.drag.x0, G.drag.y-G.drag.y0)/420); }
+function l1Aim(){ const dx = G.drag.x0 - G.drag.x, dy = -(G.drag.y0 - G.drag.y); return Math.atan2(dy, dx); }
+// 圆锥曲线上半径为 r 的那一点（outbound=往外走的一侧）；够不着返回 null
+function nuAtR(o, r, outbound){ const c = (o.p/r - 1)/o.e; if (!(Math.abs(c) <= 1)) return null; const a = Math.acos(c); return outbound ? a : -a; }
+function l1Fire(speed, angle){
+  angle = Math.max(0.02, Math.min(Math.PI - 0.02, angle));   // 不许往地里射
+  const s = P.shootEarth(speed, angle);
+  let nuEnd = s.nuEnd;
+  if (s.outcome === 'escaped'){ const n = nuAtR(s.orbit, P.EARTH.R*30, true); nuEnd = n != null && n > s.orbit.nu0 ? n : s.nuEnd; }
+  const track = makeTrack(s.orbit, s.orbit.nu0, nuEnd, {n:500});
+  G.l1 = { ...s, track, weapon:G.weapon };
+  G.l1Shots++; setPhase('fly');
+}
+function l1Camera(dt){
+  const c = L1.cam, R = P.EARTH.R;
+  // 镜头：瞄准时跟武器走，飞行时拉远到能装下整条弹道
+  let target = { cx:0, cy:R + 0.4/ (L1.aimScale()/300), scale:L1.aimScale() };
+  if (G.l1 && G.phase !== 'aim'){
+    const tr = G.l1.track, k = flyK();
+    const shown = G.l1.outcome === 'escaped' ? tr.slice(0, Math.max(2, trackAt(tr,k).i+1)) : tr;
+    let minx=0,maxx=0,miny=R,maxy=R; for (const q of shown){ minx=Math.min(minx,q.p[0]); maxx=Math.max(maxx,q.p[0]); miny=Math.min(miny,q.p[1]); maxy=Math.max(maxy,q.p[1]); }
+    // 弹道装进 y 380–1250、宽 900 的框，发射点钉在 y≈1250（结果卡在它下面）
+    const sc = Math.min(L1.aimScale(), 860 / Math.max(maxx-minx, 1e-4), 820 / Math.max(maxy-R, 1e-4));
+    target = { cx:(minx+maxx)/2, cy: R + 70/sc, scale: sc };
+  }
+  const ease = G.phase === 'aim' ? 1 : 1 - Math.exp(-dt*5);
+  c.scale = Math.exp(Math.log(c.scale) + (Math.log(target.scale) - Math.log(c.scale))*ease);
+  c.cx += (target.cx - c.cx)*ease; c.cy += (target.cy - c.cy)*ease;
+}
+function drawL1(t){
+  const c = L1.cam, R = P.EARTH.R;
+
+  // 大气层与地球（按可见范围取弧线上的点）
+  const halfW = 700 / c.scale; const span = Math.min(Math.PI, halfW / R * 2 + 0.002);
+  const ring = (rad, col) => {
+    ctx.fillStyle = col; ctx.beginPath();
+    const mid = Math.atan2(c.cy, c.cx), n = 160; let first = null, lastQ = null;
+    for (let i=0;i<=n;i++){ const a = mid - span + 2*span*i/n; const q = l1Project([rad*Math.cos(a), rad*Math.sin(a)]); if (i) ctx.lineTo(q[0],q[1]); else { ctx.moveTo(q[0],q[1]); first = q; } lastQ = q; }
+    if (span < Math.PI){ ctx.lineTo(lastQ[0], Math.max(lastQ[1], H) + 4000); ctx.lineTo(first[0], Math.max(first[1], H) + 4000); }
+    ctx.closePath();
+    ctx.fill();
+  };
+  ring(R + 100, 'rgba(120,190,255,.10)');
+  ring(R + 12, 'rgba(120,190,255,.10)');
+  ring(R, '#2f8f5b');
+  // 大气层顶标注（看得见时）
+  const atmoY = l1Project([c.cx, R+100])[1];
+  if (atmoY > 120 && atmoY < 1500 && c.scale < 6 && c.scale > 0.8){ ctx.save(); ctx.setLineDash([14,12]); ctx.strokeStyle = 'rgba(143,216,230,.55)'; ctx.lineWidth = 3;
+    ctx.beginPath(); ctx.moveTo(0, atmoY); ctx.lineTo(W, atmoY); ctx.stroke(); ctx.restore(); pill(W - 30, atmoY - 38, '大气层顶 约 100 公里', {size:34, anchor:'right', color:C.cyan}); }
+
+  // 弹道
+  const launch = l1Project([0, R]);
+  if (G.l1){
+    const tr = G.l1.track, k = G.phase === 'fly' ? flyK() : 1; const at = trackAt(tr, k);
+    ctx.save(); ctx.strokeStyle = 'rgba(255,217,138,.8)'; ctx.lineWidth = 5; ctx.setLineDash([2,12]); ctx.lineCap = 'round';
+    ctx.beginPath(); for (let i=0;i<=at.i;i++){ const q = l1Project(tr[i].p); i? ctx.lineTo(q[0],q[1]) : ctx.moveTo(q[0],q[1]); } const qa = l1Project(at.p); ctx.lineTo(qa[0], qa[1]); ctx.stroke(); ctx.restore();
+    const nxt = trackAt(tr, Math.min(1, k + 0.002)); const qn = l1Project(nxt.p);
+    if (!(G.phase !== 'fly' && G.l1.outcome === 'landed')) arrowShape(qa[0], qa[1], Math.atan2(qn[1]-qa[1], qn[0]-qa[0]) || -Math.PI/2, 0.9);
+    else { arrowShape(qa[0], qa[1]-10, Math.PI*0.4, 0.8); }
+  }
+  // 煤球（固定屏幕大小）
+  const cobS = Math.max(80, Math.min(210, 210 * Math.pow(c.scale/30, 0.35)));
+  const cobX = launch[0] - cobS*0.28, cobY = launch[1];
+  if (cobY < H + 200) drawCobbler(G.phase === 'result' && G.l1 && G.l1.outcome === 'escaped' ? 'happy' : 'focused', cobX, cobY + 6, cobS);
+  // 瞄准：拉弓线与预测方向
+  if (G.phase === 'aim' && G.drag){
+    const pw = l1Power(), ang = l1Aim(), sp = pw * P.WEAPONS[G.weapon].max;
+    vecArrow(launch[0], launch[1]-60, launch[0] + Math.cos(ang)*(120+pw*260), launch[1]-60 - Math.sin(ang)*(120+pw*260), C.gold, 8);
+    ctx.save(); ctx.strokeStyle = 'rgba(255,255,255,.35)'; ctx.lineWidth = 4; ctx.setLineDash([10,10]); ctx.beginPath(); ctx.moveTo(G.drag.x0, G.drag.y0); ctx.lineTo(G.drag.x, G.drag.y); ctx.stroke(); ctx.restore();
+    speedGauge(sp);
+  } else if (G.phase === 'aim'){
+    speedGauge(0);
+  }
+  // 顶部
+  pill(W/2, 110, '第一关 · 射得出去吗', {size:48, color:C.gold});
+  pill(W/2, 210, `手里：${P.WEAPONS[G.weapon].name}　最快${fmtSpeed(P.WEAPONS[G.weapon].max)}`, {size:38, color:C.cyan});
+  if (G.phase === 'fly' && G.l1){
+    const real = G.l1.outcome === 'escaped' ? null : G.l1.time * flyK();
+    if (real != null) pill(W/2, 300, `飞了 ${fmtTime(real)}`, {size:38});
+    else pill(W/2, 300, `离地面 ${fmtDist(Math.hypot(...trackAt(G.l1.track, flyK()).p) - R)}`, {size:38});
+  }
+  if (G.phase === 'aim') {
+    if (!G.drag) card(G.l1Shots ? ['再来一箭：按住往后拖，松手发射'] : ['天上冒出十个太阳，先射一个下来试试', '按住小黑煤球往后拖，松手发射'], {y:1640});
+  }
+  if (G.phase === 'result') l1Result();
+}
+function speedGauge(sp){
+  // 对数刻度：每秒 10 米到 20 公里
+  const x0 = 120, x1 = 960, y = 1420, lo = Math.log(0.01), hi = Math.log(20);
+  const X = v => x0 + (Math.log(Math.max(v,0.01)) - lo)/(hi-lo)*(x1-x0);
+  ctx.save();
+  ctx.fillStyle = 'rgba(6,20,40,.6)'; ctx.beginPath(); ctx.roundRect(x0-30, y-70, x1-x0+60, 140, 30); ctx.fill();
+  ctx.fillStyle = 'rgba(255,255,255,.15)'; ctx.beginPath(); ctx.roundRect(x0, y-12, x1-x0, 24, 12); ctx.fill();
+  if (sp > 0){ ctx.fillStyle = sp >= P.ESCAPE_V ? C.green : C.gold; ctx.beginPath(); ctx.roundRect(x0, y-12, Math.max(12, X(sp)-x0), 24, 12); ctx.fill(); }
+  for (const [v, label, col] of [[0.1,'好弓',C.dim],[1.64,'大炮',C.dim],[P.ESCAPE_V,'逃逸 11.2',C.green]]){
+    const x = X(v); ctx.strokeStyle = col; ctx.lineWidth = 4; ctx.beginPath(); ctx.moveTo(x, y-26); ctx.lineTo(x, y+26); ctx.stroke();
+    ctx.font = font(30); ctx.fillStyle = col; ctx.textAlign = 'center'; ctx.fillText(label, x, y+52);
+  }
+  ctx.font = font(40); ctx.fillStyle = C.white; ctx.textAlign = 'left'; ctx.fillText(sp > 0 ? fmtSpeed(sp) : '拉弓的力度决定速度', x0, y-38);
+  ctx.restore();
+}
+function l1Result(){
+  const s = G.l1; const R = P.EARTH.R;
+  if (s.outcome === 'escaped'){
+    card(['飞出去，不回来了！', '每秒约 11.2 公里，叫「逃逸速度」，低于它，地球的引力总会把东西拽回来', '好弓的箭，差了一百多倍'], {y:1560, title:'知识一 · 逃逸速度'});
+    button('next', W/2, 1800, '下一关：射太阳');
+    return;
+  }
+  const lines = [`飞了 ${fmtDist(s.range)}，${fmtTime(s.time)}后掉回地面`];
+  if (s.weapon === 0) lines.push('好弓每秒才一百米，飞几百米就掉下来了');
+  else if (s.weapon === 1) lines.push('一战里射得最远的大炮，炮弹还是落回了地上');
+  else if (s.maxAlt > 100) lines.push(`冲到 ${fmtDist(s.maxAlt)} 高，出了大气层还是被拽回来`), lines.push('出了大气层并不自由，看看速度条上那根绿线');
+  else lines.push('连大气层都没出去');
+  card(lines, {y:1560});
+  if (G.weapon < 2 && G.unlocked > G.weapon) { button('upgrade', W/2 + 200, 1800, `换${P.WEAPONS[G.weapon+1].name}`); button('retry', W/2 - 230, 1800, '再射一次', {primary:false}); }
+  else button('retry', W/2, 1800, '再射一次');
+}
+
+// ================= 第二、三关：太阳系俯视 =================
+// 距离画法：太阳表面在半径 50 像素处，往外按平方根展开，地球轨道在 460 像素
+const SUN = [540, 820], SUN_PX = 50, ONE_AU_PX = 460;
+function radPx(rAU){ const x = Math.max(0, (rAU - P.R_SUN)/(1 - P.R_SUN)); return SUN_PX + (ONE_AU_PX - SUN_PX)*Math.sqrt(x); }
+function sky(p){ const r = Math.hypot(p[0],p[1]), a = Math.atan2(p[1],p[0]), d = radPx(r); return [SUN[0] + d*Math.cos(a), SUN[1] - d*Math.sin(a)]; }
+const EARTH_SCR = sky(P.EARTH_POS);
+function aimHelio(){ const dx = G.drag.x0 - G.drag.x, dy = -(G.drag.y0 - G.drag.y); return Math.atan2(dy, dx); }
+function helioPower(max){ if (!G.drag) return 0; return Math.min(1, Math.hypot(G.drag.x-G.drag.x0, G.drag.y-G.drag.y0)/380) * max; }
+function circleAU(rAU, col, dash=null, w=3){ ctx.save(); ctx.strokeStyle = col; ctx.lineWidth = w; if (dash) ctx.setLineDash(dash); ctx.beginPath(); ctx.arc(SUN[0], SUN[1], radPx(rAU), 0, 6.283); ctx.stroke(); ctx.restore(); }
+function drawSolar(t, extra){
+  drawSun(SUN[0], SUN[1], SUN_PX, t);
+  circleAU(1, 'rgba(143,216,230,.25)', [6,10]);
+  if (extra) extra();
+  drawPlanet(EARTH_SCR[0], EARTH_SCR[1], 20, '#7fd4ff', '#1a66b8');
+  // 地球往右跑
+  vecArrow(EARTH_SCR[0] + 40, EARTH_SCR[1] + 70, EARTH_SCR[0] + 220, EARTH_SCR[1] + 70, 'rgba(143,216,230,.85)', 6);
+  ctx.save(); ctx.font = font(32); ctx.fillStyle = C.cyan; ctx.textAlign = 'left'; ctx.fillText('地球带着你往这边跑', EARTH_SCR[0] + 40, EARTH_SCR[1] + 125); ctx.fillText('每秒约 30 公里', EARTH_SCR[0] + 40, EARTH_SCR[1] + 165); ctx.restore();
+}
+function drawPath(pts, col, dash=[2,12], w=5){
+  if (pts.length < 2) return; ctx.save(); ctx.strokeStyle = col; ctx.lineWidth = w; ctx.setLineDash(dash); ctx.lineCap = 'round';
+  ctx.beginPath(); pts.forEach((p,i) => { const q = sky(p); i? ctx.lineTo(q[0],q[1]) : ctx.moveTo(q[0],q[1]); }); ctx.stroke(); ctx.restore();
+}
+function previewPts(o, span){ const pts = []; for (let i=0;i<=80;i++){ const nu = o.nu0 + span*i/80; if (!o.bound && nu > o.nuMax) break; const p = o.point(nu); pts.push(p); if (Math.hypot(p[0],p[1]) < P.R_SUN) break; } return pts; }
+function drawAimHelio(max){
+  const ang = aimHelio(), sp = helioPower(max);
+  const o = P.launchHelio(Math.max(sp, 0.01), ang);
+  drawPath(previewPts(o, Math.PI/2), 'rgba(255,255,255,.55)', [8,12], 4);
+  vecArrow(EARTH_SCR[0], EARTH_SCR[1], EARTH_SCR[0] + Math.cos(ang)*(60 + sp/max*220), EARTH_SCR[1] - Math.sin(ang)*(60 + sp/max*220), C.gold, 8);
+  const vt = Math.abs(P.EARTH_VEL[0] + sp*Math.cos(ang));
+  const good = P.launchHelio(sp, ang).rp;
+  pill(W/2, 1580, `射出 ${fmtSpeed(sp)}`, {size:42});
+  pill(W/2, 1680, `横着还剩 每秒 ${vt.toFixed(1)} 公里`, {size:46, color: good < P.R_SUN ? C.green : vt < 8 ? C.gold : C.coral});
+}
+function cobAtEarth(pose){ drawCobbler(pose, EARTH_SCR[0] - 95, EARTH_SCR[1] + 30, 100); }
+
+// ---- 第二关 ----
+function l2Fire(speed, angle){
+  const s = P.shootSun(speed, angle), o = s.orbit;
+  let nuEnd;
+  if (s.outcome === 'hitSun'){ const c = (o.p/P.R_SUN - 1)/o.e; nuEnd = Math.abs(c) <= 1 ? -Math.acos(c) : 0; while (nuEnd < o.nu0) nuEnd += 2*Math.PI; }
+  else if (s.outcome === 'escapedSystem'){ const n = nuAtR(o, 2.4, true); nuEnd = n != null && n > o.nu0 ? n : o.nu0 + 0.5; }
+  else nuEnd = o.nu0 + 2*Math.PI;
+  G.l2 = { ...s, track: makeTrack(o, o.nu0, nuEnd, {n:600, stopR: s.outcome === 'hitSun' ? P.R_SUN : null}) };
+  setPhase('fly');
+}
+function drawL2(t){
+  drawSolar(t);
+  pill(W/2, 110, '第二关 · 射中太阳', {size:48, color:C.gold});
+  pill(W/2, 210, `借你一把神弓：最快每秒 ${P.L2_MAX} 公里`, {size:38, color:C.cyan});
+  if (G.l2){
+    const k = G.phase === 'fly' ? flyK() : 1, at = trackAt(G.l2.track, k);
+    drawPath(G.l2.track.slice(0, at.i+1).map(q => q.p).concat([at.p]), 'rgba(255,217,138,.85)');
+    const q = sky(at.p), q2 = sky(trackAt(G.l2.track, Math.min(1, k+.003)).p);
+    if (!(G.phase === 'result' && G.l2.outcome === 'hitSun')) arrowShape(q[0], q[1], Math.atan2(q2[1]-q[1], q2[0]-q[0]), .7);
+  }
+  cobAtEarth(G.phase === 'result' && G.l2 && G.l2.outcome === 'hitSun' ? 'happy' : 'focused');
+  if (G.phase === 'aim'){
+    if (G.drag) drawAimHelio(P.L2_MAX);
+    else card(G.l2Fails >= 2 ? ['提示：地球带着你往右跑。往右射会更快，往哪边射才能把这份横着的速度抵掉？'] : G.l2Fails ? ['再试一次：按住往后拖，松手发射'] : ['太阳就在正上方', '按住往后拖，松手发射'], {y:1640});
+  }
+  if (G.phase === 'result') l2Result();
+}
+function l2Result(){
+  const s = G.l2;
+  if (s.outcome === 'hitSun'){
+    card(['撞进太阳了！', '诀窍是往地球跑的反方向射，把每秒 30 公里的横向速度刹掉，箭才会往太阳「掉」', '所以去太阳，比飞出太阳系还难'], {y:1560, title:'知识二 · 先刹车再掉进去'});
+    button('next', W/2, 1800, '下一关：像帕克那样');
+    return;
+  }
+  const lines = s.outcome === 'escapedSystem'
+    ? [`箭飞出太阳系了，离太阳最近也有 ${wan(s.closestKm)} 万公里`, '对准太阳射，横着那每秒 30 公里一点没少']
+    : [`兜了一大圈，离太阳最近 ${wan(s.closestKm)} 万公里`, '横着的速度没刹掉，箭只会绕着太阳转'];
+  card(lines, {y:1580}); button('retry', W/2, 1800, '再射一次');
+}
+
+// ---- 第三关 ----
+function l3Fire(speed, angle){
+  const L = G.l3; const o = P.launchHelio(speed, angle);
+  L.orbit = o; L.best = o.rp; L.n = 0; L.log = []; L.launch = {speed, angle};
+  l3NextLeg(o.nu0, true);
+}
+function l3NextLeg(fromNu, first){
+  const L = G.l3, o = L.orbit;
+  const nuX = L.n < P.FLYBYS ? P.nextInboundCrossing(o, fromNu + (first ? 0 : 1e-3)) : null;
+  if (nuX == null){ // 没有下一次交会：再画一圈收尾
+    let end = o.nu0 + 2*Math.PI;
+    if (!o.bound){ const n = nuAtR(o, 2.4, true); end = n != null && n > o.nu0 ? n : o.nu0 + 0.5; }
+    L.track = makeTrack(o, o.nu0, end, {n:500});
+    L.final = true; setPhase('fly'); return;
+  }
+  L.track = makeTrack(o, fromNu, nuX, {n:500}); L.final = false; L.nuX = nuX; setPhase('fly');
+}
+function l3StartFlyby(){
+  const L = G.l3, o = L.orbit, pos = o.point(L.nuX), v = o.velocity(L.nuX);
+  const right = P.flyby(pos, v, 1, P.MIN_ALT);
+  L.fb = { pos, v, rel: right.rel, vv: right.venusVel, rightIsFront: right.front };
+  L.aimD = 0; setPhase('flyby');
+}
+// 特写面板里的几何：金星在中心，相对速度方向从左往右画（按真实方向旋转）
+const INSET = { x:540, y:1420, r:62 };
+function insetGeom(){
+  const fb = G.l3.fb, a = Math.atan2(-fb.rel[1], fb.rel[0]);   // 屏幕坐标 y 朝下
+  const dir = [Math.cos(a), Math.sin(a)];
+  // 数学上的右手法向 (vy,-vx)，翻到 y 朝下的屏幕是 (vy, vx)
+  const rightScr = [fb.rel[1], fb.rel[0]].map(x => x/Math.hypot(fb.rel[0], fb.rel[1]));
+  return { a, dir, rightScr };
+}
+function offsetToPick(d){ // d：屏幕上沿右手法向的有符号距离
+  const side = d >= 0 ? 1 : -1, m = Math.abs(d), inner = INSET.r + 14;
+  const k = Math.max(0, Math.min(1, (m - inner)/230));
+  return { side, alt: P.MIN_ALT + k*k*(P.MAX_ALT - P.MIN_ALT) };
+}
+function pickToOffset(side, alt){ const k = Math.sqrt((alt - P.MIN_ALT)/(P.MAX_ALT - P.MIN_ALT)); return side*(INSET.r + 14 + k*230); }
+function l3Preview(pick){ const fb = G.l3.fb; const r = P.flyby(fb.pos, fb.v, pick.side, pick.alt); const o = P.conic(fb.pos, r.v, P.MU_SUN); return { o, r, km:P.kmAboveSun(o.rp) }; }
+function l3Pass(pick){
+  const L = G.l3, pv = l3Preview(pick);
+  L.log.push({ front: pv.r.front, alt: pv.r.alt, km: pv.km }); L.n++;
+  L.orbit = pv.o; L.best = Math.min(L.best, pv.o.rp);
+  l3NextLeg(pv.o.nu0, false);
+}
+function l3Lines(){
+  circleAU(P.VENUS.a, 'rgba(255,200,140,.35)', [4,10]);
+  const lab = (km, text, col, dy) => { const rau = (km + P.R_SUN_KM)/P.AU_KM; circleAU(rau, col, [6,8], 2.5); ctx.save(); ctx.font = font(26); ctx.fillStyle = col; ctx.textAlign = 'left'; ctx.fillText(text, SUN[0] + radPx(rau) + 8, SUN[1] + dy); ctx.restore(); };
+  lab(P.STAR_KM[0], '1000 万', 'rgba(143,216,230,.6)', -40);
+  lab(P.PARKER_KM, '帕克 610 万', 'rgba(255,217,138,.9)', 0);
+  ctx.save(); ctx.font = font(28); ctx.fillStyle = 'rgba(255,200,140,.7)'; ctx.textAlign = 'center'; ctx.fillText('金星轨道', SUN[0], SUN[1] - radPx(P.VENUS.a) - 14); ctx.restore();
+}
+function drawL3(t){
+  const L = G.l3;
+  drawSolar(t, l3Lines);
+  pill(W/2, 110, '第三关 · 像帕克那样', {size:48, color:C.gold});
+  pill(W/2, 210, `这回只有每秒 ${P.L3_MAX} 公里，刹不掉 30`, {size:38, color:C.cyan});
+  if (L.orbit && L.track){
+    const k = G.phase === 'fly' ? flyK() : 1, at = trackAt(L.track, k);
+    drawPath(L.track.slice(0, at.i+1).map(q => q.p).concat([at.p]), 'rgba(255,217,138,.85)');
+    const q = sky(at.p), q2 = sky(trackAt(L.track, Math.min(1, k+.003)).p);
+    arrowShape(q[0], q[1], Math.atan2(q2[1]-q[1], q2[0]-q[0]), .6);
+    if (!L.final && (G.phase === 'flyby' || G.phase === 'fly')){ const vq = sky(L.orbit.point(L.nuX)); drawPlanet(vq[0], vq[1], 16, '#ffe2b0', '#d9944a'); }
+  }
+  if (L.orbit) pill(W/2, 300, `金星借力 ${L.n}/${P.FLYBYS}　最近 ${wan(P.kmAboveSun(L.best))} 万公里`, {size:38});
+  cobAtEarth('focused');
+  if (G.phase === 'aim'){
+    if (G.drag) drawAimHelio(P.L3_MAX);
+    else card(['同样往后拖着射。刹不掉的那部分，留给金星帮你'], {y:1640});
+  }
+  if (G.phase === 'flyby') drawFlybyPanel(t);
+  if (G.phase === 'result') l3Result();
+}
+function drawFlybyPanel(t){
+  const L = G.l3, fb = L.fb, g = insetGeom();
+  ctx.save(); ctx.fillStyle = 'rgba(4,14,30,.97)'; ctx.beginPath(); ctx.roundRect(40, 1110, W-80, 780, 40); ctx.fill(); ctx.restore();
+  pill(W/2, 1170, `第 ${L.n+1} 次掠过金星：拖动瞄准点，松手`, {size:38, color:C.gold});
+  // 金星运动方向
+  const vvA = Math.atan2(-fb.vv[1], fb.vv[0]);
+  const X = INSET.x, Y = INSET.y;
+  // 前面 / 后面 两个区（沿右手法向）
+  const front = fb.rightIsFront ? 1 : -1;
+  for (const s of [1,-1]){
+    const cx = X + g.rightScr[0]*s*170, cy = Y + g.rightScr[1]*s*170;
+    ctx.save(); ctx.font = font(34); ctx.fillStyle = s === front ? C.green : C.coral; ctx.textAlign = 'center'; ctx.globalAlpha = .9;
+    ctx.fillText(s === front ? '金星前面' : '金星后面', cx, cy); ctx.restore();
+  }
+  drawPlanet(X, Y, INSET.r, '#ffe2b0', '#d9944a');
+  vecArrow(X - Math.cos(vvA)*20, Y - Math.sin(vvA)*20, X + Math.cos(vvA)*150, Y + Math.sin(vvA)*150, 'rgba(255,217,138,.9)', 6);
+  ctx.save(); ctx.font = font(28); ctx.fillStyle = 'rgba(255,217,138,.9)'; ctx.textAlign = 'center'; ctx.fillText('金星往这边跑', X + Math.cos(vvA)*190, Y + Math.sin(vvA)*190 + 10); ctx.restore();
+  // 瞄准与弯折后的轨迹
+  const pick = offsetToPick(L.aimD);
+  const pv = l3Preview(pick), d = pickToOffset(pick.side, pick.alt);
+  const cp = [X + g.rightScr[0]*d, Y + g.rightScr[1]*d];
+  const turn = pick.side * pv.r.delta * -1;   // 屏幕 y 朝下，转向取反
+  const outA = g.a + turn;
+  ctx.save(); ctx.strokeStyle = 'rgba(255,255,255,.85)'; ctx.lineWidth = 5; ctx.setLineDash([2,10]); ctx.lineCap = 'round';
+  ctx.beginPath(); ctx.moveTo(cp[0] - g.dir[0]*380, cp[1] - g.dir[1]*380); ctx.lineTo(cp[0], cp[1]); ctx.lineTo(cp[0] + Math.cos(outA)*380, cp[1] + Math.sin(outA)*380); ctx.stroke(); ctx.restore();
+  arrowShape(cp[0], cp[1], g.a, .55);
+  ctx.save(); ctx.fillStyle = C.gold; ctx.beginPath(); ctx.arc(cp[0], cp[1], 14, 0, 6.283); ctx.fill(); ctx.restore();
+  const now = P.kmAboveSun(L.orbit.rp);
+  pill(W/2, 1720, `离金星表面 ${fmtDist(pick.alt)}`, {size:36, color:C.cyan});
+  pill(W/2, 1810, `这一下之后离太阳最近 ${wan(pv.km)} 万公里（现在 ${wan(now)} 万）`, {size:36, color: pv.km < now ? C.green : C.coral});
+  // 预览新轨道在大图上
+  drawPath(previewPts(pv.o, Math.PI*1.2), 'rgba(123,224,160,.6)', [6,10], 3);
+}
+function l3Result(){
+  const L = G.l3, km = P.kmAboveSun(L.best);
+  const stars = km <= P.STAR_KM[2] ? 3 : km <= P.STAR_KM[1] ? 2 : km <= P.STAR_KM[0] ? 1 : 0;
+  G.stars = stars; G.record = km;
+  const fronts = L.log.filter(x => x.front).length;
+  if (stars > 0){
+    card([`最近擦到离太阳表面 ${wan(km)} 万公里，${'★'.repeat(stars)}${'☆'.repeat(3-stars)}`, `七次里有 ${fronts} 次从金星前面过：前面过，金星往后拽你，帮你刹车`, '真帕克 2024 年平安夜擦到约 610 万公里'], {y:1540, title:'知识三 · 借行星的引力刹车'});
+    button('next', W/2 + 200, 1800, '看判决'); button('retry', W/2 - 230, 1800, '再来一局', {primary:false});
+  } else {
+    card([`最近 ${wan(km)} 万公里，没过 1000 万那条线`, L.n === 0 ? '箭连金星轨道都没碰到，先像第二关那样往反方向射' : `七次里只有 ${fronts} 次从金星前面过，后面过会被金星往前推、越推越远`], {y:1580});
+    button('retry', W/2, 1800, '再来一局');
+  }
+}
+
+// ================= 标题与判决 =================
+function drawTitle(t){
+  // 十个太阳弧形排开
+  for (let i=0;i<10;i++){ const a = Math.PI*(0.12 + 0.76*i/9); drawSun(540 + Math.cos(a)*420, 600 - Math.sin(a)*330, 40, t + i, .8); }
+  ctx.save(); ctx.textAlign = 'center'; ctx.fillStyle = C.gold; ctx.font = font(52); ctx.fillText('较真神话', 540, 720);
+  ctx.fillStyle = C.white; ctx.font = font(120, 900); ctx.fillText('后羿射日', 540, 850); ctx.restore();
+  drawPlanet(540, 1560, 250, '#ffb36b', '#c4541f');
+  drawCobbler('focused', 500, 1322, 230);
+  card(['天上冒出十个太阳，地球快烤熟了', '小黑煤球替后羿拉弓：先射一个下来试试？'], {y:1660, size:42});
+  button('start', W/2, 1830, '开射');
+}
+function drawEnd(t){
+  drawSun(540, 360, 110, t);
+  ctx.save(); ctx.textAlign = 'center'; ctx.fillStyle = C.gold; ctx.font = font(46); ctx.fillText('判决', 540, 600);
+  ctx.fillStyle = C.red; ctx.font = font(84, 900); ctx.fillText('射下太阳：现在不行', 540, 710); ctx.restore();
+  card(['但人造的「箭」已经飞到离它最近的地方了', ...(G.record != null ? [`你这一局：离太阳表面 ${wan(G.record)} 万公里`, '帕克太阳探测器：约 610 万公里'] : ['帕克太阳探测器：离太阳表面约 610 万公里'])], {y:880, size:40});
+  card([
+    '一、低于每秒 11.2 公里，箭一定掉回地球',
+    '二、地球带着你每秒跑 30 公里，想掉进太阳得先把它刹掉',
+    '三、从金星前面掠过，引力帮你刹车；帕克借了七次',
+    '简化：二维、只算太阳和一颗行星，距离按平方根画；第二、三关的弓速是游戏设定，这个模型里七次全从前面贴着过最近约 600 万公里',
+  ], {y:1270, size:34, title:'较真手记', maxW:900});
+  ctx.save(); ctx.textAlign = 'center'; ctx.fillStyle = C.dim; ctx.font = font(32); ctx.fillText('GitHub @AliceLJY · 我的AI小木屋 · 较真神话 01 游戏版', 540, 1630); ctx.restore();
+  button('again', W/2, 1780, '再玩一次');
+}
+
+// ================= 主循环与输入 =================
+function flyK(){ const dur = G.scene === 'l1' ? 2.6 : G.scene === 'l3' ? 2.4 : 3.2; return Math.min(1, G.phaseT / dur); }
+function update(dt){
+  G.t += dt; G.phaseT += dt;
+  if (G.scene === 'l1') l1Camera(dt);
+  if (G.phase === 'fly' && flyK() >= 1){
+    if (G.scene === 'l1'){ setPhase('result'); if (G.l1.outcome === 'landed' && G.unlocked === G.weapon && G.weapon < 2) G.unlocked = G.weapon + 1; }
+    else if (G.scene === 'l2'){ setPhase('result'); if (G.l2.outcome !== 'hitSun') G.l2Fails++; }
+    else if (G.scene === 'l3'){ if (G.l3.final) setPhase('result'); else l3StartFlyby(); }
+  }
+}
+function render(){
+  ctx.setTransform(view.dpr,0,0,view.dpr,0,0); ctx.fillStyle = '#081d2c'; ctx.fillRect(0,0,cv.width,cv.height);
+  ctx.setTransform(view.dpr*view.s, 0, 0, view.dpr*view.s, view.dpr*view.ox, view.dpr*view.oy);
+  ctx.save(); ctx.beginPath(); ctx.rect(0,0,W,H); ctx.clip();
+  buttons = [];
+  drawBg(G.t);
+  if (G.scene === 'title') drawTitle(G.t);
+  else if (G.scene === 'l1') drawL1(G.t);
+  else if (G.scene === 'l2') drawL2(G.t);
+  else if (G.scene === 'l3') drawL3(G.t);
+  else drawEnd(G.t);
+  ctx.restore();
+  window.__houyi_buttons = buttons;
+}
+let manual = false, last = performance.now();
+function frame(now){ const dt = Math.min(0.05, (now - last)/1000); last = now; if (!manual) update(dt); render(); requestAnimationFrame(frame); }
+requestAnimationFrame(frame);
+
+function onButton(id){
+  if (id === 'start') setScene('l1');
+  else if (id === 'retry'){ if (G.scene === 'l3'){ setScene('l3'); } else setPhase('aim'); }
+  else if (id === 'upgrade'){ G.weapon = Math.min(2, G.weapon+1); setPhase('aim'); }
+  else if (id === 'next'){ setScene(G.scene === 'l1' ? 'l2' : G.scene === 'l2' ? 'l3' : 'end'); }
+  else if (id === 'again'){ G.weapon = 0; G.unlocked = 0; G.l1Shots = 0; G.l2Fails = 0; G.record = null; setScene('title'); }
+}
+cv.addEventListener('pointerdown', e => {
+  const [x,y] = toLogical(e.clientX, e.clientY);
+  for (const b of buttons) if (x >= b.x && x <= b.x+b.w && y >= b.y && y <= b.y+b.h){ onButton(b.id); return; }
+  if (G.phase === 'aim' && G.scene !== 'title' && G.scene !== 'end'){ G.drag = {x0:x, y0:y, x, y}; cv.setPointerCapture(e.pointerId); }
+  else if (G.phase === 'flyby'){ G.drag = {x0:x, y0:y, x, y}; flybyAim(x, y); cv.setPointerCapture(e.pointerId); }
+});
+cv.addEventListener('pointermove', e => { if (!G.drag) return; const [x,y] = toLogical(e.clientX, e.clientY); G.drag.x = x; G.drag.y = y; if (G.phase === 'flyby') flybyAim(x, y); });
+function flybyAim(x, y){ const g = insetGeom(); G.l3.aimD = (x - INSET.x)*g.rightScr[0] + (y - INSET.y)*g.rightScr[1]; }
+function release(cancel){
+  const d = G.drag; G.drag = null; if (!d || cancel) return;
+  const len = Math.hypot(d.x-d.x0, d.y-d.y0);
+  if (G.phase === 'flyby'){ l3Pass(offsetToPick(G.l3.aimD)); return; }
+  if (len < 30) return;   // 只是点了一下
+  G.drag = d;
+  if (G.scene === 'l1'){ const sp = l1Power()*P.WEAPONS[G.weapon].max, a = l1Aim(); G.drag = null; l1Fire(sp, a); }
+  else if (G.scene === 'l2'){ const sp = helioPower(P.L2_MAX), a = aimHelio(); G.drag = null; l2Fire(sp, a); }
+  else if (G.scene === 'l3'){ const sp = helioPower(P.L3_MAX), a = aimHelio(); G.drag = null; l3Fire(sp, a); }
+}
+cv.addEventListener('pointerup', () => release(false));
+cv.addEventListener('pointercancel', () => release(true));
+cv.addEventListener('lostpointercapture', () => { if (G.drag) release(false); });
+window.addEventListener('blur', () => release(true));
+
+// ================= 试玩钩子（正常游玩不依赖）=================
+let seed = 1;
+window.__houyi = {
+  P, G,
+  go(scene){ setScene(scene); },
+  fire(speed, angle){ if (G.scene === 'l1') l1Fire(speed, angle); else if (G.scene === 'l2') l2Fire(speed, angle); else if (G.scene === 'l3') l3Fire(speed, angle); },
+  pass(side, alt){ if (G.phase === 'flyby') l3Pass({side, alt}); },
+  frontSide(){ return G.l3 && G.l3.fb ? (G.l3.fb.rightIsFront ? 1 : -1) : 0; },
+  inset(){ return insetGeom(); },
+  skip(){ G.phaseT += 60; update(0); },
+};
+window.__PLAYTEST__ = {
+  ready: true,
+  snapshot(){ return { scene:G.scene, phase:G.phase, weapon:G.weapon, unlocked:G.unlocked,
+    l1:G.l1 && G.l1.outcome, l2:G.l2 && G.l2.outcome, l3:G.l3 && { n:G.l3.n, bestKm:G.l3.best === Infinity ? null : Math.round(P.kmAboveSun(G.l3.best)) }, stars:G.stars, record:G.record, buttons:buttons.map(b => b.id) }; },
+  reset(){ window.__houyi.go('title'); },
+  setSeed(n){ seed = n|0; },
+  step(ms){ manual = true; const n = Math.ceil(ms/16.67); for (let i=0;i<n;i++) update(ms/1000/n); render(); },
+};
+// 固定机位：?view=l1|l2|l3|flyby|end（只改起始状态，正常入口不受影响）
+const v0 = qs.get('view');
+if (v0 === 'l1' || v0 === 'l2' || v0 === 'l3' || v0 === 'end') setScene(v0);
+if (v0 === 'flyby'){ setScene('l3'); l3Fire(P.L3_MAX, Math.PI); G.phaseT = 99; update(0); }
+</script>
+</body>
+</html>

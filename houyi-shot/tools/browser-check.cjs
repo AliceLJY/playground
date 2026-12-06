@@ -1,0 +1,90 @@
+'use strict';
+// 浏览器验收：真实点按走一遍三关，逐张截图，检查页面报错、按钮是否完整落在手机可视区内。
+// 用法：NODE_PATH="$(npm root -g)" node tools/browser-check.cjs <页面地址> <截图目录>
+//   本地：先在仓库根目录 python3 -m http.server 8765，再传 http://127.0.0.1:8765/houyi-shot/
+//   线上：https://aliceljy.github.io/playground/houyi-shot/
+const { chromium } = require('playwright');
+const fs = require('node:fs');
+const path = require('node:path');
+
+const url = process.argv[2] || 'http://127.0.0.1:8765/houyi-shot/';
+const out = process.argv[3] || 'qa-shots';
+fs.mkdirSync(out, { recursive: true });
+const VIEWPORTS = [{ name: 'iphone', width: 390, height: 664 }, { name: 'android', width: 412, height: 700 }, { name: 'desktop', width: 1280, height: 800 }];
+const fails = [];
+const check = (ok, msg) => { if (!ok) fails.push(msg); console.log(`${ok ? 'PASS' : 'FAIL'} ${msg}`); };
+
+(async () => {
+  const browser = await chromium.launch();
+  for (const vp of VIEWPORTS) {
+    const page = await browser.newPage({ viewport: { width: vp.width, height: vp.height }, deviceScaleFactor: 1 });
+    const errs = []; page.on('pageerror', e => errs.push(String(e))); page.on('console', m => { if (m.type() === 'error') errs.push(m.text()); });
+    await page.goto(url, { waitUntil: 'load' });
+    await page.waitForFunction(() => window.__PLAYTEST__ && window.__PLAYTEST__.ready, null, { polling: 100 });
+    const snap = () => page.evaluate(() => window.__PLAYTEST__.snapshot());
+    const step = ms => page.evaluate(m => window.__PLAYTEST__.step(m), ms);
+    const shot = n => page.screenshot({ path: path.join(out, `${vp.name}-${n}.png`) });
+    // 按钮在屏幕上的矩形（逻辑坐标换屏幕坐标）
+    const btnRects = () => page.evaluate(() => {
+      const cv = document.getElementById('c'), W = 1080, H = 1920, cw = cv.clientWidth, ch = cv.clientHeight, s = Math.min(cw / W, ch / H), ox = (cw - W * s) / 2, oy = (ch - H * s) / 2;
+      return (window.__houyi_buttons || []).map(b => ({ id: b.id, x: ox + b.x * s, y: oy + b.y * s, w: b.w * s, h: b.h * s }));
+    });
+    const tapButton = async id => {
+      const r = (await btnRects()).find(b => b.id === id);
+      check(!!r, `${vp.name}: 屏幕上有「${id}」按钮`); if (!r) return;
+      check(r.x >= 0 && r.y >= 0 && r.x + r.w <= vp.width && r.y + r.h <= vp.height, `${vp.name}: 「${id}」按钮完整在可视区内`);
+      check(r.h >= 36, `${vp.name}: 「${id}」按钮高 ${r.h.toFixed(0)}px，够手指点`);
+      await page.mouse.click(r.x + r.w / 2, r.y + r.h / 2); await step(50);
+    };
+    const drag = async (dx, dy) => {
+      const x = vp.width / 2, y = vp.height * 0.55;
+      await page.mouse.move(x, y); await page.mouse.down(); await page.mouse.move(x + dx, y + dy, { steps: 10 }); await step(30); await page.mouse.up(); await step(30);
+    };
+    await step(100); await shot('00-title');
+    await tapButton('start');
+    check((await snap()).scene === 'l1', `${vp.name}: 点「开射」进第一关`);
+    // 陌生人第一分钟：不看说明，往后拖一下就能射出去
+    const k = Math.min(vp.width / 1080, vp.height / 1920);
+    await drag(-200 * k * 2.2, 260 * k * 2.2); await shot('01-l1-first-drag');
+    let s = await snap(); check(s.phase === 'fly' && s.l1 === 'landed', `${vp.name}: 第一次拖拽就射出了一箭（${s.phase}/${s.l1}）`);
+    await step(3000); await shot('02-l1-result');
+    await tapButton('upgrade'); await drag(-200 * k * 2.2, 260 * k * 2.2); await step(3000);
+    await tapButton('upgrade'); check((await snap()).weapon === 2, `${vp.name}: 两次升级后拿到火箭`);
+    // 火箭满力竖直往下拖 → 往上射
+    await drag(0, 440 * k * 2.2); await step(3500); await shot('03-l1-rocket');
+    s = await snap(); check(s.l1 === 'escaped', `${vp.name}: 火箭满力飞出地球（${s.l1}）`);
+    await tapButton('next');
+    // 第二关：先对准太阳（往下拖 = 往上射）—— 应该失败
+    await drag(0, 400 * k * 2.2); await step(4000); await shot('04-l2-at-sun');
+    s = await snap(); check(s.l2 !== 'hitSun', `${vp.name}: 对准太阳射打不中（${s.l2}）`);
+    await tapButton('retry');
+    // 往右拖 = 往左（地球反方向）射
+    await drag(400 * k * 2.2, 0); await step(4000); await shot('05-l2-retro');
+    s = await snap(); check(s.l2 === 'hitSun', `${vp.name}: 往反方向射撞进太阳（${s.l2}）`);
+    await tapButton('next');
+    await drag(400 * k * 2.2, 0); await step(3000); await shot('06-l3-flyby');
+    s = await snap(); check(s.phase === 'flyby', `${vp.name}: 第三关碰到金星（${s.phase}）`);
+    // 在特写里拖到「金星前面」紧贴的位置松手，七次
+    for (let i = 0; i < 7; i++) {
+      s = await snap(); if (s.phase !== 'flyby') break;
+      const pt = await page.evaluate(() => {
+        const g = window.__houyi.inset(), side = window.__houyi.frontSide(), d = side * 82;
+        const lx = 540 + g.rightScr[0] * d, ly = 1420 + g.rightScr[1] * d;
+        const cv = document.getElementById('c'), W = 1080, H = 1920, cw = cv.clientWidth, ch = cv.clientHeight, sc = Math.min(cw / W, ch / H);
+        return [(cw - W * sc) / 2 + lx * sc, (ch - H * sc) / 2 + ly * sc];
+      });
+      await page.mouse.move(pt[0], pt[1]); await page.mouse.down(); await step(30); await page.mouse.up(); await step(3000);
+      if (i === 0) await shot('07-l3-after-first');
+    }
+    await step(3000); await shot('08-l3-result');
+    s = await snap(); check(s.phase === 'result' && s.stars >= 2, `${vp.name}: 七次都从前面过拿到两星以上（${s.stars} 星，${s.record} km）`);
+    await tapButton('next'); await shot('09-end');
+    check((await snap()).scene === 'end', `${vp.name}: 进判决页`);
+    await tapButton('again');
+    check(errs.length === 0, `${vp.name}: 页面无报错 ${errs.join(' | ')}`);
+    await page.close();
+  }
+  await browser.close();
+  console.log(fails.length ? `\n${fails.length} 项没过` : '\n全部通过');
+  process.exit(fails.length ? 1 : 0);
+})();
