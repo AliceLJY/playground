@@ -27,7 +27,7 @@ NODE_PATH="$(npm root -g)" node tools/browser-check.cjs http://127.0.0.1:8811/ s
 
 Fixed views: `?view=setup`, `?view=play&seed=7`, `?view=over&seed=7`; `?fast=1` removes animation delays. The spec and acceptance list are in [SPEC.md](SPEC.md) (Chinese), measured results in [VERIFICATION.md](VERIFICATION.md) (Chinese).
 
-## Who might open this, and AI assets
+## Who it's for, AI assets
 
 For whoever wants a ten-minute game of collecting rent on a phone, or is curious what their own DeepSeek or Qwen says across a board game.
 

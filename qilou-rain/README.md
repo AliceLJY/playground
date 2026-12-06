@@ -24,7 +24,7 @@ NODE_PATH="$(npm root -g)" node tools/browser-check.cjs http://127.0.0.1:8947/di
 
 The spec, numbers, fixed camera views and acceptance results are in [SPEC.md](SPEC.md) (Chinese).
 
-## Who this is for, and AI material
+## Who it's for, AI assets
 
 For anyone curious how far a first-person game can go on code alone, and for anyone who dislikes cockroaches enough to enjoy this.
 

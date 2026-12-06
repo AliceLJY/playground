@@ -32,6 +32,6 @@ The browser check uses locally installed Playwright and phone viewports with bro
 
 Run the browser scripts sequentially. The new check exercises scheduling, failure, retry, completion and return using keyboard and touch input. `snapshot().experiment` reports the actual experiment state, or null when closed. There is no build step: publishing copies `index.html` and `src/` unchanged.
 
-## Who it's for, AI materials
+## Who it's for, AI assets
 
 For anyone curious how an AI remembers and forgets, without reading the formula. The page code was written in collaboration with AI; there are no generated images, sounds or models.

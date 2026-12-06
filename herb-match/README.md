@@ -37,3 +37,8 @@ Open `http://127.0.0.1:8941/`. Tests: `node --test tests/*.test.cjs`. There is n
 ## Verification
 
 See [VERIFICATION.md](VERIFICATION.md). Feel, sound and whether it is fun still need a person to play it.
+
+## Who it's for, AI assets
+
+- Who opens this: people who want to learn the four natures of Chinese herbs (cold, cool, warm, hot) in a minute, on a phone or desktop. It is a small learning game, not medical advice.
+- AI assets: the sixteen herbs are drawn in code and no AI-generated images are used; sound is synthesised live with Web Audio; the code was written by a person in collaboration with AI.

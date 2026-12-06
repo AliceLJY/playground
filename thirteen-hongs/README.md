@@ -33,6 +33,6 @@ NODE_PATH="$(npm root -g)" node tools/browser-check.cjs http://127.0.0.1:8947/di
 
 Spec and fixed camera views are in [SPEC.md](SPEC.md) (in Chinese).
 
-## Who this is for, and AI material
+## Who it's for, AI assets
 
 For anyone curious about old Canton and export paintings with two or three minutes to wander. All code was written with AI assistance. There are no models, image files or audio files: every shape, flag, signboard and sound is generated in code at run time. Rendering uses Three.js (MIT).

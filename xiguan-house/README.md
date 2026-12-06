@@ -64,7 +64,7 @@ See [VERIFICATION.md](VERIFICATION.md) for the B3 regression checks and results.
 - `tools/demo.cjs`, `tools/demo-music.py`: frame-by-frame recorder for the vertical demo video, and its music, synthesised to land on the motion.
 - `facts.md`: facts and sources.
 
-## Who opens it, AI assets
+## Who it's for, AI assets
 
 - Who opens it: people who have stood at the door of a Xiguan house and wondered what the halls behind it look like, and people who just want to click and watch a house come apart.
 - AI assets: no AI-generated images, models or sounds, and the page has no audio. Every image is a line drawing computed by code from the sizes; the code and the fact sheet were made by a person working with AI.

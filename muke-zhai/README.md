@@ -126,7 +126,7 @@ node --test tests/*.test.cjs
 NODE_PATH="$(npm root -g)" node tools/browser-check.cjs http://127.0.0.1:8793/ shots
 ```
 
-## Who might open this, and AI assets
+## Who it's for, AI assets
 
 For anyone who likes Chinese opera and wants two or three minutes of "fighting makes friends" on a phone.
 

@@ -37,7 +37,7 @@ Fixed views: `?view=hero` (flat, with the hint), `?view=lift` (corner lifted), `
 
 The almanac is baked into `src/almanac.js` by `tools/gen-almanac.cjs` from [lunar-javascript](https://github.com/6tail/lunar-javascript) (MIT, 1.7.8), covering 2026-01-01 to 2027-12-31; 2027 public holidays will be baked once officially published.
 
-## Who opens this, AI assets
+## Who it's for, AI assets
 
 - Who opens this: anyone whose family had a tear-off calendar on the wall and who raced to tear the page as a kid; anyone who likes a daily look at what the almanac says.
 - AI assets: no AI-generated images, models or sounds; the calendar, paper texture and tearing sound are drawn and synthesised in code; almanac data comes from the open-source lunar-javascript; the Cantonese sayings with their glosses and the code were made by a person working with AI.

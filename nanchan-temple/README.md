@@ -45,3 +45,8 @@ The 2026-11-03 fixes and red/green regression results are in [VERIFICATION.md](V
 - `src/`: `build.mjs`, `model.mjs`, `inset.mjs`, `live.js`, `nanchan.css`. Rebuilding needs the Anatomy skill installed locally: run `node build.mjs --light` in `src/` and copy `src/nanchan-light.html` to `index.html`. Add `--audit` for the audit, with `NODE_OPTIONS=--max-old-space-size=14000`.
 - `facts.md`: facts and sources.
 - `ANATOMY-LICENSE.txt`: the page inlines Anatomy's runtime code, MIT licence attached.
+
+## Who it's for, AI assets
+
+- Who opens this: people curious how a Tang timber hall goes together, and anyone who likes to press a button and watch a building rise.
+- AI assets: no images or sound files: the whole hall is geometry drawn in code, built with Claude Code from surveyed dimensions (sources in facts.md); the code was written by AI in collaboration with a person who set the brief and checked the result; no sound.

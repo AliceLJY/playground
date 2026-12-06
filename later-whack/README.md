@@ -41,7 +41,7 @@ python3 tools/demo-music.py <out-dir>/events.json <out-dir>/music-raw.wav     # 
 - The little workers and the two kids are redrawn in code after the pixel style in this repository's `ai-office/office.js`; there are no image files.
 - The game itself has no sound; the demo film's music is synthesised in code, no samples.
 
-## Who opens this, AI assets
+## Who it's for, AI assets
 
 - Who opens this: someone with a minute to kill on a phone; people who work alongside AI and have heard "I'll get to it next time" will smile.
 - AI assets: no AI-generated images, models, motion or sound; everything on screen is pixel blocks drawn by code, and the demo music is synthesised in code. The code was written by a person in collaboration with AI.

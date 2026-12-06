@@ -41,7 +41,7 @@ The portrait demo is recorded frame by frame with `tools/record.cjs` (the wrappe
 
 Node tests cover the rules, solvable boards, dead-end reshuffles, the people matching the office, the look-alike readout and the timing of three autopilots. The browser check covers the camera states, real taps, layout on several phone viewports, a pixel-by-pixel match between the real canvas and the software rasteriser, draw time and the first seconds of play frame by frame. Feel, whether the time limits are fair and whether it is fun still need real people to play it.
 
-## Who opens it, AI material
+## Who it's for, AI assets
 
 - Who opens it: anyone who wants a quick round of tile matching; no need to know who these people are, though fans of the Pixel Office get an extra layer.
 - AI material: no generated images or sound. The people are pixel art drawn in code in the Pixel Office (also written through human–AI collaboration); this game's code was written through human–AI collaboration.

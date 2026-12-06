@@ -48,7 +48,7 @@ Open `http://127.0.0.1:8977/`. Tests: `node --test tests/*.test.cjs`. Publishing
 
 See [VERIFICATION.md](VERIFICATION.md) (Chinese). How the turn lag feels and whether the numbers are fun still need people to play it.
 
-## Who might open this, AI assets
+## Who it's for, AI assets
 
 - Who might open this: people who use AI coding assistants and only half follow words like "context", "compaction" and "sub-agent", and would like to play them through in one round of Snake; also anyone who just wants two minutes of Snake on a phone.
 - AI asset list: no AI-generated images, models or sounds; the coal ball is redrawn in code from the author's own character reference; the code was written by a person working with AI.

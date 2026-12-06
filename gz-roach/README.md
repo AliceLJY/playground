@@ -75,7 +75,7 @@ Panels drop their frosted-glass blur while recording (headless screenshots somet
 
 The page source belongs to the author. The bundled Three.js keeps its own MIT licence, whose full text is in a comment at the top of the published file; see also [THIRD_PARTY_NOTICES.md](THIRD_PARTY_NOTICES.md).
 
-## Who opens this, and AI material
+## Who it's for, AI assets
 
 - Who opens this: anyone who has been startled by a cockroach in Guangzhou and wondered how it runs so fast.
 - AI material: no images, models or recorded sounds are used (the video soundtrack is synthesised in code); the insect is generated entirely in code; the code was written by a person working with AI.

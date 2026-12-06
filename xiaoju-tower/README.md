@@ -47,7 +47,7 @@ NODE_PATH="$(npm root -g)" node tools/town-readable-check.cjs http://127.0.0.1:8
 
 `tools/build-city.py` cuts the city out of the OpenStreetMap Guangdong extract (needs osmium-tool), 4.2 km around the tower. `tools/build-town.py` cuts the chapter-2 street grid from the same extract, 1 m per cell (needs Pillow: `uv run --with pillow python tools/build-town.py`). `tools/key-sprites.py` keys the character frames out of a green-screen sheet. Measured numbers and gaps are in [VERIFICATION.md](VERIFICATION.md).
 
-## Who opens this, AI material
+## Who it's for, AI assets
 
 - Who opens this: anyone who has looked up at Canton Tower and wanted to climb it once, or walked the Haixin Bridge and wants to run those streets again on the real map.
 - AI material: the model sheets and climbing frames of Xiaoju and Sanhua, Xiaoju's stair-running frames, and both cats' chapter-2 running, shared-bike riding, scanning, stamping, selfie and victory frames, were generated with web ChatGPT; the chapter-2 ground, roads, bridges, street trees and bike docks are built in code from OpenStreetMap data; the tower, city, sky, pigeons, stair, rides and deck are built in code, the city footprints and the postcard place names come from OpenStreetMap; code written by a human with AI. Credit: 我的AI小木屋 / GitHub @AliceLJY.

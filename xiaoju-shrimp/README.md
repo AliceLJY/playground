@@ -24,7 +24,7 @@ Serve the repository root, for example `python3 -m http.server 8811`, and open `
 
 The room materials and coffee-table top are cached offscreen. Room pixel, cache and mobile-layout regressions: `NODE_PATH="$(npm root -g)" node tools/room-check.cjs <out-dir> [page-url]` (uses an existing Playwright installation and Chrome).
 
-## Who opens this, AI material
+## Who it's for, AI assets
 
 - Who opens this: people whose cat has stolen food off their plate; anyone after a two-minute phone game about reading a pattern and finding the gap.
 - AI material: no AI-generated images, models, motion or sound in the game; every picture is drawn in canvas code (`src/art.js`). One AI-generated mock-up of the living room was used only as a visual target while drawing, and is not shipped. The code was written through human–AI collaboration.

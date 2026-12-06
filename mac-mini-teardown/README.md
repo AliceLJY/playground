@@ -47,7 +47,7 @@ NODE_PATH="$(npm root -g)" node tools/browser-check.cjs ./check
 
 Page source belongs to the author. Three.js keeps its MIT license (full text at the top of the published file); the iFixit step text in `data/` is CC BY-NC-SA 3.0. See [THIRD_PARTY_NOTICES.md](THIRD_PARTY_NOTICES.md).
 
-## Who might open this, AI assets
+## Who it's for, AI assets
 
 - Who might open this: anyone with a Mac mini that is filling up, wondering whether to open it and swap the drive.
 - AI assets: no images, models or recorded sounds (the film's score is synthesised); the machine is generated in code; the code was written by a person working with AI.

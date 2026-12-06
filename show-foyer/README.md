@@ -103,7 +103,7 @@ With `view` set, localStorage is neither read nor written. Hooks: `window.__foye
 
 Inspired in October 2026 by a Korean web temple where strangers sit in silence together: others are present but nobody has to speak; a full room opens the next; grey labelled figures keep an empty room company. This borrows that atmosphere layer and changes the setting to a theatre foyer; it pairs with Shared Table (the teahouse) in this repo. The first version had only the five actions and a playtest called it monotonous; the programme, stage photos, backstage sounds and the bells-to-curtain ending were added the same day without new buttons. Sharing traces between visitors is not built.
 
-## Audience and AI materials
+## Who it's for, AI assets
 
 - For visitors who want a quiet few minutes on a phone and a chance to encounter a replay of their previous visit.
 - Code, the Canvas stage, figures and paper keepsake, replay gestures and Web Audio synthesis were made with AI assistance. No external generated images, 3D models, motion capture, recordings or music files are used. Show facts come from the public report cited above.

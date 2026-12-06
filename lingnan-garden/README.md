@@ -43,7 +43,7 @@ NODE_PATH="$(npm root -g)" node tools/browser-check.cjs http://127.0.0.1:8973/di
 
 Code: same as the repository. The bundle includes Three.js (MIT); its licence text is in a comment at the top of the generated file. `ref/start.jpg` is an AI-generated reference image.
 
-## Who might open this, and what is AI-made
+## Who it's for, AI assets
 
 Anyone curious about how a Cantonese garden differs from a Suzhou one, and happy to wander for two or three minutes instead of reading about it.
 

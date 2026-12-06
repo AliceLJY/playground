@@ -23,6 +23,6 @@ NODE_PATH="$(npm root -g)" node tools/film.cjs http://127.0.0.1:8947/dist/index.
 
 Spec and acceptance items are in [SPEC.md](SPEC.md). `tools/compare.cjs` needs a folder of reference photographs (file names are in the script); the photographs are not in this repository, and their sources are listed at the end of `facts.md`.
 
-## Who this is for, and AI material
+## Who it's for, AI assets
 
 For anyone who wants to wander round the cathedral on a phone and see how a Gothic church holds itself up. All code, geometry and textures were made with AI assistance (Claude); there are no external models, images or audio. The building facts come from public sources, the proportions were measured off photographs on Wikimedia Commons, and the detailing is indicative. The interface shell is this repository's FORMA tour layout, a companion to the Sagrada Família page.

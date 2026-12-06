@@ -29,6 +29,6 @@ NODE_PATH="$(npm root -g)" node secret-sweeper/tools/browser-check.cjs /tmp/swee
 
 The spec and acceptance list are in [SPEC.md](SPEC.md) (in Chinese).
 
-## Who might open this, and AI assets
+## Who it's for, AI assets
 
 For anyone who has played minesweeper and fancies a few rounds in a different skin, with a glimpse of how keys actually leak. The code, rules, pixel clerk and all text were made through AI collaboration. The sounds are synthesised in code. No AI-generated images, sounds or models are used.

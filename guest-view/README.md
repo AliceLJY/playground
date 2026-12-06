@@ -14,7 +14,7 @@ Neither the source nor the passphrase lives in this repository. To change the co
 
 Checked on 2026-12-03 on a Mac mini (Apple M4, headless Chrome driven by Playwright, WebGL on the real GPU) against the encrypted build, at a phone portrait viewport (390×664) and a desktop viewport (1280×720): 38 click checks in total, including "a wrong passphrase does not open it", "the right one does", "the panorama shown is the one for the current standing point", "the panorama lines up with the model" and switching between the two views. A separate run of the whole automatic tour passed 12 checks: all 18 standing points reached, the picture moving 99% of the time, and the panorama view on screen 99% of the time. Not tested on a physical phone or inside WeChat.
 
-## Who opens this, and AI material
+## Who it's for, AI assets
 
 - Who opens this: invited viewers who have the link and the passphrase.
 - AI material: the page code was written by a person working with AI. The content includes AI-generated illustrative images and panoramas rendered from the 3D model with Blender; object photos are original photographs.

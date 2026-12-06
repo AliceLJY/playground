@@ -45,3 +45,8 @@
 - `src/`：`build.mjs` 构建脚本、`model.mjs` 模型、`inset.mjs` 剖视窗、`live.js` 交互、`nanchan.css` 配色。重新构建要本机装好 Anatomy skill：在 `src/` 下运行 `node build.mjs --light`，产物是 `src/nanchan-light.html`，复制成 `index.html`。加 `--audit` 跑审计，内存要给到 `NODE_OPTIONS=--max-old-space-size=14000`。
 - `facts.md`：事实表与出处。
 - `ANATOMY-LICENSE.txt`：页面内嵌了 Anatomy 的运行时代码，按 MIT 附许可。
+
+## 谁会点开、AI 素材
+
+- 谁会点开：好奇唐代木构大殿怎么搭起来的人，以及喜欢点一下看房子长出来的人。
+- AI 素材清单：没有图片和声音文件：整座大殿都是代码画的几何图形，由 Claude Code 依据测绘数据构建（出处见 facts.md）；代码由 AI 与人协作完成，人负责出题与验收；没有声音。

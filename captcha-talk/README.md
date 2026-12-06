@@ -44,7 +44,7 @@ The way of telling is learned from @fluxxrider's public web talk "The Last Borin
 
 The Three.js MIT licence is kept in the bundled HTML. Credit: WeChat account 我的AI小木屋 and GitHub @AliceLJY.
 
-## Who opens this, and AI assets
+## Who it's for, AI assets
 
 - Who opens this: anyone who ticks "I'm not a robot" every day and wonders who that box still stops; also anyone curious how a web page can be the talk itself.
 - AI assets: the script and playback were written with Claude; the scenes and transitions were remade by AGY (Gemini) and reviewed by Claude. Everything on screen is drawn by code. No AI-generated images, models or sounds are used.

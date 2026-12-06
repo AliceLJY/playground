@@ -63,3 +63,8 @@ NODE_PATH="$(npm root -g)" node tools/edge-check.cjs http://127.0.0.1:8790/ shot
 ```
 
 The character and artwork are AI-generated.
+
+## Who it's for, AI assets
+
+- Who opens this: people curious how one picture becomes a set of game actions, and anyone who likes Cantonese opera costume.
+- AI assets: the master still of the daomadan was generated with Codex; the five action clips were generated from it as image-to-video with the Grok CLI and then keyed and packed into frame atlases with the agent-sprite-forge tool; the page code was written by a person in collaboration with AI; no sound.

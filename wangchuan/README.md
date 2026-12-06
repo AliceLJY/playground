@@ -54,3 +54,8 @@ The English title "Wangchuan, Lying Down" renders the Chinese term "wo you" (tra
 ## Licence
 
 Code is MIT with the rest of this repository. The reference works are in the public domain; none of their images are included in the page.
+
+## Who it's for, AI assets
+
+- Who opens this: people who want two minutes of quiet with an old-style landscape and a Tang poem, on a phone and usually muted.
+- AI assets: the four paintings and the calligraphy of the poem are AI-generated (Codex); the depth maps behind the motion come from Depth-Anything-V2; wind and footsteps are synthesised live with Web Audio, and the distant voices are system speech synthesis; the code was written by a person in collaboration with AI.

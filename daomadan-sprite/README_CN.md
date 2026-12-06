@@ -63,3 +63,8 @@ NODE_PATH="$(npm root -g)" node tools/edge-check.cjs http://127.0.0.1:8790/ shot
 ```
 
 角色与画面由 AI 生成。
+
+## 谁会点开、AI 素材
+
+- 谁会点开：好奇一张图怎么变成一整套游戏动作的人，以及喜欢粤剧行头的人。
+- AI 素材清单：刀马旦主图由 Codex 生成；五个动作用 Grok CLI 以图生视频做出，再经 agent-sprite-forge 工具抠像、拼成帧图集；页面代码由人与 AI 协作完成；没有声音。

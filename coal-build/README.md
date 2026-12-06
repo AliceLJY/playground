@@ -35,7 +35,7 @@ Open `http://127.0.0.1:8971/`. Fixed views: `?view=hero`, `?view=stage`, `?view=
 - `tools/browser-check.cjs` runs three screens and five fixed views in a real browser, plays the opening with touch taps, lets an autopilot finish the first building with screenshots, and checks the save across a reload.
 - Pacing was tuned with autopilots only; whether it is fun needs people. The first version is silent and has not been tried on a real phone yet.
 
-## Who opens this, AI assets
+## Who it's for, AI assets
 
 - Who opens this: someone who wants something to leave running on a phone for a few minutes; people who know Guangzhou's arcades and the Chen Clan Hall.
 - AI assets: the three building paintings were generated with ChatGPT; the coal balls, bricks, cart and interface are drawn in code; no sound; the code was written by a person in collaboration with AI.

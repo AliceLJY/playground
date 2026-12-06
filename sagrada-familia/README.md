@@ -21,7 +21,7 @@ NODE_PATH="$(npm root -g)" node tools/shots.cjs http://127.0.0.1:8957/dist/index
 
 Spec and acceptance items are in [SPEC.md](SPEC.md) (Chinese).
 
-## Who this is for, and AI material
+## Who it's for, AI assets
 
 For anyone who wants to wander around the Sagrada Família in a browser without waiting for a model to download. All code, geometry and textures were produced with an AI assistant (Claude); there are no external models, images or audio. Building facts come from public sources and the detailing is indicative. The demo it is measured against comes from a video by the channel AI超元域; the interface shell follows the author's earlier FORMA guide.
 

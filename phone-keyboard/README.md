@@ -12,6 +12,6 @@ Turns an Android phone into a Bluetooth keyboard for an iPad, so you can leave t
 
 Built on Android's `BluetoothHidDevice` (Android 9+). Build without Gradle: `bash tools/build.sh` runs `tests/KeyStateTest.java`, then writes `build/phone-keyboard.apk`.
 
-## Who opens this, AI assets
+## Who it's for, AI assets
 
 For anyone who carries an iPad and would rather not carry a keyboard too. All code was written with AI collaboration; the screenshot is from a real device; no AI-generated images or audio.

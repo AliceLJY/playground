@@ -42,7 +42,7 @@ Open `http://127.0.0.1:8973/`. Tests: `node --test tests/*.test.cjs`. Browser ch
 
 Pick a cat: `?cat=sanhua|xiaoju|nainiu|heimao|lihua|lanmao|jinjian|meiduan|budou`. Camera views: `?view=dusty` (just opened), `wet`, `foam`, `rinse`, `fluffy`, `done`, `hiss`, `shake`, `annoyed`, `sneeze` (left wet too long). `?seed=n` gives her a different coat of dust. Spec in [SPEC.md](SPEC.md) (Chinese), verification in [VERIFICATION.md](VERIFICATION.md) (Chinese).
 
-## Who it's for, and the AI assets
+## Who it's for, AI assets
 
 - Who it's for: anyone who has bathed a cat, been hissed at and had water shaken all over them; and anyone who can't stop watching cat-bath videos.
 - AI assets: the cat pictures are AI-generated. The full-body bases of Sanhua and Xiaoju were made by Gemini from photos of the author's own cats; the cow cat, black cat, Li Hua, the blue British Shorthair and the Ragdoll were made by Gemini from a description of the coat (using Sanhua's picture only as a layout reference), and the golden British Shorthair and the American Shorthair by Grok, which repainted Sanhua's picture from a description of the coat; no photos of other people's cats were used; the soaked versions and the faces were edited from each base by Grok (a blown-dry version was made too; it only sets how far the drying reaches and is not drawn). The original photos are not in the repo or the page. Dust, foam, tub, water, bathroom, tools and splashes are drawn in code; water, scrubbing, dryer and purr sounds are synthesised. The hiss and meows are not AI-generated: they are the same public-domain / CC0 cat recordings from Wikimedia Commons used in [lumao](../lumao/) (sources in its README), four of them. The code was written by a person working with AI.

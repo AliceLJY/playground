@@ -62,7 +62,7 @@ python3 tools/demo-score.py <output-dir> <film.mp4>                             
 - The collectibles are lifelike studio shots generated with ChatGPT on the web (not photos of real museum pieces), keyed off their black background and cut into sprites by `tools/cutout.py`; the paper slips are drawn in code.
 - All sounds are synthesised on the spot with Web Audio; there are no audio files.
 
-## Who opens this, AI assets
+## Who it's for, AI assets
 
 - Who opens this: anyone who wants to smash something without smashing anything; people tapping around on a phone for a minute.
 - AI assets: the twelve collectible images were generated with ChatGPT; the slips, the case and the interface are drawn in code and every sound is synthesised in code, no AI-generated sound. The code was written by a person in collaboration with AI.
