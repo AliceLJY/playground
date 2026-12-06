@@ -27,10 +27,12 @@ let rnd=C.rng(seed*31+5);
 
 // ---------- pictures (per cat, loaded when she is picked) ----------
 let IM={};const IMC={};
+// picture versions for the browser cache: bump a cat's entry when her pictures are redrawn
+const IMGV={meiduan:'20261206e'},imgV=id=>IMGV[id]||'20261206b';
 function loadCat(id){
   const d=CATS[id],list=['dry','wet'].concat(HEADS.filter(h=>d.heads[h]).map(h=>'head-'+h));
   IMC[id]=IMC[id]||{};const cache=IMC[id];
-  return Promise.all(list.map(n=>cache[n]?Promise.resolve():new Promise((ok,no)=>{const im=new Image();im.onload=()=>{cache[n]=im;ok();};im.onerror=no;im.src=`assets/${id}/${n}.webp?v=20261206b`;}))).then(()=>{IM=cache;});
+  return Promise.all(list.map(n=>cache[n]?Promise.resolve():new Promise((ok,no)=>{const im=new Image();im.onload=()=>{cache[n]=im;ok();};im.onerror=no;im.src=`assets/${id}/${n}.webp?v=${imgV(id)}`;}))).then(()=>{IM=cache;});
 }
 const mk=(w,h)=>{const e=document.createElement('canvas');e.width=w;e.height=h;return e;};
 const comp=mk(PW,PH),cc=comp.getContext('2d');
@@ -136,7 +138,7 @@ function duck(x,X,Y,s,rot=0){x.save();x.translate(X,Y);x.rotate(rot);x.fillStyle
   x.fillStyle='#e57b2e';x.beginPath();x.ellipse(s*0.68,-s*0.86,s*0.18,s*0.09,0,0,7);x.fill();x.fillStyle='#3a2c20';x.beginPath();x.arc(s*0.4,-s*0.98,s*0.05,0,7);x.fill();x.restore();}
 
 // ---------- cat pose (rise, shake, breath) ----------
-const M={pinTool:false,expr:'calm',prev:'calm',fade:1,rise:0,shakeAng:0,shakeX:0,breath:0,headTilt:0,headY:0,bubble:'',bubbleT:0,purr:0,bob:0};
+const M={sneezeT:0,pinTool:false,expr:'calm',prev:'calm',fade:1,rise:0,shakeAng:0,shakeX:0,breath:0,headTilt:0,headY:0,bubble:'',bubbleT:0,purr:0,bob:0};
 function catRiseCss(){return -M.rise*0.09*ch;}
 function toPic(px,py){return[(px-ox)/cw,(py-oy-catRiseCss())/ch];}
 function picToCss(x,y){return[ox+x*cw,oy+y*ch+catRiseCss()];}
@@ -288,10 +290,15 @@ const audio={on:true,ctx:null,sfx:{},sfxT:{},played:[],
     o.frequency.setValueAtTime(f,t);o.frequency.exponentialRampToValueAtTime(f*1.6,t+0.05);g.gain.setValueAtTime(0.05,t);g.gain.exponentialRampToValueAtTime(0.001,t+0.07);o.connect(g).connect(ctx.destination);o.start(t);o.stop(t+0.08);},
   burst(f,dur,vol,delay=0){if(!this.ctx||!this.on)return;const ctx=this.ctx,s=ctx.createBufferSource();s.buffer=this.noise;const b=ctx.createBiquadFilter();b.type='bandpass';b.frequency.value=f;b.Q.value=0.9;
     const g=ctx.createGain();const t=ctx.currentTime+delay;g.gain.setValueAtTime(vol,t);g.gain.exponentialRampToValueAtTime(0.001,t+dur);s.connect(b).connect(g).connect(ctx.destination);s.start(t,Math.random());s.stop(t+dur+0.02);},
+  // 「阿——嚏」: a breath drawn in (rising soft noise), then a sharp burst, all synthesised
+  sneeze(){this.played.push('sneeze');if(!this.ctx||!this.on)return;const ctx=this.ctx,t=ctx.currentTime;if(ctx.state==='suspended')ctx.resume();
+    const s=ctx.createBufferSource();s.buffer=this.noise;const b=ctx.createBiquadFilter();b.type='bandpass';b.Q.value=1.4;b.frequency.setValueAtTime(700,t);b.frequency.linearRampToValueAtTime(1500,t+0.42);
+    const g=ctx.createGain();g.gain.setValueAtTime(0.0001,t);g.gain.exponentialRampToValueAtTime(0.07,t+0.38);g.gain.exponentialRampToValueAtTime(0.0001,t+0.46);s.connect(b).connect(g).connect(ctx.destination);s.start(t,Math.random());s.stop(t+0.5);
+    this.burst(3200,0.2,0.5,0.47);this.burst(1500,0.28,0.32,0.47);this.burst(6000,0.12,0.18,0.48);},
   chime(){if(!this.ctx||!this.on)return;const ctx=this.ctx;[659,880,1175].forEach((f,i)=>{const o=ctx.createOscillator(),g=ctx.createGain(),t=ctx.currentTime+i*0.09;o.type='sine';o.frequency.value=f;g.gain.setValueAtTime(0.0001,t);g.gain.exponentialRampToValueAtTime(0.12,t+0.02);g.gain.exponentialRampToValueAtTime(0.001,t+0.35);o.connect(g).connect(ctx.destination);o.start(t);o.stop(t+0.4);});this.played.push('chime');}
 };
 const haptics={calls:[],vibe(p){this.calls.push(p);try{navigator.vibrate&&navigator.vibrate(p);}catch(e){}}};
-const HAPTIC={hiss:[60,40,60],shake:[40,30,40,30,40,30,70],step:[30,60,30],shock:45};
+const HAPTIC={sneeze:[20,420,70],hiss:[60,40,60],shake:[40,30,40,30,40,30,70],step:[30,60,30],shock:45};
 
 // ---------- events from the core ----------
 let lastAnnoyedMeow=-9,lastComfy=false;
@@ -311,6 +318,9 @@ function onEvents(evs){
     else if(e.type==='done'){audio.play('meow-cute',0.8);for(let i=0;i<40;i++){const [x,y]=picToCss(0.15+rnd()*0.7,0.1+rnd()*0.6);spawn({type:'spark',x,y,life:0.8+rnd()*0.8,r:3+rnd()*5});}
       for(let i=0;i<30;i++)spawn({type:'bubble',x:tub.x+(rnd()-0.5)*cw,y:tub.wy,vx:(rnd()-0.5)*30,vy:-40-rnd()*70,life:2.5+rnd(),r:4+rnd()*10,ph:rnd()*6});
       endTimer=1.4;}
+    else if(e.type==='sneeze'){say('阿——嚏！',1.4);audio.sneeze();haptics.vibe(HAPTIC.sneeze);lastAnnoyedMeow=time;M.sneezeT=0.9;
+      // a little spray from her nose, after the breath in
+      setTimeout(()=>{const [x,y]=picToCss(D.head.cx,D.head.cy+D.head.ry*0.3);for(let i=0;i<16;i++){const a=Math.PI*(0.15+rnd()*0.7);spawn({type:'flick',x,y,vx:Math.cos(a)*(rnd()-0.5)*520,vy:Math.sin(a)*(120+rnd()*260),g:900,life:0.55,r:1.5+rnd()*1.5});}},VIEW?0:470);}
     else if(e.type==='flow'){/* foam sliding down is spawned where the water hits */}
   }
 }
@@ -344,7 +354,7 @@ function updateUI(dt){
 }
 function showEnd(){const st=C.stats(S);const m=Math.floor(st.seconds/60),s=st.seconds%60;
   $('eTime').textContent=m?`${m}分${s}秒`:`${s}秒`;$('eHiss').textContent=st.hisses;$('eShake').textContent=st.shakes;
-  $('eDesc').textContent=`${CAT.name}洗得干干净净，香喷喷的。`+(CAT.hissy||!st.complaints?'':`被冲到脸 ${st.complaints} 次，一次都没哈你。`);
+  $('eDesc').textContent=`${CAT.name}洗得干干净净，香喷喷的。`+(CAT.hissy||!st.complaints?'':`被冲到脸 ${st.complaints} 次，一次都没哈你。`)+(st.sneezes?`中途湿着晾太久，打了 ${st.sneezes} 个喷嚏。`:'');
   $('end').hidden=false;$('tools').hidden=true;hintEl.hidden=true;endShown=true;}
 $('again').addEventListener('click',()=>{reset();});
 function reset(){S=C.create(D,seed,CAT);$('moodName').textContent=CAT.name+'的耐心';document.title=CAT.name+'不想洗澡';stepSel=0;selectStep(0);P.length=0;$('end').hidden=true;$('tools').hidden=false;endShown=false;endTimer=-1;uiCache='';compVersion=-1;M.rise=0;bot=null;autoplay=false;}
@@ -352,7 +362,7 @@ function reset(){S=C.create(D,seed,CAT);$('moodName').textContent=CAT.name+'的�
 const pickEl=$('pick'),pickGrid=$('pickGrid');
 let picking=false;
 for(const c of LIST){const b=document.createElement('button');b.type='button';b.dataset.cat=c.id;
-  b.innerHTML=`<img alt="" src="assets/${c.id}/head-calm.webp?v=20261206b"><b>${c.name}</b><span>${c.temper}</span>`;
+  b.innerHTML=`<img alt="" src="assets/${c.id}/head-calm.webp?v=${imgV(c.id)}"><b>${c.name}</b><span>${c.temper}</span>`;
   b.addEventListener('click',()=>{audio.init();chooseCat(c.id);});pickGrid.appendChild(b);}
 // mid-bath the picker offers a way back: 「继续洗<她>」, and tapping the same cat also just closes it
 function midBath(){return S&&S.startT>=0&&!S.done;}
@@ -404,6 +414,7 @@ function simFrame(dt){
     if(onCat&&act.tool==='sponge'&&act.move>0.002&&rnd()<dt*10)audio.blip();
   }else if(!M.pinTool)M.toolOn=false;
   audio.loops(M.tool,!!act&&S.shakeT<=0,act?act.move/dt:0,M.purr);
+  S.hold=picking;   // no catching cold behind the cat picker
   onEvents(C.update(S,dt));
 }
 function animate(dt){
@@ -413,13 +424,19 @@ function animate(dt){
   M.fade=Math.min(1,M.fade+dt/0.12);
   M.rise=S.rise;
   if(S.shakeT>0){const k=1-S.shakeT/0.9,env=Math.sin(Math.PI*Math.min(1,k*1.1));M.shakeAng=Math.sin(time*44)*0.11*env;M.shakeX=Math.sin(time*44+1)*cw*0.025*env;}
+  else if(S.shiverT>0){const env=Math.min(1,S.shiverT/0.4);M.shakeAng=Math.sin(time*63)*0.006*env;M.shakeX=Math.sin(time*71+2)*cw*0.005*env;}
   else{M.shakeAng*=0.8;M.shakeX*=0.8;}
-  M.breath=Math.sin(time*2.4)*0.006+(M.purr>0.5?Math.sin(time*150)*0.0015:0);
+  // shivering she hunches down a little (shorter, a touch wider)
+  M.huddle=lerp(M.huddle||0,S.shiverT>0?1:0,1-Math.exp(-dt*(S.shiverT>0?10:3)));
+  M.breath=Math.sin(time*2.4)*0.006+(M.purr>0.5?Math.sin(time*150)*0.0015:0)+M.huddle*0.018;
+  M.sneezeT=Math.max(0,M.sneezeT-dt);
   const comfy=ex==='comfy';
   M.purr=lerp(M.purr,comfy?1:0,1-Math.exp(-dt*2));
   if(comfy&&!lastComfy&&!S.done)say('呼噜～',1.2);lastComfy=comfy;
   M.headTilt=lerp(M.headTilt,ex==='hiss'?Math.sin(time*30)*0.02:ex==='comfy'?-0.04:0,1-Math.exp(-dt*8));
   M.headY=lerp(M.headY,ex==='comfy'?-0.008:ex==='hiss'?0.004:0,1-Math.exp(-dt*8));
+  // the sneeze: head goes up a touch on the breath in, then snaps down on the 「嚏」
+  if(M.sneezeT>0){const k=0.9-M.sneezeT;M.headY+=k<0.45?-0.006*k/0.45:0.014*Math.exp(-(k-0.47)*9)*(k>=0.47?1:0);}
   M.bubbleT=Math.max(0,M.bubbleT-dt);
 }
 
@@ -430,7 +447,7 @@ function drawBubble(ctx,text,x,y,a){
   ctx.fillStyle='rgba(255,252,245,0.96)';ctx.strokeStyle='rgba(70,57,45,0.35)';ctx.lineWidth=1.2;
   ctx.beginPath();ctx.roundRect(x-w/2,y-h,w,h,16);ctx.fill();ctx.stroke();
   ctx.beginPath();ctx.moveTo(x-14,y-1);ctx.lineTo(x-22,y+9);ctx.lineTo(x-4,y-1);ctx.fill();
-  ctx.fillStyle=text.startsWith('哈')||text==='甩！'?'#c9462c':'#46392d';ctx.textAlign='center';ctx.textBaseline='middle';ctx.fillText(text,x,y-h/2+1);ctx.restore();
+  ctx.fillStyle=text.startsWith('哈')||text==='甩！'||text.startsWith('阿')?'#c9462c':'#46392d';ctx.textAlign='center';ctx.textBaseline='middle';ctx.fillText(text,x,y-h/2+1);ctx.restore();
 }
 function drawHead(ctx,name,alpha){
   const im=IM['head-'+name],b=D.heads[name];if(!im||alpha<=0)return;
@@ -477,6 +494,8 @@ function runView(v){
   else if(v==='shake'){let k=0;const kk=S.body.findIndex((b,i)=>b&&!S.under[i]&&Math.floor(i/GW)>GH*0.45);const x=((kk%GW)+0.5)/GW,y=(Math.floor(kk/GW)+0.5)/GH;
     for(;k<60*40;k++){C.apply(S,'shower',x,y,dt,0);const ev=C.update(S,dt);if(ev.some(e=>e.type==='shake')){onEvents(ev);break;}}for(let i=0;i<20;i++)C.update(S,dt);time+=0.33;}
   else if(v==='annoyed'){S.annoy=0.7;}
+  else if(v==='sneeze'){sim(60,S=>S.step>=1);for(let k=0;k<60*40;k++){const ev=C.update(S,dt);if(ev.some(e=>e.type==='sneeze')){onEvents(ev);break;}}
+    for(let i=0;i<28;i++){C.update(S,dt);time+=dt;animate(dt);}}
   // pick the tool of the step reached
   selectStep(Math.min(S.unlocked,v==='foam'?1:v==='rinse'?2:v==='fluffy'?3:S.step>=4?3:Math.min(S.step,3)));
   if(v==='done'){onEvents([{type:'done'}]);endTimer=0.01;}
@@ -491,7 +510,7 @@ function runView(v){
 // ---------- hooks for tests and screenshots ----------
 window.__bath={ready:false,get viewDone(){return viewDone;},
   probe(){const p=C.progress(S),st=C.stats(S);return{cat:CAT.id,picking,complaints:st.complaints,step:S.step,unlocked:S.unlocked,stepSel,progress:p,annoy:S.annoy,comfort:S.comfort,expr:C.expr(S),rise:S.rise,shakeT:S.shakeT,
-    hisses:st.hisses,shakes:st.shakes,done:S.done,endShown,seconds:st.seconds,hint:hintEl.hidden?'':hintEl.textContent,
+    hisses:st.hisses,shakes:st.shakes,sneezes:st.sneezes,shiverT:S.shiverT,done:S.done,endShown,seconds:st.seconds,hint:hintEl.hidden?'':hintEl.textContent,
     layout:{VW,VH,cat:[ox,oy,cw,ch],tub:[tub.x-tub.TW,tub.rimY-tub.TR,tub.TW*2,tub.botY+tub.BR-(tub.rimY-tub.TR)]},
     sounds:audio.played.slice(),haptics:haptics.calls.slice()};},
   pickCat:chooseCat,get head(){return D.head;},picToCss,toPic,autoplay(on=true){autoplay=on;if(on){bot=C.botCreate();started=true;}},reset};

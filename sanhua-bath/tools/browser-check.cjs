@@ -13,7 +13,7 @@ fs.mkdirSync(out,{recursive:true});
 const SIZES={iphone:{viewport:{width:390,height:664},deviceScaleFactor:1,hasTouch:true,isMobile:true},
   android:{viewport:{width:412,height:700},deviceScaleFactor:1,hasTouch:true,isMobile:true},
   desktop:{viewport:{width:1280,height:720},deviceScaleFactor:1}};
-const VIEWS=['dusty','wet','foam','rinse','fluffy','done','hiss','shake','annoyed'];
+const VIEWS=['dusty','wet','foam','rinse','fluffy','done','hiss','shake','annoyed','sneeze'];
 const report={base,checks:[]};let failed=0;
 const check=(name,pass,detail)=>{report.checks.push({name,pass:!!pass,detail});if(!pass)failed++;console.log(pass?'ok  ':'FAIL',name,detail==null?'':JSON.stringify(detail));};
 const url=q=>base.replace(/[?#].*$/,'')+q;
@@ -57,7 +57,7 @@ const overlap=(a,b)=>!!(a&&b&&a.x<b.x+b.w-1&&b.x<a.x+a.w-1&&a.y<b.y+b.h-1&&b.y<a
       const tubCovered=b.tools&&b.tools.y<ty+th*0.55;
       check(`${size} ${v}: cat and tub on screen, ui boxes apart, no errors`,ok&&!clash&&!errors.length&&!stray.length&&!tubCovered,{cat:L.cat.map(Math.round),tub:L.tub.map(Math.round),clash,errors,stray,tubCovered});
       const want={dusty:p=>p.step===0&&p.expr==='calm',wet:p=>p.progress[0]>=0.5,foam:p=>p.step===2&&p.progress[1]>=0.85&&p.stepSel===1,rinse:p=>p.step===2&&p.progress[2]>0.4,fluffy:p=>p.step===3&&p.progress[3]>0.4,
-        done:p=>p.done&&p.endShown,hiss:p=>p.expr==='hiss'&&p.hisses===1,shake:p=>p.shakes===1&&p.shakeT>0,annoyed:p=>p.expr==='annoyed'};
+        done:p=>p.done&&p.endShown,hiss:p=>p.expr==='hiss'&&p.hisses===1,shake:p=>p.shakes===1&&p.shakeT>0,annoyed:p=>p.expr==='annoyed',sneeze:p=>p.sneezes===1&&p.shiverT>0&&p.expr==='annoyed'&&p.shakes===0};
       check(`${size} ${v}: reached its moment`,want[v](pr),{step:pr.step,progress:pr.progress.map(x=>+x.toFixed(2)),expr:pr.expr,hisses:pr.hisses,shakes:pr.shakes});
       await ctx.close();
     }
@@ -108,6 +108,18 @@ const overlap=(a,b)=>!!(a&&b&&a.x<b.x+b.w-1&&b.x<a.x+a.w-1&&a.y<b.y+b.h-1&&b.y<a
       await page.click('#swap');await page.waitForTimeout(150);await page.click('#pickGrid button[data-cat="sanhua"]');await page.waitForTimeout(200);
       const pc=await probe(page);
       check(`${size}: mid-bath, the picker offers 继续洗三花 and both ways back keep her progress`,back.shown&&back.text==='继续洗三花'&&!pb.picking&&pb.progress[0]===pm.progress[0]&&pc.progress[0]===pm.progress[0]&&pm.progress[0]>0,{back,before:pm.progress[0],after:pb.progress[0],sameCard:pc.progress[0]});
+      // getting cold: soaked, then 25 s of game time behind the open picker (no sneeze), then left alone (sneeze, sound, buzz)
+      {
+        await page.evaluate(()=>{window.__PLAYTEST__.reset();window.__bath.autoplay(true);window.__PLAYTEST__.step(15000);window.__bath.autoplay(false);});
+        const s0=await probe(page);
+        await page.click('#swap');await page.waitForTimeout(150);
+        await page.evaluate(()=>window.__PLAYTEST__.step(25000));const s1=await probe(page);
+        await page.click('#pickBack');await page.waitForTimeout(1800);   // real frames: the 「泡泡搓好啦」 line runs out
+        await page.evaluate(()=>{for(let i=0;i<50&&window.__bath.probe().sneezes<1;i++)window.__PLAYTEST__.step(500);});await page.waitForTimeout(250);const s2=await probe(page);
+        await page.screenshot({path:`${out}/${size}-sneeze-live.png`});
+        const buzz=s2.haptics.some(h=>JSON.stringify(h)==='[20,420,70]');
+        check(`${size}: soaked and left alone she sneezes, but not while the picker is open`,s0.step>=1&&s1.picking&&s1.sneezes===0&&!s2.picking&&s2.sneezes>=1&&s2.sounds.includes('sneeze')&&buzz&&/喷嚏/.test(s2.hint),{step:s0.step,picking:s1.picking,behindPicker:s1.sneezes,after:s2.sneezes,sound:s2.sounds.includes('sneeze'),buzz,hint:s2.hint});
+      }
       // 换猫 → 小橘: she gets a complaint, not a hiss, when the shower hits her face
       await page.click('#swap');await page.waitForTimeout(150);
       if(await page.$('#pickGrid button[data-cat="xiaoju"]')){
@@ -123,12 +135,12 @@ const overlap=(a,b)=>!!(a&&b&&a.x<b.x+b.w-1&&b.x<a.x+a.w-1&&a.y<b.y+b.h-1&&b.y<a
   }
   // every cat: her own done and face-spray moments (iPhone size)
   const cats=await (async()=>{const {ctx,page}=await open('?view=dusty','iphone');const l=await page.evaluate(()=>window.BathCatList.filter(c=>window.BathCats[c.id]).map(c=>({id:c.id,hissy:c.hissy})));await ctx.close();return l;})();
-  for(const cat of cats)for(const v of ['done','hiss','fluffy']){
+  for(const cat of cats)for(const v of ['done','hiss','fluffy','sneeze']){
     const {ctx,page,errors,stray}=await open(`?cat=${cat.id}&view=${v}`,'iphone');
     await page.waitForFunction(()=>window.__bath.viewDone,null,{polling:100,timeout:40000});await page.waitForTimeout(120);
     await page.screenshot({path:`${out}/cat-${cat.id}-${v}.png`});
     const pr=await probe(page);
-    const ok=pr.cat===cat.id&&(v==='done'?pr.done&&pr.endShown:v==='fluffy'?pr.step===3&&pr.progress[3]>0.4:cat.hissy?pr.expr==='hiss'&&pr.hisses===1:pr.hisses===0&&pr.complaints===1&&pr.expr==='shock');
+    const ok=pr.cat===cat.id&&(v==='sneeze'?pr.sneezes===1&&pr.expr==='annoyed':v==='done'?pr.done&&pr.endShown:v==='fluffy'?pr.step===3&&pr.progress[3]>0.4:cat.hissy?pr.expr==='hiss'&&pr.hisses===1:pr.hisses===0&&pr.complaints===1&&pr.expr==='shock');
     check(`cat ${cat.id} ${v}: reached, no errors`,ok&&!errors.length&&!stray.length,{cat:pr.cat,expr:pr.expr,hisses:pr.hisses,complaints:pr.complaints,errors,stray});
     await ctx.close();
   }

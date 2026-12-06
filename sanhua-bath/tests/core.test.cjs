@@ -88,7 +88,7 @@ t('8 stroke cost < 0.5 ms',()=>{
   for(let q=0;q<1000;q++)C.apply(S,['shower','sponge','dryer'][q%3],x+0.1*Math.sin(q),y,1/60,0.01);
   const ms=Number(process.hrtime.bigint()-t0)/1e6/1000;assert(ms<0.5,ms.toFixed(3)+' ms');
 });
-t('9 reset gives fresh stats',()=>{const S=C.create(D,7);const st=C.stats(S);assert.deepStrictEqual(st,{seconds:0,hisses:0,shakes:0,complaints:0});});
+t('9 reset gives fresh stats',()=>{const S=C.create(D,7);const st=C.stats(S);assert.deepStrictEqual(st,{seconds:0,hisses:0,shakes:0,complaints:0,sneezes:0});});
 t('10 every cat in the list has its data, a head above the water, and the bot can bathe her within 3 minutes',()=>{
   assert.strictEqual(ready.length,LIST.length,'missing data: '+LIST.filter(c=>!ready.includes(c)).map(c=>c.id));
   for(const c of LIST){const d=win.BathCats[c.id];assert(d.w===D.w&&d.h===D.h,c.id+' picture size');assert(d.head.cy<d.waterY,c.id+' head under water');
@@ -104,5 +104,33 @@ t('12 a short-tempered cat shakes sooner than a patient one under the same spray
   const when=c=>{const S=C.create(D,7,c),[x,y]=centre(S);for(let q=0;q<60*60;q++){C.apply(S,'shower',x,y,1/60,0);if(C.update(S,1/60).some(e=>e.type==='shake'))return S.t;}return 1e9;};
   const lihua=when(LIST.find(c=>c.id==='lihua')),xiaoju=when(LIST.find(c=>c.id==='xiaoju'));
   assert(lihua<xiaoju*0.6,`lihua ${lihua.toFixed(1)} s, xiaoju ${xiaoju.toFixed(1)} s`);
+});
+// ---- getting cold: left soaked and untouched she sneezes, shivers and loses a little patience ----
+function soakedAndLeft(c){const S=C.create(D,7,c),B=C.botCreate();C.botRun(S,B,60,S=>S.step>=1);assert(C.soaked(S),'soaked after wetting');return S;}
+function idle(S,sec){const ev=[];for(let q=0;q<Math.round(sec*60);q++)for(const e of C.update(S,1/60))ev.push(e);return ev;}
+t('13a soaked and left alone: no sneeze before 20 s, one at 20 s with a shiver, an annoyed face and a hint',()=>{
+  const S=soakedAndLeft();let ev=idle(S,19.8);assert.strictEqual(ev.filter(e=>e.type==='sneeze').length,0,'sneezed too early');
+  const before=S.annoy;ev=idle(S,0.4);
+  assert.strictEqual(ev.filter(e=>e.type==='sneeze').length,1);assert.strictEqual(S.sneezes,1);
+  assert(S.shiverT>1.2,'shiver '+S.shiverT);assert.strictEqual(C.expr(S),'annoyed');assert(S.annoy>before+0.08,`annoy ${before.toFixed(2)} -> ${S.annoy.toFixed(2)}`);
+  assert(S.hintT>0&&/喷嚏/.test(S.lastHint),'hint '+S.lastHint);
+  idle(S,1.7);assert.strictEqual(S.shiverT,0,'shiver ends');assert.notStrictEqual(C.expr(S),'annoyed');
+});
+t('13b still left alone: another sneeze every 12 s, and the sneezes never make her shake',()=>{
+  const S=soakedAndLeft();const ev=idle(S,20.1+12*4);
+  assert.strictEqual(ev.filter(e=>e.type==='sneeze').length,5);assert.strictEqual(S.shakes,0);assert(S.annoy<=0.9);
+  const L=LIST.find(c=>c.id==='lihua'),T=soakedAndLeft(L);idle(T,19.9);T.annoy=0.95;idle(T,1);assert.strictEqual(T.sneezes,1);assert.strictEqual(T.shakes,0,'short-tempered lihua shook from a sneeze');
+});
+t('13c no sneeze when dry, before the bath, after it, or while touched now and then',()=>{
+  const A=C.create(D,7);assert.strictEqual(idle(A,60).filter(e=>e.type==='sneeze').length,0,'never-touched dry cat');
+  const B=C.create(D,7),[x,y]=centre(B);C.apply(B,'shower',x,y,1/60,0);idle(B,60);assert.strictEqual(B.sneezes,0,'one drop of water is not soaked');
+  const S=soakedAndLeft(),[cx,cy]=centre(S);
+  for(let r=0;r<6;r++){idle(S,15);C.apply(S,'shower',cx,cy,1/60,0);}idle(S,15);assert.strictEqual(S.sneezes,0,'a touch every 15 s resets the chill');
+  const E=C.create(D,7),Bt=C.botCreate();C.botRun(E,Bt,180,S=>S.done);assert(E.done);idle(E,60);assert.strictEqual(E.sneezes,0,'after the bath');
+  assert.strictEqual(C.stats(E).sneezes,0,'the bot never stops long enough to sneeze');
+});
+t('13d hold (the cat picker is open) pauses the chill without resetting it',()=>{
+  const S=soakedAndLeft();idle(S,15);S.hold=true;idle(S,60);assert.strictEqual(S.sneezes,0,'sneezed behind the picker');
+  S.hold=false;const ev=idle(S,5.2);assert.strictEqual(ev.filter(e=>e.type==='sneeze').length,1,'the 15 s before the picker still count');
 });
 console.log(`${n-fails}/${n} passed`);process.exit(fails?1:0);

@@ -17,11 +17,12 @@ She is not happy about any of this:
 
 - **Don't spray her face.** She hisses at once. Point the dryer at her face and her eyes go round.
 - Keep spraying or blowing and she gets crosser; "Sanhua's patience" in the top left drops. First airplane ears and a glare, then she stands up in the tub to get away, then a violent shake that throws water all over your screen.
+- **Don't leave her wet.** Stop for 20 seconds after soaking her and she gets cold: a big "achoo!", a shiver, and a little less patience. Leave her longer and she sneezes again.
 - **A chin scratch calms her.** Rub the puff under her chin and on her cheeks and she squints and purrs. A back scrub in the foam helps too.
 
-The end card shows how long it took, how many times she hissed and how many times she shook water at you; you can wash her again.
+The end card shows how long it took, how many times she hissed and how many times she shook water at you (and how many times she sneezed, if you left her wet too long); you can wash her again.
 
-Made for a phone held upright, one thumb, sound off (her face changes, and the speech bubbles say it). Water, scrubbing, bubbles popping, the dryer and the purr are synthesised in code; the hiss and the meows are real cat recordings. On Android the phone buzzes when she hisses, when she shakes and when a step is done.
+Made for a phone held upright, one thumb, sound off (her face changes, and the speech bubbles say it). Water, scrubbing, bubbles popping, the dryer, the purr and the sneeze are synthesised in code; the hiss and the meows are real cat recordings. On Android the phone buzzes when she hisses, when she shakes, when she sneezes and when a step is done.
 
 Keyboard: 1–4 pick a step, Space makes one stroke on her.
 
@@ -39,9 +40,9 @@ cd sanhua-bath && python3 -m http.server 8973 --bind 127.0.0.1
 
 Open `http://127.0.0.1:8973/`. Tests: `node --test tests/*.test.cjs`. Browser check: `NODE_PATH="$(npm root -g)" node tools/browser-check.cjs <out-dir>`. The layers are cut from the generated green-screen pictures and aligned by the head with `tools/prep_assets.py` (Pillow + numpy).
 
-Pick a cat: `?cat=sanhua|xiaoju|nainiu|heimao|lihua|lanmao|jinjian|meiduan|budou`. Camera views: `?view=dusty` (just opened), `wet`, `foam`, `rinse`, `fluffy`, `done`, `hiss`, `shake`, `annoyed`. `?seed=n` gives her a different coat of dust. Spec in [SPEC.md](SPEC.md) (Chinese), verification in [VERIFICATION.md](VERIFICATION.md) (Chinese).
+Pick a cat: `?cat=sanhua|xiaoju|nainiu|heimao|lihua|lanmao|jinjian|meiduan|budou`. Camera views: `?view=dusty` (just opened), `wet`, `foam`, `rinse`, `fluffy`, `done`, `hiss`, `shake`, `annoyed`, `sneeze` (left wet too long). `?seed=n` gives her a different coat of dust. Spec in [SPEC.md](SPEC.md) (Chinese), verification in [VERIFICATION.md](VERIFICATION.md) (Chinese).
 
 ## Who it's for, and the AI assets
 
 - Who it's for: anyone who has bathed a cat, been hissed at and had water shaken all over them; and anyone who can't stop watching cat-bath videos.
-- AI assets: the cat pictures are AI-generated. The full-body bases of Sanhua and Xiaoju were made by Gemini from photos of the author's own cats; the cow cat, black cat, Li Hua, the two British Shorthairs, the American Shorthair and the Ragdoll were made by Gemini from a description of the coat (using Sanhua's picture only as a layout reference; no photos of other people's cats); the soaked versions and the faces were edited from each base by Grok (a blown-dry version was made too; it only sets how far the drying reaches and is not drawn). The original photos are not in the repo or the page. Dust, foam, tub, water, bathroom, tools and splashes are drawn in code; water, scrubbing, dryer and purr sounds are synthesised. The hiss and meows are not AI-generated: they are the same public-domain / CC0 cat recordings from Wikimedia Commons used in [lumao](../lumao/) (sources in its README), four of them. The code was written by a person working with AI.
+- AI assets: the cat pictures are AI-generated. The full-body bases of Sanhua and Xiaoju were made by Gemini from photos of the author's own cats; the cow cat, black cat, Li Hua, the blue British Shorthair and the Ragdoll were made by Gemini from a description of the coat (using Sanhua's picture only as a layout reference), and the golden British Shorthair and the American Shorthair by Grok, which repainted Sanhua's picture from a description of the coat; no photos of other people's cats were used; the soaked versions and the faces were edited from each base by Grok (a blown-dry version was made too; it only sets how far the drying reaches and is not drawn). The original photos are not in the repo or the page. Dust, foam, tub, water, bathroom, tools and splashes are drawn in code; water, scrubbing, dryer and purr sounds are synthesised. The hiss and meows are not AI-generated: they are the same public-domain / CC0 cat recordings from Wikimedia Commons used in [lumao](../lumao/) (sources in its README), four of them. The code was written by a person working with AI.

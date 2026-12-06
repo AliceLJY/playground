@@ -6,6 +6,8 @@
 const GW=48,GH=60,R=0.07,SIG=R/2;
 const TH=[0.85,0.85,0.90,0.92];   // progress needed to finish each step
 const TOOL_STEP={shower:0,sponge:1,dryer:3};
+// left soaked with nobody touching her, she gets cold: the first sneeze after CHILL[0] s, then one every CHILL[1] s
+const CHILL=[20,12],SHIVER=1.6;
 function rng(seed){let a=seed>>>0||1;return()=>{a=a+0x6D2B79F5|0;let t=Math.imul(a^a>>>15,1|a);t=t+Math.imul(t^t>>>7,61|t)^t;return((t^t>>>14)>>>0)/4294967296;};}
 const clamp=(v,a,b)=>v<a?a:v>b?b:v;
 
@@ -16,7 +18,7 @@ function create(data,seed,temper){
     wet:new Float32Array(n),foam:new Float32Array(n),fd:new Float32Array(n),dust:new Float32Array(n),fluff:new Float32Array(n),
     area:new Uint8Array(n),fur:new Uint8Array(n),body:new Uint8Array(n),under:new Uint8Array(n),
     step:0,unlocked:0,annoy:0.15,comfort:0,rise:0,hissT:0,hissCd:0,shakeT:0,shockT:0,
-    hisses:0,shakes:0,fill:null,tubFoam:0,tubDirt:0,t:0,startT:-1,endT:-1,finishing:0,done:false,version:0,touched:false,
+    hisses:0,shakes:0,sneezes:0,chill:0,chillNext:CHILL[0],shiverT:0,hold:false,fill:null,tubFoam:0,tubDirt:0,t:0,startT:-1,endT:-1,finishing:0,done:false,version:0,touched:false,
     lastHint:'',hintT:0,headHitT:0,chinT:0};
   const rnd=rng(seed||7);
   // smooth dust blotches: sum of a few random bumps
@@ -98,6 +100,8 @@ function apply(S,tool,x,y,dt,move){
   return ev;
 }
 
+// soaked = the fur above the water is more than half wet on average
+function soaked(S){let w=0,n=0;for(let k=0;k<S.wet.length;k++)if(S.body[k]&&!S.under[k]){w+=S.wet[k];n++;}return n>0&&w/n>0.5;}
 function progress(S){
   let p=[0,0,0,0];
   for(let k=0;k<S.wet.length;k++){if(!S.body[k]||S.under[k])continue;
@@ -114,6 +118,13 @@ function update(S,dt){
   const cross=S.annoy>=1;
   if(!S.touched){S.annoy-=(S.comfort>0.5?0.16:0.08)*dt;S.comfort-=0.1*dt;}
   else if(S.comfort>0.5)S.annoy-=0.04*dt;
+  // getting cold: only while she is soaked, nobody touches her and the game is not paused (S.hold, e.g. the cat picker)
+  S.shiverT=Math.max(0,S.shiverT-dt);
+  if(S.touched||S.done||S.finishing||S.startT<0||S.shakeT>0||!soaked(S)){S.chill=0;S.chillNext=CHILL[0];}
+  else if(!S.hold){S.chill+=dt;
+    if(S.chill>=S.chillNext){S.chillNext+=CHILL[1];S.sneezes++;S.shiverT=SHIVER;
+      S.annoy=Math.min(0.9,S.annoy+0.12*S.anger);   // a dent in her patience, never a shake by itself
+      S.lastHint='湿着太久，她冷得打喷嚏了，快接着洗';S.hintT=3;ev.push({type:'sneeze'});}}
   S.touched=false;
   S.annoy=clamp(S.annoy,0,1);S.comfort=clamp(S.comfort,0,1);
   S.hissT=Math.max(0,S.hissT-dt);S.hissCd=Math.max(0,S.hissCd-dt);S.shockT=Math.max(0,S.shockT-dt);
@@ -220,12 +231,13 @@ function expr(S){
   if(S.hissT>0)return'hiss';
   if(S.shakeT>0)return S.hissy?'hiss':'shock';
   if(S.shockT>0)return'shock';
+  if(S.shiverT>0)return'annoyed';
   if(S.done)return'comfy';
   if(S.annoy>=0.55)return'annoyed';
   if(S.comfort>0.6)return'comfy';
   return'calm';
 }
-function stats(S){return{seconds:S.startT<0?0:Math.round(((S.done?S.endT:S.t)-S.startT)),hisses:S.hisses,shakes:S.shakes,complaints:S.complaints};}
-const API={GW,GH,R,TH,TOOL_STEP,create,apply,update,progress,expr,stats,inHead,inChin,rng,botCreate,botStep,botRun};
+function stats(S){return{seconds:S.startT<0?0:Math.round(((S.done?S.endT:S.t)-S.startT)),hisses:S.hisses,shakes:S.shakes,complaints:S.complaints,sneezes:S.sneezes};}
+const API={GW,GH,R,TH,TOOL_STEP,CHILL,SHIVER,soaked,create,apply,update,progress,expr,stats,inHead,inChin,rng,botCreate,botStep,botRun};
 if(typeof module!=='undefined')module.exports=API;else root.BathCore=API;
 })(typeof window!=='undefined'?window:globalThis);

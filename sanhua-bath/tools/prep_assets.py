@@ -139,7 +139,10 @@ def despill(a, al, key):
     unmixed = np.clip((a - (1 - al3) * k) / np.maximum(al3, 0.08), 0, 255)
     a = np.where(edge, unmixed, a)
     r, g, b = a[..., 0], a[..., 1], a[..., 2]
-    lim = np.maximum(r, b) + 3
+    # 'max' (default): green may not exceed the larger of red and blue. 'average' (cats.json "despill"): it may not
+    # exceed their mean - for a white chin in shadow, where 'max' leaves an olive cast (green level with red, blue low)
+    avg = OVERRIDE.get(CAT, {}).get('despill') == 'average'
+    lim = (r + b) / 2 + 3 if avg else np.maximum(r, b) + 3
     yy, xx = np.mgrid[0:H, 0:W]
     keep = np.zeros((H, W), bool)
     for ex, ey in EYES:
@@ -147,6 +150,9 @@ def despill(a, al, key):
     g2 = np.where(keep, g, np.minimum(g, lim))
     # put the clamped-off green back as grey, so a white chin that caught green light stays white instead of going dull
     ex = (g - g2) * 0.5
+    if avg:   # spread it over all three channels, or a large clamp would tint the white pink
+        ex = (g - g2) / 3
+        return np.stack([np.clip(r + ex, 0, 255), np.clip(g2 + ex, 0, 255), np.clip(b + ex, 0, 255)], -1)
     return np.stack([np.clip(r + ex, 0, 255), g2, np.clip(b + ex, 0, 255)], -1)
 
 
