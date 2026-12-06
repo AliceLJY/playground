@@ -1,8 +1,11 @@
 // node tests for 三花不想洗澡: node tests/core.test.cjs
 const fs=require('fs'),path=require('path'),assert=require('assert');
 const C=require('../src/core.js');
-const win={};new Function('window',fs.readFileSync(path.join(__dirname,'../src/cat-data.js'),'utf8'))(win);
-const D=win.BathCat;
+const win={};
+new Function('window',fs.readFileSync(path.join(__dirname,'../src/cats/index.js'),'utf8'))(win);
+const LIST=win.BathCatList,ready=LIST.filter(c=>fs.existsSync(path.join(__dirname,`../src/cats/${c.id}.js`)));
+for(const c of ready)new Function('window',fs.readFileSync(path.join(__dirname,`../src/cats/${c.id}.js`),'utf8'))(win);
+const D=win.BathCats.sanhua;
 let fails=0,n=0;
 function t(name,fn){n++;try{fn();console.log('ok  ',name);}catch(e){fails++;console.log('FAIL',name,'\n     ',e.message);}}
 const body=S=>{const r=[];for(let k=0;k<S.wet.length;k++)if(S.body[k]&&!S.under[k])r.push(k);return r;};
@@ -85,5 +88,21 @@ t('8 stroke cost < 0.5 ms',()=>{
   for(let q=0;q<1000;q++)C.apply(S,['shower','sponge','dryer'][q%3],x+0.1*Math.sin(q),y,1/60,0.01);
   const ms=Number(process.hrtime.bigint()-t0)/1e6/1000;assert(ms<0.5,ms.toFixed(3)+' ms');
 });
-t('9 reset gives fresh stats',()=>{const S=C.create(D,7);const st=C.stats(S);assert.deepStrictEqual(st,{seconds:0,hisses:0,shakes:0});});
+t('9 reset gives fresh stats',()=>{const S=C.create(D,7);const st=C.stats(S);assert.deepStrictEqual(st,{seconds:0,hisses:0,shakes:0,complaints:0});});
+t('10 every cat in the list has its data, a head above the water, and the bot can bathe her within 3 minutes',()=>{
+  assert.strictEqual(ready.length,LIST.length,'missing data: '+LIST.filter(c=>!ready.includes(c)).map(c=>c.id));
+  for(const c of LIST){const d=win.BathCats[c.id];assert(d.w===D.w&&d.h===D.h,c.id+' picture size');assert(d.head.cy<d.waterY,c.id+' head under water');
+    for(const h of ['calm','annoyed','comfy','shock'])assert(d.heads[h],c.id+' lacks head '+h);if(c.hissy)assert(d.heads.hiss,c.id+' hisses but has no hiss face');
+    const S=C.create(d,7,c),B=C.botCreate();assert(S.nBody>250,c.id+' body cells '+S.nBody);C.botRun(S,B,180,S=>S.done);assert(S.done,c.id+' not finished, progress '+C.progress(S).map(v=>v.toFixed(2)));}
+});
+t('11 Xiaoju never hisses: water on her face gets a complaint and a startled face',()=>{
+  const c=LIST.find(c=>c.id==='xiaoju'),d=win.BathCats.xiaoju||D,S=C.create(d,7,c),h=d.head;let ev=[];
+  for(let q=0;q<90;q++){ev=ev.concat(C.apply(S,'shower',h.cx,h.cy,1/60,0));C.update(S,1/60);}
+  assert.strictEqual(S.hisses,0);assert(S.complaints>=1&&ev.some(e=>e.type==='complain'));assert.notStrictEqual(C.expr(S),'hiss');
+});
+t('12 a short-tempered cat shakes sooner than a patient one under the same spraying',()=>{
+  const when=c=>{const S=C.create(D,7,c),[x,y]=centre(S);for(let q=0;q<60*60;q++){C.apply(S,'shower',x,y,1/60,0);if(C.update(S,1/60).some(e=>e.type==='shake'))return S.t;}return 1e9;};
+  const lihua=when(LIST.find(c=>c.id==='lihua')),xiaoju=when(LIST.find(c=>c.id==='xiaoju'));
+  assert(lihua<xiaoju*0.6,`lihua ${lihua.toFixed(1)} s, xiaoju ${xiaoju.toFixed(1)} s`);
+});
 console.log(`${n-fails}/${n} passed`);process.exit(fails?1:0);

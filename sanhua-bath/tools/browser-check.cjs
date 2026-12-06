@@ -24,14 +24,14 @@ const overlap=(a,b)=>!!(a&&b&&a.x<b.x+b.w-1&&b.x<a.x+a.w-1&&a.y<b.y+b.h-1&&b.y<a
     const ctx=await browser.newContext(SIZES[size]),page=await ctx.newPage(),errors=[],stray=[];
     page.on('pageerror',e=>errors.push(e.message));
     page.on('console',m=>{if(m.type()==='error'&&!/vibrate/.test(m.text()))errors.push(m.text());});
-    page.on('request',r=>{const u=r.url();if(u.startsWith('data:'))return;const p=rel(u);if(p==null||!/^(|index\.html|src\/(core|cat-data|game)\.js(\?v=\w+)?|assets\/[\w-]+\.webp(\?v=\w+)?|assets\/sfx\/[\w-]+\.mp3)$/.test(p))stray.push(u);});
+    page.on('request',r=>{const u=r.url();if(u.startsWith('data:'))return;const p=rel(u);if(p==null||!/^(|index\.html|src\/(core|game|cats\/\w+)\.js(\?v=\w+)?|assets\/\w+\/[\w-]+\.webp(\?v=\w+)?|assets\/sfx\/[\w-]+\.mp3)$/.test(p))stray.push(u);});
     await page.goto(url(query),{waitUntil:'domcontentloaded',timeout:60000});
     await page.waitForFunction(()=>window.__bath&&window.__bath.ready,null,{polling:100,timeout:30000});
     return{ctx,page,errors,stray};
   }
   const probe=p=>p.evaluate(()=>window.__bath.probe());
   const boxes=p=>p.evaluate(()=>{const r=id=>{const e=document.getElementById(id);if(!e||e.hidden||getComputedStyle(e).display==='none')return null;const b=e.getBoundingClientRect();return{x:b.x,y:b.y,w:b.width,h:b.height};};
-    return{mood:r('mood'),sound:r('sound'),tools:r('tools'),hint:r('hint'),end:r('end')};});
+    return{mood:r('mood'),swap:r('swap'),sound:r('sound'),tools:r('tools'),hint:r('hint'),end:r('end')};});
   // a drag along a path given in picture units, the way a finger would (touch: the tool acts 36 px above the finger)
   async function drag(page,pts,touch,ms=900){
     const css=await page.evaluate(([pts,touch])=>pts.map(([x,y])=>{const [cx,cy]=window.__bath.picToCss(x,y);return[cx,cy+(touch?36:0)];}),[pts,touch]);
@@ -52,7 +52,7 @@ const overlap=(a,b)=>!!(a&&b&&a.x<b.x+b.w-1&&b.x<a.x+a.w-1&&a.y<b.y+b.h-1&&b.y<a
       const [cx,cy,cw,ch]=L.cat,[tx,ty,tw,th]=L.tub;
       const catTop=cy+ch*0.035;
       const ok=catTop>=0&&cx>=-1&&cx+cw<=vw+1&&tx>=-1&&tx+tw<=vw+1;
-      const ui=[b.mood,b.sound,b.tools,b.hint,b.end].filter(Boolean);let clash=null;
+      const ui=[b.mood,b.swap,b.sound,b.tools,b.hint,b.end].filter(Boolean);let clash=null;
       for(let i=0;i<ui.length;i++)for(let j=i+1;j<ui.length;j++)if(overlap(ui[i],ui[j]))clash=[i,j];
       const tubCovered=b.tools&&b.tools.y<ty+th*0.55;
       check(`${size} ${v}: cat and tub on screen, ui boxes apart, no errors`,ok&&!clash&&!errors.length&&!stray.length&&!tubCovered,{cat:L.cat.map(Math.round),tub:L.tub.map(Math.round),clash,errors,stray,tubCovered});
@@ -64,17 +64,25 @@ const overlap=(a,b)=>!!(a&&b&&a.x<b.x+b.w-1&&b.x<a.x+a.w-1&&a.y<b.y+b.h-1&&b.y<a
     // ---- real drags ----
     {
       const {ctx,page,errors}=await open('',size);
+      // first visit: the picker, every card on screen and apart, then pick 三花
+      await page.waitForTimeout(400);
+      const pk=await page.evaluate(()=>{const g=[...document.querySelectorAll('#pickGrid button')].map(b=>{const r=b.getBoundingClientRect();return{x:r.x,y:r.y,w:r.width,h:r.height,img:b.querySelector('img').naturalWidth};});return{open:!document.getElementById('pick').hidden,cards:g,vw:innerWidth,vh:innerHeight};});
+      let pclash=false;for(let i=0;i<pk.cards.length;i++)for(let j=i+1;j<pk.cards.length;j++)if(overlap(pk.cards[i],pk.cards[j]))pclash=true;
+      const pin=pk.cards.every(c=>c.x>=0&&c.y>=0&&c.x+c.w<=pk.vw&&c.y+c.h<=pk.vh&&c.w>=44&&c.h>=44&&c.img>0);
+      check(`${size}: the cat picker opens first, ${pk.cards.length} cards on screen, apart, pictures loaded`,pk.open&&pk.cards.length>=2&&!pclash&&pin,{n:pk.cards.length,pclash,pin});
+      await page.screenshot({path:`${out}/${size}-picker.png`});
+      await page.click('#pickGrid button[data-cat="sanhua"]');await page.waitForFunction(()=>!window.__bath.probe().picking,null,{polling:100,timeout:10000});
       const p0=await probe(page);
       await page.keyboard.press('2');
       check(`${size}: a locked step cannot be picked`,(await probe(page)).stepSel===0);
       // zigzag down her chest with the shower
-      const zig=[];for(let r=0;r<6;r++){const y=0.34+r*0.055;zig.push([r%2?0.66:0.34,y],[r%2?0.34:0.66,y]);}
+      const zig=[];for(let r=0;r<6;r++){const y=0.39+r*0.05;zig.push([r%2?0.66:0.34,y],[r%2?0.34:0.66,y]);}
       await drag(page,zig,touch,2400);
       const p1=await probe(page);
       check(`${size}: dragging the shower over her wets her`,p1.progress[0]>p0.progress[0]+0.2,{before:p0.progress[0],after:+p1.progress[0].toFixed(2)});
       await page.screenshot({path:`${out}/${size}-drag-wet.png`});
       // water on her face → hiss
-      const h=await page.evaluate(()=>window.BathCat.head);
+      const h=await page.evaluate(()=>window.__bath.head);
       await drag(page,[[h.cx-0.04,h.cy],[h.cx+0.04,h.cy]],touch,300);
       const p2=await probe(page);
       check(`${size}: shower on the face makes her hiss once`,p2.hisses===1,{hisses:p2.hisses,expr:p2.expr});
@@ -90,9 +98,29 @@ const overlap=(a,b)=>!!(a&&b&&a.x<b.x+b.w-1&&b.x<a.x+a.w-1&&a.y<b.y+b.h-1&&b.y<a
       await page.click('#again');await page.waitForTimeout(150);
       const p4=await probe(page);
       check(`${size}: 再洗一次 starts clean`,!p4.done&&!p4.endShown&&p4.step===0&&p4.hisses===0&&p4.shakes===0&&p4.progress[0]===0,{p4:{step:p4.step,hisses:p4.hisses,progress:p4.progress}});
+      // 换猫 → 小橘: she gets a complaint, not a hiss, when the shower hits her face
+      await page.click('#swap');await page.waitForTimeout(150);
+      if(await page.$('#pickGrid button[data-cat="xiaoju"]')){
+        await page.click('#pickGrid button[data-cat="xiaoju"]');await page.waitForFunction(()=>window.__bath.probe().cat==='xiaoju'&&!window.__bath.probe().picking,null,{polling:100,timeout:10000});
+        const hx=await page.evaluate(()=>window.__bath.head);
+        await drag(page,[[hx.cx-0.04,hx.cy],[hx.cx+0.04,hx.cy]],touch,300);
+        const p5=await probe(page);
+        check(`${size}: 换猫 to 小橘; water on her face gets 「喵呜」, no hiss`,p5.cat==='xiaoju'&&p5.hisses===0&&p5.complaints>=1&&/^小橘/.test(await page.textContent('#moodName')),{cat:p5.cat,hisses:p5.hisses,complaints:p5.complaints});
+      }
       check(`${size}: no errors during play`,!errors.length,errors);
       await ctx.close();
     }
+  }
+  // every cat: her own done and face-spray moments (iPhone size)
+  const cats=await (async()=>{const {ctx,page}=await open('?view=dusty','iphone');const l=await page.evaluate(()=>window.BathCatList.filter(c=>window.BathCats[c.id]).map(c=>({id:c.id,hissy:c.hissy})));await ctx.close();return l;})();
+  for(const cat of cats)for(const v of ['done','hiss','fluffy']){
+    const {ctx,page,errors,stray}=await open(`?cat=${cat.id}&view=${v}`,'iphone');
+    await page.waitForFunction(()=>window.__bath.viewDone,null,{polling:100,timeout:40000});await page.waitForTimeout(120);
+    await page.screenshot({path:`${out}/cat-${cat.id}-${v}.png`});
+    const pr=await probe(page);
+    const ok=pr.cat===cat.id&&(v==='done'?pr.done&&pr.endShown:v==='fluffy'?pr.step===3&&pr.progress[3]>0.4:cat.hissy?pr.expr==='hiss'&&pr.hisses===1:pr.hisses===0&&pr.complaints===1&&pr.expr==='shock');
+    check(`cat ${cat.id} ${v}: reached, no errors`,ok&&!errors.length&&!stray.length,{cat:pr.cat,expr:pr.expr,hisses:pr.hisses,complaints:pr.complaints,errors,stray});
+    await ctx.close();
   }
   report.failed=failed;fs.writeFileSync(`${out}/report.json`,JSON.stringify(report,null,1));
   console.log(failed?`${failed} failed`:'all passed');await browser.close();process.exit(failed?1:0);

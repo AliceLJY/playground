@@ -3,7 +3,8 @@
 // water are drawn in Canvas 2D. Numbers are in SPEC.md.
 (function(){
 'use strict';
-const C=window.BathCore,D=window.BathCat;
+const C=window.BathCore,CATS=window.BathCats||{},LIST=window.BathCatList.filter(c=>CATS[c.id]);   // only cats whose pictures are in
+let CAT=LIST.find(c=>c.id===new URLSearchParams(location.search).get('cat'))||LIST[0],D=CATS[CAT.id];
 const qs=new URLSearchParams(location.search);
 const VIEW=qs.get('view')||'';
 let seed=Number(qs.get('seed'))||7;
@@ -11,7 +12,7 @@ const $=id=>document.getElementById(id);
 const bg=$('bg'),cv=$('main');
 const bx=bg.getContext('2d'),c=cv.getContext('2d');
 if(!c){$('nocv').hidden=false;return;}
-const PW=D.w,PH=D.h,GW=C.GW,GH=C.GH;
+const PW=D.w,PH=D.h,GW=C.GW,GH=C.GH;   // every cat is cut to the same size (tools/prep_assets.py)
 // iOS Safari before 16 has no roundRect; a plain rounded path is enough for the bottles, the dryer and the bubbles
 if(!CanvasRenderingContext2D.prototype.roundRect)CanvasRenderingContext2D.prototype.roundRect=function(x,y,w,h,r){r=Math.min(r,w/2,h/2);
   this.moveTo(x+r,y);this.arcTo(x+w,y,x+w,y+h,r);this.arcTo(x+w,y+h,x,y+h,r);this.arcTo(x,y+h,x,y,r);this.arcTo(x,y,x+w,y,r);this.closePath();};
@@ -24,11 +25,12 @@ const smooth=(a,b,v)=>{const t=Math.min(1,Math.max(0,(v-a)/(b-a)));return t*t*(3
 const lerp=(a,b,t)=>a+(b-a)*t;
 let rnd=C.rng(seed*31+5);
 
-// ---------- pictures ----------
-const IM={};
-function loadAll(){
-  const list=['dry','wet','fluffy'].concat(HEADS.map(h=>'head-'+h));
-  return Promise.all(list.map(n=>new Promise((ok,no)=>{const im=new Image();im.onload=()=>{IM[n]=im;ok();};im.onerror=no;im.src=`assets/${n}.webp?v=20261206a`;})));
+// ---------- pictures (per cat, loaded when she is picked) ----------
+let IM={};const IMC={};
+function loadCat(id){
+  const d=CATS[id],list=['dry','wet','fluffy'].concat(HEADS.filter(h=>d.heads[h]).map(h=>'head-'+h));
+  IMC[id]=IMC[id]||{};const cache=IMC[id];
+  return Promise.all(list.map(n=>cache[n]?Promise.resolve():new Promise((ok,no)=>{const im=new Image();im.onload=()=>{cache[n]=im;ok();};im.onerror=no;im.src=`assets/${id}/${n}.webp?v=20261206b`;}))).then(()=>{IM=cache;});
 }
 const mk=(w,h)=>{const e=document.createElement('canvas');e.width=w;e.height=h;return e;};
 const comp=mk(PW,PH),cc=comp.getContext('2d');
@@ -295,7 +297,8 @@ let lastAnnoyedMeow=-9,lastComfy=false;
 function say(text,t=1.2){M.bubble=text;M.bubbleT=t;}
 function onEvents(evs){
   for(const e of evs){
-    if(e.type==='hiss'){say('哈——！',1.1);audio.play('hiss',0.9);haptics.vibe(HAPTIC.hiss);const [x,y]=picToCss(D.head.cx+D.head.rx*0.9,D.head.cy-D.head.ry*0.9);spawn({type:'anger',x,y,life:0.9,r:12});}
+    if(e.type==='complain'){say('喵呜……',1.2);audio.play('meow-ask',0.7);haptics.vibe(HAPTIC.shock);}
+    else if(e.type==='hiss'){say('哈——！',1.1);audio.play('hiss',0.9);haptics.vibe(HAPTIC.hiss);const [x,y]=picToCss(D.head.cx+D.head.rx*0.9,D.head.cy-D.head.ry*0.9);spawn({type:'anger',x,y,life:0.9,r:12});}
     else if(e.type==='shock'){say('？！',0.9);audio.play('meow-startle',0.6,3);haptics.vibe(HAPTIC.shock);}
     else if(e.type==='shake'){say('甩！',1);audio.play('meow-startle',0.7);haptics.vibe(HAPTIC.shake);for(let i=0;i<5;i++)audio.burst(900+i*300,0.18,0.35,i*0.12);
       for(let i=0;i<70;i++){const a=rnd()*Math.PI*2,[x,y]=picToCss(0.5+Math.cos(a)*0.3,0.45+Math.sin(a)*0.25);spawn({type:'flick',x,y,vx:Math.cos(a)*(400+rnd()*500),vy:Math.sin(a)*(300+rnd()*400)-150,g:900,life:0.7,r:2+rnd()*2});}
@@ -339,14 +342,30 @@ function updateUI(dt){
   if(endTimer>0){endTimer-=dt;if(endTimer<=0)showEnd();}
 }
 function showEnd(){const st=C.stats(S);const m=Math.floor(st.seconds/60),s=st.seconds%60;
-  $('eTime').textContent=m?`${m}分${s}秒`:`${s}秒`;$('eHiss').textContent=st.hisses;$('eShake').textContent=st.shakes;$('end').hidden=false;$('tools').hidden=true;hintEl.hidden=true;endShown=true;}
+  $('eTime').textContent=m?`${m}分${s}秒`:`${s}秒`;$('eHiss').textContent=st.hisses;$('eShake').textContent=st.shakes;
+  $('eDesc').textContent=`${CAT.name}变成了一个香喷喷的毛球。`+(CAT.hissy||!st.complaints?'':`被冲到脸 ${st.complaints} 次，一次都没哈你。`);
+  $('end').hidden=false;$('tools').hidden=true;hintEl.hidden=true;endShown=true;}
 $('again').addEventListener('click',()=>{reset();});
-function reset(){S=C.create(D,seed);stepSel=0;selectStep(0);P.length=0;$('end').hidden=true;$('tools').hidden=false;endShown=false;endTimer=-1;uiCache='';compVersion=-1;M.rise=0;bot=null;autoplay=false;}
+function reset(){S=C.create(D,seed,CAT);$('moodName').textContent=CAT.name+'的耐心';stepSel=0;selectStep(0);P.length=0;$('end').hidden=true;$('tools').hidden=false;endShown=false;endTimer=-1;uiCache='';compVersion=-1;M.rise=0;bot=null;autoplay=false;}
+// ---------- the cat picker ----------
+const pickEl=$('pick'),pickGrid=$('pickGrid');
+let picking=false;
+for(const c of LIST){const b=document.createElement('button');b.type='button';b.dataset.cat=c.id;
+  b.innerHTML=`<img alt="" src="assets/${c.id}/head-calm.webp?v=20261206b"><b>${c.name}</b><span>${c.temper}</span>`;
+  b.addEventListener('click',()=>{audio.init();chooseCat(c.id);});pickGrid.appendChild(b);}
+function openPicker(){pickEl.hidden=false;$('tools').hidden=true;$('end').hidden=true;hintEl.hidden=true;picking=true;ptr.down=false;}
+function chooseCat(id){
+  const c=LIST.find(x=>x.id===id);if(!c)return Promise.resolve();
+  return loadCat(id).then(()=>{CAT=c;D=CATS[id];reset();layout();pickEl.hidden=true;picking=false;
+    const u=new URL(location.href);u.searchParams.set('cat',id);history.replaceState(null,'',u);});
+}
+$('swap').addEventListener('click',()=>{audio.init();openPicker();});
+$('again2').addEventListener('click',()=>{openPicker();});
 const soundBtn=$('sound');
 soundBtn.addEventListener('click',()=>{audio.on=!audio.on;soundBtn.textContent=audio.on?'声音 开':'声音 关';soundBtn.setAttribute('aria-pressed',audio.on?'true':'false');if(audio.on)audio.init();});
 
 // ---------- input ----------
-cv.addEventListener('pointerdown',e=>{audio.init();if(endShown)return;ptr.down=true;ptr.id=e.pointerId;ptr.touch=e.pointerType!=='mouse';ptr.x=ptr.lx=e.clientX;ptr.y=ptr.ly=e.clientY;ptr.acc=0;try{cv.setPointerCapture(e.pointerId);}catch(_){}started=true;autoplay=false;});
+cv.addEventListener('pointerdown',e=>{audio.init();if(endShown||picking)return;ptr.down=true;ptr.id=e.pointerId;ptr.touch=e.pointerType!=='mouse';ptr.x=ptr.lx=e.clientX;ptr.y=ptr.ly=e.clientY;ptr.acc=0;try{cv.setPointerCapture(e.pointerId);}catch(_){}started=true;autoplay=false;});
 cv.addEventListener('pointermove',e=>{ptr.over=true;ptr.touch=e.pointerType!=='mouse';if(ptr.down&&e.pointerId!==ptr.id)return;ptr.acc+=Math.hypot(e.clientX-ptr.x,e.clientY-ptr.y);ptr.x=e.clientX;ptr.y=e.clientY;});
 const up=e=>{if(e&&e.pointerId!==undefined&&e.pointerId!==ptr.id&&ptr.down)return;ptr.down=false;ptr.id=-1;};
 cv.addEventListener('pointerup',up);cv.addEventListener('pointercancel',up);cv.addEventListener('lostpointercapture',up);
@@ -464,16 +483,18 @@ function runView(v){
 
 // ---------- hooks for tests and screenshots ----------
 window.__bath={ready:false,get viewDone(){return viewDone;},
-  probe(){const p=C.progress(S),st=C.stats(S);return{step:S.step,unlocked:S.unlocked,stepSel,progress:p,annoy:S.annoy,comfort:S.comfort,expr:C.expr(S),rise:S.rise,shakeT:S.shakeT,
+  probe(){const p=C.progress(S),st=C.stats(S);return{cat:CAT.id,picking,complaints:st.complaints,step:S.step,unlocked:S.unlocked,stepSel,progress:p,annoy:S.annoy,comfort:S.comfort,expr:C.expr(S),rise:S.rise,shakeT:S.shakeT,
     hisses:st.hisses,shakes:st.shakes,done:S.done,endShown,seconds:st.seconds,hint:hintEl.hidden?'':hintEl.textContent,
     layout:{VW,VH,cat:[ox,oy,cw,ch],tub:[tub.x-tub.TW,tub.rimY-tub.TR,tub.TW*2,tub.botY+tub.BR-(tub.rimY-tub.TR)]},
     sounds:audio.played.slice(),haptics:haptics.calls.slice()};},
-  picToCss,toPic,autoplay(on=true){autoplay=on;if(on){bot=C.botCreate();started=true;}},reset};
+  pickCat:chooseCat,get head(){return D.head;},picToCss,toPic,autoplay(on=true){autoplay=on;if(on){bot=C.botCreate();started=true;}},reset};
 window.__PLAYTEST__={get ready(){return window.__bath.ready;},snapshot:()=>window.__bath.probe(),reset,setSeed(n){seed=n;reset();},step(ms){const n=Math.round(ms/16.67);for(let i=0;i<n;i++){simFrame(1/60);stepParticles(1/60);animate(1/60);}}};
 
-loadAll().then(()=>{
-  makeTextures();S=C.create(D,seed);layout();window.addEventListener('resize',layout);
+loadCat(CAT.id).then(()=>{
+  makeTextures();S=C.create(D,seed,CAT);$('moodName').textContent=CAT.name+'的耐心';layout();window.addEventListener('resize',layout);
   selectStep(0);
+  // first visit: pick a cat (skipped when the address already names one, and for the camera views)
+  if(!VIEW&&!qs.get('cat'))openPicker();
   if(VIEW&&VIEW!=='dusty')runView(VIEW);else if(VIEW==='dusty'){setTimeout(()=>{frozen=true;viewDone=true;},250);}
   window.__bath.ready=true;requestAnimationFrame(frame);
 }).catch(e=>{$('nocv').hidden=false;$('nocv').textContent='三花的照片没加载出来，刷新一下试试。';console.error(e);});

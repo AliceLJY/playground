@@ -5,7 +5,7 @@
 <meta name="viewport" content="width=device-width,initial-scale=1,maximum-scale=1,user-scalable=no,viewport-fit=cover">
 <meta name="theme-color" content="#efe7da">
 <link rel="icon" href="data:,">
-<title>三花不想洗澡</title>
+<title>三花不想洗澡 · 挑一只猫来洗</title>
 <meta name="description" content="三花刚钻过床底，蒙了一身灰。用花洒打湿、浴球搓出泡泡、冲干净、吹风机吹干，把她洗成一个香喷喷的毛球。别冲她的脸，她会哈你；惹毛了她会甩你一脸水。">
 <style>
 html,body{margin:0;height:100%;background:#efe7da;overflow:hidden;overscroll-behavior:none}
@@ -20,6 +20,7 @@ canvas{position:fixed;left:0;top:0;display:block}
 #mood.low{border-color:#d9583b}
 #mood.low .fill{animation:pulse .5s infinite alternate}
 @keyframes pulse{from{opacity:1}to{opacity:.45}}
+#swap{right:calc(max(10px,env(safe-area-inset-right)) + 92px);top:max(8px,env(safe-area-inset-top));min-height:40px;padding:0 14px;border:1px solid rgba(70,57,45,0.25);border-radius:999px;background:rgba(250,246,238,0.9);color:#46392d;font:inherit;cursor:pointer;touch-action:manipulation}
 #sound{right:max(10px,env(safe-area-inset-right));top:max(8px,env(safe-area-inset-top));min-height:40px;padding:0 14px;border:1px solid rgba(70,57,45,0.25);border-radius:999px;background:rgba(250,246,238,0.9);color:#46392d;font:inherit;cursor:pointer;touch-action:manipulation}
 #tools{left:50%;transform:translateX(-50%);bottom:max(10px,calc(env(safe-area-inset-bottom) + 6px));display:flex;gap:6px;padding:6px;border-radius:20px;background:rgba(250,246,238,0.94);border:1px solid rgba(70,57,45,0.18);box-shadow:0 4px 14px rgba(70,57,45,0.12)}
 #tools button{position:relative;width:76px;min-height:64px;padding:6px 2px 10px;border:0;border-radius:14px;background:transparent;color:#46392d;font:500 13px/1.1 "PingFang SC","Hiragino Sans GB","Noto Sans CJK SC",system-ui,sans-serif;cursor:pointer;touch-action:manipulation;display:flex;flex-direction:column;align-items:center;gap:3px}
@@ -43,6 +44,16 @@ canvas{position:fixed;left:0;top:0;display:block}
 #end .row{display:flex;gap:8px;align-items:center}
 #again{flex:1;min-height:44px;border:0;border-radius:999px;background:#e07b39;color:#fff8ee;font:600 15px "PingFang SC","Hiragino Sans GB",system-ui,sans-serif;cursor:pointer;touch-action:manipulation}
 #end a{min-height:44px;display:inline-flex;align-items:center;padding:0 12px;color:#6b5a49;font-size:14px}
+#pick{inset:0;display:flex;flex-direction:column;align-items:center;justify-content:center;padding:16px;background:rgba(239,231,218,0.96);overflow:auto}
+#pick h2{margin:0 0 4px;font-size:21px;font-weight:600}
+#pick p{margin:0 0 14px;font-size:14px;color:#6b5a49}
+#pickGrid{display:grid;grid-template-columns:repeat(auto-fill,minmax(98px,1fr));gap:10px;width:min(560px,100%)}
+#pickGrid button{display:flex;flex-direction:column;align-items:center;gap:2px;padding:10px 6px;border:1px solid rgba(70,57,45,0.16);border-radius:16px;background:#fbf8f2;color:#46392d;font:inherit;cursor:pointer;touch-action:manipulation}
+#pickGrid button:hover,#pickGrid button:focus-visible{border-color:#e07b39}
+#pickGrid img{width:70px;height:70px;object-fit:contain}
+#pickGrid b{font-size:15px;font-weight:600}
+#pickGrid span{font-size:12px;line-height:1.3;color:#6b5a49;text-align:center}
+#again2{min-height:44px;padding:0 14px;border:1px solid rgba(70,57,45,0.3);border-radius:999px;background:transparent;color:#46392d;font:500 14px "PingFang SC","Hiragino Sans GB",system-ui,sans-serif;cursor:pointer;touch-action:manipulation}
 #nocv{inset:0;display:grid;place-items:center;padding:24px;text-align:center}
 [hidden]{display:none!important}
 </style>
@@ -50,7 +61,8 @@ canvas{position:fixed;left:0;top:0;display:block}
 <body>
 <canvas id="bg" aria-hidden="true"></canvas>
 <canvas id="main" tabindex="0" aria-label="一只三花猫坐在木盆里。拖动手指在她身上用当前的工具：花洒打湿和冲水，浴球搓泡泡，吹风机吹干；别冲她的脸。键盘按 1 到 4 选步骤，空格在她身上自动抹一笔。"></canvas>
-<div id="mood" class="ui" role="status" aria-live="polite"><div class="lab"><span>三花的耐心</span><b id="moodTxt">还行</b></div><div class="bar"><div class="fill" id="moodFill"></div></div></div>
+<div id="mood" class="ui" role="status" aria-live="polite"><div class="lab"><span id="moodName">三花的耐心</span><b id="moodTxt">还行</b></div><div class="bar"><div class="fill" id="moodFill"></div></div></div>
+<button id="swap" class="ui" type="button">换猫</button>
 <button id="sound" class="ui" type="button" aria-pressed="true">声音 开</button>
 <div id="hint" class="ui"></div>
 <div id="tools" class="ui" role="group" aria-label="洗澡的步骤">
@@ -59,11 +71,19 @@ canvas{position:fixed;left:0;top:0;display:block}
 <button type="button" data-step="2" aria-pressed="false" disabled><svg viewBox="0 0 32 32" aria-hidden="true"><path d="M16 4c5 7 8 11 8 15a8 8 0 0 1-16 0c0-4 3-8 8-15z" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linejoin="round"/><path d="M12 20a4 4 0 0 0 4 4" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round"/></svg>冲干净<span class="pg"><i></i></span><span class="ok" hidden>✓</span></button>
 <button type="button" data-step="3" aria-pressed="false" disabled><svg viewBox="0 0 32 32" aria-hidden="true"><circle cx="19" cy="12" r="7" fill="none" stroke="currentColor" stroke-width="2.2"/><path d="M12 9H4v6h8" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linejoin="round"/><path d="M19 19l2 9h-5l-1-8" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linejoin="round"/><circle cx="19" cy="12" r="2.4" fill="currentColor"/></svg>吹干<span class="pg"><i></i></span><span class="ok" hidden>✓</span></button>
 </div>
-<div id="end" class="ui" hidden role="dialog" aria-label="洗完了"><h2>洗好啦！</h2><p>三花变成了一个香喷喷的毛球。</p><ul><li><b id="eTime">0</b>用时</li><li><b id="eHiss">0</b>被哈了几次</li><li><b id="eShake">0</b>被甩了一脸水</li></ul><div class="row"><button id="again" type="button">再洗一次</button><a href="../">回到小玩意</a></div></div>
+<div id="end" class="ui" hidden role="dialog" aria-label="洗完了"><h2>洗好啦！</h2><p id="eDesc">三花变成了一个香喷喷的毛球。</p><ul><li><b id="eTime">0</b>用时</li><li><b id="eHiss">0</b>被哈了几次</li><li><b id="eShake">0</b>被甩了一脸水</li></ul><div class="row"><button id="again" type="button">再洗一次</button><button id="again2" type="button">换只猫</button></div></div>
+<div id="pick" class="ui" hidden role="dialog" aria-label="挑一只猫"><h2>挑一只来洗澡</h2><p>每只脾气不一样。别冲她们的脸。</p><div id="pickGrid"></div><p style="margin-top:14px"><a href="../" style="color:#6b5a49">回到小玩意</a></p></div>
 <div id="nocv" class="ui" hidden>这台设备的浏览器画不了这只猫。</div>
 <noscript><div class="ui" style="inset:0;display:grid;place-items:center">给三花洗澡需要打开 JavaScript。</div></noscript>
-<script src="src/core.js?v=20261206a"></script>
-<script src="src/cat-data.js?v=20261206a"></script>
-<script src="src/game.js?v=20261206a"></script>
+<script src="src/core.js?v=20261206b"></script>
+<script src="src/cats/index.js?v=20261206b"></script>
+<script src="src/cats/sanhua.js?v=20261206b"></script>
+<script src="src/cats/xiaoju.js?v=20261206b"></script>
+<script src="src/cats/nainiu.js?v=20261206b"></script>
+<script src="src/cats/heimao.js?v=20261206b"></script>
+<script src="src/cats/lihua.js?v=20261206b"></script>
+<script src="src/cats/lanmao.js?v=20261206b"></script>
+<script src="src/cats/budou.js?v=20261206b"></script>
+<script src="src/game.js?v=20261206b"></script>
 </body>
 </html>

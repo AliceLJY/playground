@@ -2,7 +2,9 @@
 
 [中文版](README_CN.md)
 
-Sanhua, a calico, sits in a wooden tub with water up to her belly and a face that says "no". She has just crawled out from under the bed and is grey with dust. Wash her into a fluffy, sweet-smelling ball in four steps; the toolbar at the bottom unlocks them one by one:
+First pick a cat: Sanhua the calico and Xiaoju the ginger (both drawn from the author's own cats), a cow cat, a black cat, a Li Hua tabby, a British blue and a Ragdoll. Each has her own temper: Xiaoju is so sweet she never hisses, only gives a sad little "mew" when you get her face; the Li Hua explodes at the slightest thing; the Ragdoll is easygoing but has the most fur, and looks the skinniest when wet. "换猫" (swap cat) in the top right switches any time.
+
+Your cat, Sanhua or otherwise, sits in a wooden tub with water up to her belly and a face that says "no". She has just crawled out from under the bed and is grey with dust. Wash her into a fluffy, sweet-smelling ball in four steps; the toolbar at the bottom unlocks them one by one:
 
 1. **Wet**: wherever the shower hits, the fur goes flat; she gets thinner and darker.
 2. **Lather**: rub the bath puff on wet fur and foam builds up; the dust goes into the foam, which turns grey-brown. Dry fur won't lather.
@@ -37,9 +39,9 @@ cd sanhua-bath && python3 -m http.server 8973 --bind 127.0.0.1
 
 Open `http://127.0.0.1:8973/`. Tests: `node --test tests/*.test.cjs`. Browser check: `NODE_PATH="$(npm root -g)" node tools/browser-check.cjs <out-dir>`. The layers are cut from the generated green-screen pictures and aligned by the head with `tools/prep_assets.py` (Pillow + numpy).
 
-Camera views: `?view=dusty` (just opened), `wet`, `foam`, `rinse`, `fluffy`, `done`, `hiss`, `shake`, `annoyed`. `?seed=n` gives her a different coat of dust. Spec in [SPEC.md](SPEC.md) (Chinese), verification in [VERIFICATION.md](VERIFICATION.md) (Chinese).
+Pick a cat: `?cat=sanhua|xiaoju|nainiu|heimao|lihua|lanmao|budou`. Camera views: `?view=dusty` (just opened), `wet`, `foam`, `rinse`, `fluffy`, `done`, `hiss`, `shake`, `annoyed`. `?seed=n` gives her a different coat of dust. Spec in [SPEC.md](SPEC.md) (Chinese), verification in [VERIFICATION.md](VERIFICATION.md) (Chinese).
 
 ## Who it's for, and the AI assets
 
 - Who it's for: anyone who has bathed a cat, been hissed at and had water shaken all over them; and anyone who can't stop watching cat-bath videos.
-- AI assets: the cat pictures are AI-generated. The dry full-body base was made by Gemini from photos of the author's own calico; the soaked and blown-dry versions and the four faces were edited from that same picture by Grok. The original photos are not in the repo or the page. Dust, foam, tub, water, bathroom, tools and splashes are drawn in code; water, scrubbing, dryer and purr sounds are synthesised. The hiss and meows are not AI-generated: they are the same public-domain / CC0 cat recordings from Wikimedia Commons used in [lumao](../lumao/) (sources in its README), four of them. The code was written by a person working with AI.
+- AI assets: the cat pictures are AI-generated. The full-body bases of Sanhua and Xiaoju were made by Gemini from photos of the author's own cats; the cow cat, black cat, Li Hua, British blue and Ragdoll were made by Gemini from a description of the coat (using Sanhua's picture only as a layout reference; no photos of other people's cats); the soaked and blown-dry versions and the faces were edited from each base by Grok. The original photos are not in the repo or the page. Dust, foam, tub, water, bathroom, tools and splashes are drawn in code; water, scrubbing, dryer and purr sounds are synthesised. The hiss and meows are not AI-generated: they are the same public-domain / CC0 cat recordings from Wikimedia Commons used in [lumao](../lumao/) (sources in its README), four of them. The code was written by a person working with AI.

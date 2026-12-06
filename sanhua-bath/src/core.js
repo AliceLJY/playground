@@ -10,8 +10,9 @@ function rng(seed){let a=seed>>>0||1;return()=>{a=a+0x6D2B79F5|0;let t=Math.imul
 const clamp=(v,a,b)=>v<a?a:v>b?b:v;
 
 // data: {aspect, waterY, head:{cx,cy,rx,ry}, mask: rows of '0'/'1'/'2' (0 nothing, 1 cat area, 2 body cell that counts)}
-function create(data,seed){
-  const n=GW*GH,S={data,GW,GH,
+function create(data,seed,temper){
+  temper=temper||{};
+  const n=GW*GH,S={data,GW,GH,anger:temper.anger||1,hissy:temper.hissy!==false,complaints:0,
     wet:new Float32Array(n),foam:new Float32Array(n),fd:new Float32Array(n),dust:new Float32Array(n),fluff:new Float32Array(n),
     area:new Uint8Array(n),fur:new Uint8Array(n),body:new Uint8Array(n),under:new Uint8Array(n),
     step:0,unlocked:0,annoy:0.15,comfort:0,rise:0,hissT:0,hissCd:0,shakeT:0,shockT:0,
@@ -45,14 +46,16 @@ function apply(S,tool,x,y,dt,move){
   const head=inHead(S,x,y),A=S.data.aspect;
   if(head){
     S.headHitT=0.15;
-    if(tool==='shower'){S.annoy+=0.9*dt;if(S.hissCd<=0){S.hissT=1;S.hissCd=1.2;S.hisses++;ev.push({type:'hiss'});}else S.hissCd=Math.max(S.hissCd,0.5);}
-    else if(tool==='dryer'){S.annoy+=0.6*dt;if(S.shockT<=0)ev.push({type:'shock'});S.shockT=0.8;}
+    if(tool==='shower'){S.annoy+=0.9*dt*S.anger;
+      if(S.hissCd<=0){S.hissCd=1.2;if(S.hissy){S.hissT=1;S.hisses++;ev.push({type:'hiss'});}else{S.shockT=1;S.complaints++;ev.push({type:'complain'});}}
+      else S.hissCd=Math.max(S.hissCd,0.5);}
+    else if(tool==='dryer'){S.annoy+=0.6*dt*S.anger;if(S.shockT<=0)ev.push({type:'shock'});S.shockT=0.8;}
     else if(tool==='sponge'&&move>0){
       if(inChin(S,x,y)){S.comfort+=0.6*dt*Math.min(1,move/dt/0.4)+0.3*dt;S.annoy-=0.35*dt;S.chinT=0.3;}
       else{S.comfort+=0.3*dt;S.annoy-=0.12*dt;}
     }
-  }else if(tool==='shower')S.annoy+=0.06*dt;
-  else if(tool==='dryer')S.annoy+=0.07*dt;
+  }else if(tool==='shower')S.annoy+=0.06*dt*S.anger;
+  else if(tool==='dryer')S.annoy+=0.07*dt*S.anger;
   const i0=Math.max(0,Math.floor((x-R/A)*GW)),i1=Math.min(GW-1,Math.floor((x+R/A)*GW));
   const j0=Math.max(0,Math.floor((y-R)*GH)),j1=Math.min(GH-1,Math.floor((y+R)*GH));
   let changed=false,dry=0,blocked=0,soapy=0,flowed=0;
@@ -215,14 +218,14 @@ function botRun(S,B,seconds,until,dt){
 }
 function expr(S){
   if(S.hissT>0)return'hiss';
-  if(S.shakeT>0)return'hiss';
+  if(S.shakeT>0)return S.hissy?'hiss':'shock';
   if(S.shockT>0)return'shock';
   if(S.done)return'comfy';
   if(S.annoy>=0.55)return'annoyed';
   if(S.comfort>0.6)return'comfy';
   return'calm';
 }
-function stats(S){return{seconds:S.startT<0?0:Math.round(((S.done?S.endT:S.t)-S.startT)),hisses:S.hisses,shakes:S.shakes};}
+function stats(S){return{seconds:S.startT<0?0:Math.round(((S.done?S.endT:S.t)-S.startT)),hisses:S.hisses,shakes:S.shakes,complaints:S.complaints};}
 const API={GW,GH,R,TH,TOOL_STEP,create,apply,update,progress,expr,stats,inHead,inChin,rng,botCreate,botStep,botRun};
 if(typeof module!=='undefined')module.exports=API;else root.BathCore=API;
 })(typeof window!=='undefined'?window:globalThis);
