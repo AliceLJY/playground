@@ -21,7 +21,7 @@ test('10b CI 有自己的检查与拷贝；两份 README 分开写、末尾有�
   assert.match(yml, /working-directory: pixel-match[\s\S]*?node --test tests\/\*\.test\.cjs/);
   assert.match(yml, /cp -R pixel-match\/src _site\/pixel-match\//);
   const cn = read('README_CN.md'), en = read('README.md');
-  assert.match(cn, /谁会点开、AI 素材/); assert.match(en, /Who opens it, AI material/);
+  assert.match(cn, /谁会点开、AI 素材/); assert.match(en, /Who it's for, AI assets/);
   assert.doesNotMatch(en, /[一-鿿]{6,}/, '英文 README 里混了大段中文');
   for (const f of ['README_CN.md', 'README.md', 'SPEC.md']) assert.doesNotMatch(read(f), /[\w.+-]+@[\w-]+\.[\w.]+|1[3-9]\d{9}/, `${f} 里像有邮箱或手机号`);
 });
