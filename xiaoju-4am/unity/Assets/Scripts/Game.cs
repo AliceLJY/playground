@@ -25,7 +25,7 @@ namespace XJ
         public float resultTime; public int resultSpilled; public bool resultWon;
         // 袋子
         public float bagX = 1.4f, bagXTarget = 1.4f, tilt, tiltTarget;
-        float bagXPrev; Vector3 bagShake; float shakeTilt;
+        float bagXPrev, bagVelS; Vector3 bagShake; float shakeTilt;
         // 小橘
         public CatMode cat; public float catT; float catDur, nextRubT; Vector3 catFrom, catTo;
         public Vector3 catPos; bool catFaceRight; float headBiteT = -9f;
@@ -37,6 +37,9 @@ namespace XJ
         public float landErr; public int landSamples;
         // 输入
         bool held; Vector2 pressPos; float pressBagX; float kbTilt;
+        // 页面在 pointerdown 那一刻经 SendMessage 报来的按下点（屏幕像素，y 朝上）：Unity 每帧只读一次鼠标位置，
+        // 手指按下后同一帧就移动的话，按下点会记成移动后的位置，往下拉的距离被吃掉一截（12-09 测到：拉 99 px 只算到一半）
+        bool jsPress; Vector2 jsPressPos; float jsPressT;
         // 自动驾驶与机位
         public string autoMode = "";
         Autopilot ap;
@@ -157,6 +160,14 @@ namespace XJ
             switch (name)
             {
                 case "wake": if (phase == Phase.Bedroom) Wake(); break;
+                case "press":
+                    {
+                        var xy = arg.Split(',');
+                        float px, py;
+                        if (xy.Length == 2 && float.TryParse(xy[0], NumberStyles.Float, CultureInfo.InvariantCulture, out px) && float.TryParse(xy[1], NumberStyles.Float, CultureInfo.InvariantCulture, out py))
+                        { jsPress = true; jsPressPos = new Vector2(px, py); jsPressT = Time.unscaledTime; }
+                    }
+                    return;
                 case "retry":
                 case "again": EnterKitchen(); break;
                 case "reset": ResetAll(); break;
@@ -345,6 +356,7 @@ namespace XJ
         {
             bagXPrev = bagX;
             bagX = Mathf.Lerp(bagX, bagXTarget, 1f - Mathf.Exp(-dt * 14f));
+            bagVelS = Mathf.Lerp(bagVelS, (bagX - bagXPrev) / dt, 0.25f);
             float maxStep = 260f * dt;
             tilt += Mathf.Clamp(tiltTarget - tilt, -maxStep * 1.6f, maxStep);
             tilt = Mathf.Clamp(tilt, 0f, Rules.TiltMax);
@@ -580,7 +592,9 @@ namespace XJ
             if (ap != null || frozen) return;
             if (Input.GetMouseButtonDown(0))
             {
-                held = true; pressPos = Input.mousePosition; pressBagX = bagXTarget;
+                held = true; pressBagX = bagXTarget;
+                pressPos = (jsPress && Time.unscaledTime - jsPressT < 0.5f) ? jsPressPos : (Vector2)Input.mousePosition;
+                jsPress = false;
                 if (phase == Phase.Bedroom && phaseT > 0.3f) Wake();
             }
             if (!Input.GetMouseButton(0)) held = false;
@@ -588,9 +602,9 @@ namespace XJ
             if (held && phase == Phase.Kitchen)
             {
                 Vector2 p = Input.mousePosition;
-                bagXTarget = pressBagX + (p.x - pressPos.x) * WorldPerPixel();
+                bagXTarget = pressBagX + (p.x - pressPos.x) * WorldPerPixel() * Rules.DragSens;
                 float down = pressPos.y - p.y;
-                touchTilt = Mathf.Clamp01(down / (0.24f * Screen.height)) * Rules.TiltMax;
+                touchTilt = Mathf.Clamp01(down / (Rules.TiltDragFrac * Screen.height)) * Rules.TiltMax;
             }
             float dt = Time.unscaledDeltaTime;
             if (Input.GetKey(KeyCode.LeftArrow)) bagXTarget -= 3f * dt;
@@ -624,6 +638,11 @@ namespace XJ
             public float resultTime; public int resultSpilled; public bool resultWon;
             public string clock;
             public int screenW, screenH;
+            // 测量用（不影响玩法）：两只猫卡片在屏幕上的宽高比与原图宽高比；碗口、袋子在屏幕上的位置（视口坐标，y 朝下）
+            public float xjAsp, xjImg, shAsp, shImg; public int xjTexW, xjTexH;
+            public float bowlX0, bowlY0, bowlX1, bowlY1, bagSX, bagSY;
+            // 落点圈：是否显示、预测落点在碗沿高度时离碗心的横向偏差、落在哪（bowl/mat/floor）、圈半径；拉到底的屏高比例
+            public bool aimShown; public float aimErr, aimR; public string aimHit; public float tiltDrag;
         }
         State st = new State();
 
@@ -650,6 +669,24 @@ namespace XJ
             st.resultTime = resultTime; st.resultSpilled = resultSpilled; st.resultWon = resultWon;
             st.clock = ClockText();
             st.screenW = Screen.width; st.screenH = Screen.height;
+            st.xjAsp = xiaoju.gameObject.activeInHierarchy ? xiaoju.ScreenAspect(cam) : 0f; st.xjImg = xiaoju.ImageAspect();
+            st.shAsp = sanhua.ScreenAspect(cam); st.shImg = sanhua.ImageAspect();
+            st.xjTexW = xiaoju.baseTex.width; st.xjTexH = xiaoju.baseTex.height;
+            float bx0 = 9, by0 = 9, bx1 = -9, by1 = -9;
+            for (int i = 0; i < 24; i++)
+            {
+                float ang = i * Mathf.PI * 2f / 24f;
+                for (int k = 0; k < 2; k++)
+                {
+                    Vector3 wp = bowlPos + new Vector3(Mathf.Cos(ang) * 1.06f, k == 0 ? 0f : BowlRimY + 0.06f, Mathf.Sin(ang) * 1.06f);
+                    Vector3 vp = cam.WorldToViewportPoint(wp);
+                    bx0 = Mathf.Min(bx0, vp.x); bx1 = Mathf.Max(bx1, vp.x); by0 = Mathf.Min(by0, 1f - vp.y); by1 = Mathf.Max(by1, 1f - vp.y);
+                }
+            }
+            st.bowlX0 = bx0; st.bowlY0 = by0; st.bowlX1 = bx1; st.bowlY1 = by1;
+            Vector3 bg = cam.WorldToViewportPoint(BagPivot());
+            st.bagSX = bg.x; st.bagSY = 1f - bg.y;
+            st.aimShown = aimShown; st.aimErr = aimErr; st.aimR = aimR; st.aimHit = aimHit; st.tiltDrag = Rules.TiltDragFrac;
             string json = JsonUtility.ToJson(st);
             if (json == lastJson && frozen) return;
             lastJson = json;

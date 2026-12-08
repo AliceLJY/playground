@@ -34,7 +34,9 @@ namespace XJ
         public static float ExitSpeed = 1.0f, ExitSpeedTilt = 1.6f;
         public static float SpreadBase = 0.15f, SpreadK = 4f, SpreadPow = 3f;   // 出口横向速度标准差 = base + K·k^pow
         public static float BowlBounce = 0.15f, KibbleBounce = 0.3f, FloorBounce = 0.12f;
-        public static float KibbleDrag = 0.6f, FloorFriction = 0.7f;   // 空气阻力与地板摩擦：撒出去的猫粮滚多远
+        public static float KibbleDrag = 0.6f, FloorFriction = 0.7f;
+        // 拖动手感（12-08 试玩「有点难倒准盘子」后）：横向灵敏度 0.6（手指挪 100 px，袋子挪的距离是原来的六成）；拉到底的距离占屏高 20%
+        public static float DragSens = 0.6f, TiltDragFrac = 0.20f;   // 空气阻力与地板摩擦：撒出去的猫粮滚多远
         // 自动驾驶「手抖」档的人设（只给测试用）：想倒多斜、倾斜抖多少、瞄准抖多少、多少比例的蹭腿没理会
         public static float HandTilt = 95f, HandTiltSd = 18f, HandAimSd = 0.45f, HandIgnore = 0.4f, HandDelay = 0.35f;
 
@@ -122,6 +124,8 @@ namespace XJ
                 case "KibbleBounce": KibbleBounce = v; return true;
                 case "FloorBounce": FloorBounce = v; return true;
                 case "KibbleDrag": KibbleDrag = v; return true;
+                case "DragSens": DragSens = v; return true;
+                case "TiltDragFrac": TiltDragFrac = v; return true;
                 case "FloorFriction": FloorFriction = v; return true;
                 
                 case "HungryAfter": HungryAfter = v; return true;

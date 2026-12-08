@@ -36,6 +36,7 @@
   #hint { position: absolute; left: 50%; top: calc(max(10px, env(safe-area-inset-top)) + 62px); transform: translateX(-50%); width: min(88vw, 330px); background: rgba(12, 14, 34, 0.78); border-radius: 12px; padding: 9px 12px; font-size: 14px; line-height: 21px; }
   #hint b { color: #ffc27a; font-weight: 700; }
 
+  #pad { position: absolute; left: 50%; transform: translateX(-50%); bottom: calc(max(12px, env(safe-area-inset-bottom)) + 58px); width: 170px; height: 84px; border: 2px dashed rgba(255, 255, 255, 0.3); border-radius: 18px; background: rgba(12, 14, 34, 0.22); display: flex; align-items: center; justify-content: center; text-align: center; font-size: 13px; line-height: 19px; color: rgba(255, 255, 255, 0.78); }
   .bubble { position: absolute; transform: translate(-50%, -100%); background: #fffaf0; color: #2b1d14; border-radius: 14px; padding: 3px 10px; font-weight: 800; white-space: nowrap; line-height: 1.25; box-shadow: 0 2px 0 rgba(0,0,0,0.25); }
   .bubble::after { content: ""; position: absolute; left: 50%; bottom: -6px; margin-left: -6px; border: 6px solid transparent; border-bottom: 0; border-top-color: #fffaf0; }
   .bubble.night { background: #dfe4ff; color: #262a52; font-weight: 700; }
@@ -72,10 +73,11 @@
     </div>
     <div id="bowl" hidden><div class="lab"><span>碗里</span><span><b id="v-bowl">0</b> / <span id="v-target">60</span></span></div><div class="bar"><i id="i-bowl"></i></div></div>
     <div id="spill" hidden>撒了 <span id="v-spill">0</span> 粒</div>
-    <div id="hint" hidden>手指<b>按住往下拉</b>，袋子一斜就倒粮；<b>按住左右拖</b>，对准碗（袋口朝左）。猫粮落地会响，小橘叫太凶也吵，沙发上三花在睡觉。</div>
     <div class="bubble" id="b-xj" hidden></div>
     <div class="bubble night" id="b-sh" hidden></div>
     <div class="bubble night" id="b-me" hidden>Zzz</div>
+    <div id="hint" hidden>拇指在下面<b>按住往下拉</b>就倒粮，<b>左右拖</b>让落点圈进碗（绿圈＝进碗）。落地声和小橘叫都会吵醒沙发上的三花。</div>
+    <div id="pad" hidden>拇指放这里<br>按住往下拉</div>
     <div id="fade"></div>
     <section class="card" id="c-start" hidden>
       <p class="kicker" id="t-clock">凌晨 4:12</p>
@@ -177,6 +179,7 @@
       $('v-spill').textContent = (ph === 'kitchen') ? s.spilled : s.resultSpilled;   // 输赢那一刻定格，和结算卡对得上
     }
     show($('hint'), !!s.hint);
+    show($('pad'), ph === 'kitchen');
 
     var bx = $('b-xj');
     if (s.xjSay && place(bx, s.xjx, s.xjy)) {
@@ -217,6 +220,14 @@
         '\ntilt ' + s.tilt.toFixed(0) + ' bagX ' + s.bagX.toFixed(2) + ' cat ' + s.cat + '\nview ' + s.view + ' ok ' + s.viewOk;
     }
   }
+
+  // 按下的那一刻把精确位置交给 Unity（换成它的屏幕像素、y 朝上），免得按下和拖动落在同一帧时起点记错
+  canvas.addEventListener('pointerdown', function (e) {
+    if (!inst) return;
+    var r = canvas.getBoundingClientRect();
+    var x = (e.clientX - r.left) * (canvas.width / r.width), y = (r.bottom - e.clientY) * (canvas.height / r.height);
+    inst.SendMessage('Game', 'Cmd', 'press:' + x.toFixed(1) + ',' + y.toFixed(1));
+  }, { passive: true });
 
   $('btn-wake').addEventListener('click', function () { cmd('wake'); });
   $('btn-retry').addEventListener('click', function () { cmd('retry'); });

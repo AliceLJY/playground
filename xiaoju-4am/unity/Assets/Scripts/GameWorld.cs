@@ -89,6 +89,7 @@ namespace XJ
             BuildCats();
             BuildKibblePool();
             BuildRings();
+            BuildAim();
         }
 
         // ---------------- 小工具 ----------------
@@ -435,6 +436,7 @@ namespace XJ
                 rb.collisionDetectionMode = CollisionDetectionMode.ContinuousDynamic;
                 rb.interpolation = RigidbodyInterpolation.None;
                 var k = go.AddComponent<Kibble>(); k.rb = rb; k.id = i;
+                go.layer = KibbleLayer;   // 落点预测的射线不打猫粮
                 go.SetActive(false);
                 kibbles.Add(k);
             }
@@ -451,6 +453,27 @@ namespace XJ
                 var r = new Ring { t = go.transform, r = go.GetComponent<MeshRenderer>() };
                 r.r.enabled = false;
                 rings.Add(r);
+            }
+        }
+
+        // ---------------- 落点圈 ----------------
+        public const int KibbleLayer = 8;
+        Transform aimRing; MeshRenderer aimRingR; Material aimMat, aimDotMat;
+        Transform[] aimDots; MeshRenderer[] aimDotR;
+        public bool aimShown; public float aimErr, aimR; public string aimHit = "";
+
+        void BuildAim()
+        {
+            aimMat = FxMat(TexKit.AimRing(), Color.white); aimMat.SetFloat("_ZTest", 8f); aimMat.renderQueue = 3100;
+            var go = Flat("AimRing", kitchenRoot.transform, Vector3.zero, 1f, 1f, aimMat);
+            aimRing = go.transform; aimRingR = go.GetComponent<MeshRenderer>(); aimRingR.enabled = false;
+            aimDotMat = FxMat(Texture2D.whiteTexture, Color.white); aimDotMat.SetFloat("_ZTest", 8f); aimDotMat.renderQueue = 3100;
+            aimDots = new Transform[9]; aimDotR = new MeshRenderer[9];
+            for (int i = 0; i < aimDots.Length; i++)
+            {
+                var d = Prim(PrimitiveType.Sphere, "AimDot" + i, kitchenRoot.transform, Vector3.zero, Vector3.one * 0.07f, aimDotMat);
+                aimDots[i] = d.transform; aimDotR[i] = d.GetComponent<MeshRenderer>();
+                aimDotR[i].shadowCastingMode = UnityEngine.Rendering.ShadowCastingMode.Off; aimDotR[i].receiveShadows = false; aimDotR[i].enabled = false;
             }
         }
 

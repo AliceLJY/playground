@@ -5,12 +5,14 @@ Shader "XJ/Fx"
     {
         _MainTex ("Tex", 2D) = "white" {}
         _Color ("Color", Color) = (1,1,1,1)
+        _ZTest ("ZTest", Float) = 4
     }
     SubShader
     {
         Tags { "Queue"="Transparent" "RenderType"="Transparent" "IgnoreProjector"="True" }
         Cull Off
         ZWrite Off
+        ZTest [_ZTest]
         Blend SrcAlpha OneMinusSrcAlpha
         Pass
         {

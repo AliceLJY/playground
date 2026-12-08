@@ -133,6 +133,25 @@ namespace XJ
             return t;
         }
 
+        // 落点圈：外圈实线、圈内淡淡填一层、中心一个点（白色，颜色由材质给）
+        public static Texture2D AimRing()
+        {
+            int N = 128; var t = New(N, N, true, true); t.wrapMode = TextureWrapMode.Clamp;
+            var px = new Color32[N * N];
+            for (int y = 0; y < N; y++)
+                for (int x = 0; x < N; x++)
+                {
+                    float dx = (x + 0.5f) / N * 2 - 1, dy = (y + 0.5f) / N * 2 - 1;
+                    float r = Mathf.Sqrt(dx * dx + dy * dy);
+                    float ring = Mathf.Clamp01(1f - Mathf.Abs(r - 0.88f) / 0.07f);
+                    float fill = r < 0.88f ? 0.2f : 0f;
+                    float dot = Mathf.Clamp01(1f - r / 0.12f);
+                    px[y * N + x] = new Color(1, 1, 1, Mathf.Clamp01(Mathf.Max(ring, Mathf.Max(fill, dot))));
+                }
+            t.SetPixels32(px); t.Apply(true);
+            return t;
+        }
+
         // 软阴影：中间黑、边缘透明
         public static Texture2D Blob()
         {

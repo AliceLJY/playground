@@ -8,8 +8,9 @@ This is the first toy in the playground made with Unity, and an experiment: buil
 
 ## How to play
 
-- **Press and drag down** to tip the bag and pour; the further you drag, the faster it pours. Let go and the bag stands back up.
+- **Press in the dashed box below the bowl and drag down** to tip the bag and pour; the further you drag, the faster it pours and the wider it scatters. Let go and the bag stands back up.
 - **Press and drag sideways** to move the bag. The mouth faces left and kibble leaves it moving down and to the left, so hold the bag above and to the right of the bowl.
+- While your thumb is down, a dotted arc shows where the kibble will land, ending in a ring: green in the bowl, orange on the red mat, red on the floor. The more you tip, the bigger the ring.
 - When Xiaoju comes over to rub your leg the bag shakes; better to stop pouring for a moment.
 - Keyboard: ← → move the bag, hold ↓ or Space to tip it.
 - The two bars at the top show how loudly Xiaoju is yowling and how close Sanhua is to waking. Bottom left is the kibble in the bowl, bottom right is how much you spilled.

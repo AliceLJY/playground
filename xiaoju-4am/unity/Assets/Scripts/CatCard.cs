@@ -53,7 +53,32 @@ namespace XJ
             if (d.sqrMagnitude < 1e-6f) d = Vector3.forward;
             transform.rotation = Quaternion.LookRotation(d) * Quaternion.Euler(0, 0, roll);
             transform.localScale = new Vector3(flip ? -1f : 1f, 1f, 1f);
+            // 卡片是竖着立的，镜头从上往下看会把它压扁，猫就显得身子太长（12-08 试玩：「小橘身体太长」，卧室偏 31%、厨房偏 20%）。
+            // 先按原尺寸量一次屏幕上的宽高比，再把高度按比例拉回原图比例；量法和验收 A11 同一个函数
+            // 透视下高度和屏幕上的长度不是严格正比，量—改迭代三次（卧室俯角大，只改一次还差 3.9%）
+            float img = ImageAspect(), sy = 1f;
+            for (int it = 0; it < 3; it++)
+            {
+                float a = ScreenAspect(cam);
+                if (a <= 0f) break;
+                sy = Mathf.Clamp(sy * a / img, 1f, 2f);
+                transform.localScale = new Vector3(flip ? -1f : 1f, sy, 1f);
+            }
         }
+
+        // 屏幕上看到的宽高比：把卡片左右边中点、上下边中点投到屏幕量距离（含镜头俯角造成的压缩）
+        public float ScreenAspect(Camera cam)
+        {
+            float y0 = -floorV * height, y1 = (1f - floorV) * height, ym = (y0 + y1) * 0.5f;
+            Vector3 l = cam.WorldToScreenPoint(transform.TransformPoint(new Vector3(-width / 2, ym, 0)));
+            Vector3 r = cam.WorldToScreenPoint(transform.TransformPoint(new Vector3(width / 2, ym, 0)));
+            Vector3 b = cam.WorldToScreenPoint(transform.TransformPoint(new Vector3(0, y0, 0)));
+            Vector3 t = cam.WorldToScreenPoint(transform.TransformPoint(new Vector3(0, y1, 0)));
+            float w = Vector2.Distance(l, r), h = Vector2.Distance(b, t);
+            return h > 1e-3f ? w / h : 0f;
+        }
+
+        public float ImageAspect() { return baseTex.width / (float)baseTex.height; }
 
         public Vector3 HeadWorld()
         {

@@ -1,9 +1,11 @@
 // 小橘四点要饭 浏览器验收（手动跑，不进 CI）。用本机已装的 Playwright，默认用它自带的 Chromium。
 //   cd xiaoju-4am && python3 -m http.server 8981 --bind 127.0.0.1
 //   NODE_PATH="$(npm root -g)" node tools/browser-check.cjs <输出目录> [页面地址] [--chrome] [--quick]
-// 页面地址默认 http://127.0.0.1:8981/index.html；--chrome 改用本机 Chrome 加 Metal（有真 GPU，帧率才算数）；--quick 自动驾驶每档只跑 3 个种子。
+// 页面地址默认 http://127.0.0.1:8981/index.html；--chrome 改用本机 Chrome 加 Metal（有真 GPU，帧率才算数）；--quick 自动驾驶每档只跑 3 个种子；--symptoms 只跑 A11、A12。
 // 做的事（对应 SPEC.md 验收）：A2/A3 两个手机视口用真实鼠标从开场玩到结局、按钮可见可点；触屏按住往下拉能倒粮；
 // A8 四个固定机位；A9 倒粮中界面元素不重叠；A4–A7 四档自动驾驶跨种子统计；另拍桌面默认档和开局 30 秒连拍。
+// 12-08 试玩反馈后加：A11 猫在屏幕上的宽高比与原图一致（「小橘身体太长」）；A12「真人触屏」档：真实触摸拖动、按人手误差瞄准，
+// 统计倒进碗的粒数占比与拇指挡住碗的比例（「有点难倒准盘子」）。A12 要实时玩，软渲染帧率不够时结果不可信，用 --chrome 跑。
 // 绿了只说明能跑、能玩完、数字在阈值里；截图要逐张打开看，手感和声音要人试。
 const { chromium } = require('playwright');
 const fs = require('fs');
@@ -13,6 +15,7 @@ const args = process.argv.slice(2);
 const flag = (n) => { const i = args.indexOf(n); if (i < 0) return false; args.splice(i, 1); return true; };
 const useChrome = flag('--chrome');
 const quick = flag('--quick');
+const onlySymptoms = flag('--symptoms');   // 只跑 A11、A12（试玩反馈修复前后对比用）
 const out = args[0] || 'check-out';
 const base = args[1] || 'http://127.0.0.1:8981/index.html';
 fs.mkdirSync(out, { recursive: true });
@@ -114,6 +117,148 @@ async function playByHand(page, vp, tag, burst) {
   return s;
 }
 
+// ---- A12「真人触屏」：拇指按住、往下拉、看落点修正，带人手误差 ----
+// 人设（不是真人数据）：按在界面让你按的地方——页面有拇指区就按拇指区，没有就按袋子本身；想倒到六成斜（σ 0.1）；
+// 拇指往下拉时沿弧线往右偏（半径 280 px）；每 0.3 s 看一次、按看到的偏差修：有落点圈就把圈对准碗（误差 σ 0.08 单位）；
+// 没有落点圈、也还没看到猫粮落下时，凭直觉把袋子挪到碗的正上方；看到猫粮落下后按落点修（误差 σ 0.15）。
+// 修正 45 px/单位；拇指盖住碗时看不见落点、不修；手抖 σ 3 px；小橘来蹭时 0.5 s 后才注意到，六成会停手。
+function rng(seed) { let a = seed >>> 0; return () => { a = (a + 0x6D2B79F5) >>> 0; let t = a; t = Math.imul(t ^ (t >>> 15), t | 1); t ^= t + Math.imul(t ^ (t >>> 7), t | 61); return ((t ^ (t >>> 14)) >>> 0) / 4294967296; }; }
+function gauss(r) { const u = 1 - r(), v = r(); return Math.sqrt(-2 * Math.log(u)) * Math.cos(2 * Math.PI * v); }
+async function humanTouchRound(page, cdp, vp, seed) {
+  const W = vp.width, H = vp.height, r = rng(seed * 97 + 13);
+  await page.evaluate((s) => { const P = window.__PLAYTEST__; P.cmd('auto:'); P.setSeed(s); P.cmd('wake'); }, seed);
+  await waitPhase(page, ['kitchen'], 20000);
+  await page.waitForTimeout(300);
+  let s = await snap(page);
+  const pad = await page.evaluate(() => { const e = document.getElementById('pad'); if (!e || e.closest('[hidden]')) return null; const b = e.getBoundingClientRect(); return { x: b.left + b.width / 2, y: b.top + b.height * 0.3 }; });
+  const press = pad ? { x: pad.x + gauss(r) * 12, y: pad.y + gauss(r) * 10 } : { x: s.bagSX * W + gauss(r) * 12, y: s.bagSY * H + gauss(r) * 10 };
+  // XJ_TILT 只给探索用（默认 0.6）：12-08 试过 0.9（一上手就拉到底），整局进碗率掉到 71%，那是「倒快撒得开」的设计取舍
+  const target = Math.max(0.35, Math.min(1, (+process.env.XJ_TILT || 0.6) + gauss(r) * 0.1)) * (s.tiltDrag || 0.24) * H;   // 拉到底的距离：旧版 0.24 屏高，新版页面会报
+  let pressed = false, cx = press.x, down = 0, lastLook = 0, seen = s.landSamples, noticedAt = -1, heed = true, lastRubs = s.rubs;
+  let occluded = 0, pourTicks = 0, landedOnce = false, earlyAt = -1, early = null;
+  const t0 = Date.now();
+  while (Date.now() - t0 < 120000) {
+    s = await snap(page);
+    if (!s || s.phase !== 'kitchen') break;
+    const t = (Date.now() - t0) / 1000;
+    if (s.rubs !== lastRubs) { lastRubs = s.rubs; noticedAt = -1; heed = r() < 0.6; }
+    const busy = s.cat === 'Approach' || s.cat === 'Rub';
+    if (busy && noticedAt < 0) noticedAt = t;
+    if (busy && heed && t - noticedAt >= 0.5) {
+      if (pressed) { await cdp.send('Input.dispatchTouchEvent', { type: 'touchEnd', touchPoints: [] }); pressed = false; down = 0; }
+      await page.waitForTimeout(100); continue;
+    }
+    if (!pressed) {
+      cx = press.x + gauss(r) * 6;
+      await cdp.send('Input.dispatchTouchEvent', { type: 'touchStart', touchPoints: [{ x: cx, y: press.y }] });
+      pressed = true; down = 0;
+    }
+    down = Math.min(target, down + target * 0.25);
+    // 拇指遮挡：指尖一个半径 20 px 的圆，加上往右下 150 px 的拇指肚（6 个半径 24 px 的圆近似），和碗在屏幕上的外框相交就算挡住
+    const covers = (tx, ty) => {
+      const b = { x0: s.bowlX0 * W, y0: s.bowlY0 * H, x1: s.bowlX1 * W, y1: s.bowlY1 * H };
+      for (let i = 0; i <= 5; i++) {
+        const px = tx + 50 * i / 5, py = ty + 150 * i / 5, rad = i === 0 ? 20 : 24;
+        const qx = Math.max(b.x0, Math.min(px, b.x1)), qy = Math.max(b.y0, Math.min(py, b.y1));
+        if ((px - qx) ** 2 + (py - qy) ** 2 < rad * rad) return true;
+      }
+      return false;
+    };
+    const hidden = covers(cx + down * down / 560, press.y + down);
+    // 拇指盖住碗时看不见落点，这一下不修（落点圈画在碗上，一样被盖住）
+    if (t - lastLook >= 0.3 && !hidden) {
+      lastLook = t;
+      let err = null;
+      if (s.aimShown) err = s.aimErr + gauss(r) * 0.08;
+      else if (s.landSamples > seen) { err = s.landErr + gauss(r) * 0.15; seen = s.landSamples; landedOnce = true; }
+      if (err != null) cx -= Math.max(-1, Math.min(1, err)) * 45;
+      else if (!landedOnce) cx += ((s.bowlX0 + s.bowlX1) / 2 - s.bagSX) * W * 0.5;   // 还没看到落点：把袋子往碗正上方挪
+    }
+    const arc = down * down / (2 * 280);
+    const tx = cx + arc + gauss(r) * 3, ty = press.y + down;
+    await cdp.send('Input.dispatchTouchEvent', { type: 'touchMove', touchPoints: [{ x: tx, y: ty }] });
+    if (s.tilt > 30) { pourTicks++; if (covers(tx, ty)) occluded++; }
+    // 开头 10 粒：倒出第 10 粒后 0.6 s（落定）时碗里的占比，看「一上手倒不倒得准」
+    if (earlyAt < 0 && s.spawned >= 10) earlyAt = t;
+    if (earlyAt >= 0 && early == null && t - earlyAt >= 0.6) early = s.inBowl / Math.max(1, s.spawned);
+    await page.waitForTimeout(100);
+  }
+  if (pressed) await cdp.send('Input.dispatchTouchEvent', { type: 'touchEnd', touchPoints: [] });
+  if (s && (s.phase === 'eating' || s.phase === 'toBed')) await waitPhase(page, ['end'], 20000).catch(() => {});
+  const f = await snap(page);
+  return { seed, phase: f.phase, won: f.resultWon, t: +f.resultTime.toFixed(1), inBowl: f.inBowl, spawned: f.spawned, spilled: f.resultSpilled,
+    ratio: +(f.inBowl / Math.max(1, f.spawned)).toFixed(3), early: early == null ? null : +early.toFixed(3), occluded: +(occluded / Math.max(1, pourTicks)).toFixed(3), press: pad ? 'pad' : 'bag', fps: s ? +s.fps.toFixed(0) : 0 };
+}
+
+// A12 按下就拖：手指按下后同一帧就往下拉，倾斜仍要按按下点算（12-09 发现 Unity 每帧只读一次鼠标位置，起点会记成拖动后的位置）
+async function pressThenDrag(browser) {
+  const vp = PHONES.iphone, W = vp.viewport.width, H = vp.viewport.height;
+  const { ctx, page } = await open(browser, vp, '?');
+  await page.evaluate(() => window.__PLAYTEST__.cmd('wake'));
+  await waitPhase(page, ['kitchen'], 20000);
+  const rows = [];
+  for (const frac of [0.3, 0.5, 0.7]) {
+    const s0 = await snap(page);
+    const full = (s0.tiltDrag || 0.24) * H, x = W / 2, y = H * 0.55;
+    await page.mouse.move(x, y); await page.mouse.down(); await page.mouse.move(x, y + full * frac);
+    await page.waitForTimeout(600);
+    const s = await snap(page);
+    const want = Math.max(0, Math.min(1, frac)) * 125;
+    rows.push({ frac, want: Math.round(want), got: Math.round(s.tilt) });
+    await page.mouse.up(); await page.waitForTimeout(500);
+  }
+  report.runs.pressThenDrag = rows;
+  check('A12 按下就拖：倾斜按按下点算（每次误差 ≤ 5°）', rows.every((r) => Math.abs(r.got - r.want) <= 5), rows);
+  await ctx.close();
+}
+
+async function humanTouchBatch(browser) {
+  const vp = PHONES.iphone;
+  const { ctx, page, errors } = await open(browser, vp, '?');
+  const cdp = await ctx.newCDPSession(page);
+  const seeds = quick ? [1, 2] : [1, 2, 3, 4, 5, 6];
+  const rows = [];
+  for (const seed of seeds) { const row = await humanTouchRound(page, cdp, vp.viewport, seed); rows.push(row); console.log('  真人触屏', JSON.stringify(row)); }
+  await shot(page, 'human-touch-last');
+  const mean = (k) => rows.reduce((a, b) => a + b[k], 0) / rows.length;
+  report.runs.humanTouch = rows;
+  check('A12 真人触屏档：倒进碗的占比平均 ≥ 70%', mean('ratio') >= 0.7, { ratio: +mean('ratio').toFixed(3), each: rows.map((r) => r.ratio), won: rows.filter((r) => r.won).length + '/' + rows.length });
+  const er = rows.filter((r) => r.early != null);
+  const earlyMean = er.length ? er.reduce((a, b) => a + b.early, 0) / er.length : 0;
+  check('A12 真人触屏档：开头 10 粒进碗的占比平均 ≥ 70%', earlyMean >= 0.7, { early: +earlyMean.toFixed(3), each: rows.map((r) => r.early) });
+  check('A12 真人触屏档：倒粮时拇指挡住碗的比例平均 ≤ 10%', mean('occluded') <= 0.1, { occluded: +mean('occluded').toFixed(3), each: rows.map((r) => r.occluded), press: rows[0] && rows[0].press });
+  check('A12 跑完无页面报错', errors.length === 0, errors.slice(0, 3));
+  await ctx.close();
+}
+
+async function aspectChecks(browser) {
+  // A11：两只猫在屏幕上的宽高比 vs 原图（贴图）宽高比，偏差 ≤ 3%。卧室开场、厨房倒粮、吃饭三个场景，另核贴图和 lumao 原图
+  const dev = (a, b) => +(Math.abs(a / b - 1) * 100).toFixed(1);
+  const rows = [];
+  for (const v of ['hero', 'pour']) {
+    const { ctx, page } = await open(browser, PHONES.iphone, `?view=${v}`);
+    await page.waitForTimeout(500);
+    const s = await snap(page);
+    rows.push({ where: v === 'hero' ? '卧室·小橘' : '厨房·小橘', asp: +s.xjAsp.toFixed(3), img: +s.xjImg.toFixed(3), dev: dev(s.xjAsp, s.xjImg) });
+    if (v === 'pour') {
+      rows.push({ where: '厨房·三花', asp: +s.shAsp.toFixed(3), img: +s.shImg.toFixed(3), dev: dev(s.shAsp, s.shImg) });
+      rows.push({ where: '贴图 vs lumao 原图 960×819', asp: +(s.xjTexW / s.xjTexH).toFixed(3), img: +(960 / 819).toFixed(3), dev: dev(s.xjTexW / s.xjTexH, 960 / 819) });
+    }
+    await ctx.close();
+  }
+  {
+    const { ctx, page } = await open(browser, PHONES.iphone, '?');
+    const s = await page.evaluate(() => { const P = window.__PLAYTEST__; P.cmd('auto:good'); P.setSeed(7); let s, g = 0; do { P.step(500); s = P.snapshot(); } while (s.phase !== 'eating' && g++ < 200); P.step(1600); P.cmd('freeze:1'); return P.snapshot(); });
+    await page.waitForTimeout(500);
+    const s2 = await snap(page);
+    rows.push({ where: '吃饭·小橘', asp: +s2.xjAsp.toFixed(3), img: +s2.xjImg.toFixed(3), dev: dev(s2.xjAsp, s2.xjImg), phase: s.phase });
+    await shot(page, 'eating-iphone');
+    await ctx.close();
+  }
+  report.runs.aspect = rows;
+  for (const r of rows) check(`A11 宽高比 ${r.where} 偏差 ≤ 3%`, r.dev <= 3, r);
+}
+
 async function autopilotBatch(browser) {
   const { ctx, page, errors } = await open(browser, { viewport: { width: 390, height: 664 }, deviceScaleFactor: 1 }, '?');
   const seeds = quick ? [1, 2, 3] : [1, 2, 3, 4, 5, 6, 7, 8, 9, 10];
@@ -168,6 +313,16 @@ async function autopilotBatch(browser) {
     ? await chromium.launch({ channel: 'chrome', headless: true, args: ['--enable-gpu', '--ignore-gpu-blocklist', '--use-angle=metal'] })
     : await chromium.launch();
   report.browserVersion = browser.version();
+  if (onlySymptoms) {
+    await aspectChecks(browser);
+    await pressThenDrag(browser);
+    await humanTouchBatch(browser);
+    await browser.close();
+    report.failed = failed;
+    fs.writeFileSync(path.join(out, 'report.json'), JSON.stringify(report, null, 1));
+    console.log(failed ? `\n${failed} 项没过` : '\n全部通过', `；只跑了 A11、A12，输出在 ${out}`);
+    process.exit(failed ? 1 : 0);
+  }
 
   // 1. 两个手机视口：真实鼠标从开场玩到结局（iphone 那趟顺便连拍开局 30 秒）
   for (const [tag, vp] of Object.entries(PHONES)) {
@@ -228,7 +383,7 @@ async function autopilotBatch(browser) {
       await shot(page, `view-${v}-${tag}`);
       check(`A8 机位 ${v}（${tag}）回报与请求一致`, s.view === v && s.viewOk && s.frozen, { view: s.view, viewOk: s.viewOk, phase: s.phase });
       if (v === 'pour') {
-        const rs = await rects(page, ['#meters', '#bowl', '#spill', '#hint']);
+        const rs = await rects(page, ['#meters', '#bowl', '#spill', '#hint', '#pad']);
         const bad = [];
         for (let i = 0; i < rs.length; i++) for (let j = i + 1; j < rs.length; j++) if (overlap(rs[i], rs[j])) bad.push(rs[i].sel + '×' + rs[j].sel);
         const vw = vp.viewport.width, vh = vp.viewport.height;
@@ -263,6 +418,11 @@ async function autopilotBatch(browser) {
 
   // 5. 自动驾驶跨种子（A4–A7）
   await autopilotBatch(browser);
+
+  // 6. 试玩反馈的两条症状（A11 宽高比、A12 真人触屏）
+  await aspectChecks(browser);
+  await pressThenDrag(browser);
+  await humanTouchBatch(browser);
 
   await browser.close();
   report.failed = failed;
