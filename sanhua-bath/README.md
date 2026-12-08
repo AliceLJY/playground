@@ -2,7 +2,7 @@
 
 [中文版](README_CN.md)
 
-First pick a cat: Sanhua the calico and Xiaoju the ginger (both drawn from the author's own cats), a cow cat, a black cat, a Li Hua tabby, a British Shorthair in blue and one in golden shaded, an American Shorthair and a Ragdoll. Each has her own temper: Xiaoju is so sweet she never hisses, only gives a sad little "mew" when you get her face; the Li Hua explodes at the slightest thing; the Ragdoll is easygoing but has the most fur, and looks the skinniest when wet. "换猫" (swap cat) in the top right switches any time.
+First pick a cat: Sanhua the calico and Xiaoju the ginger (both drawn from the author's own cats), a cow cat, a black cat, a Li Hua tabby, a British Shorthair in blue and one in golden shaded, an American Shorthair and a Ragdoll. Each has her own temper: Xiaoju is so sweet she never hisses, only gives a sad little "mew" when you get her face; the Li Hua explodes at the slightest thing; the Ragdoll is easygoing but has the most fur, and looks the skinniest when wet. "换猫" (swap cat) in the top right switches any time. Mid-bath it asks once before swapping to another cat, so a stray tap does not throw the bath away.
 
 Your cat, Sanhua or otherwise, sits in a wooden tub with water up to her belly and a face that says "no". She has just crawled out from under the bed and is grey with dust. Wash her clean and sweet-smelling in four steps; the toolbar at the bottom unlocks them one by one:
 
