@@ -101,7 +101,9 @@ const overlap=(a,b)=>!!(a&&b&&a.x<b.x+b.w-1&&b.x<a.x+a.w-1&&a.y<b.y+b.h-1&&b.y<a
       const p4=await probe(page);
       check(`${size}: 再洗一次 starts clean`,!p4.done&&!p4.endShown&&p4.step===0&&p4.hisses===0&&p4.shakes===0&&p4.progress[0]===0,{p4:{step:p4.step,hisses:p4.hisses,progress:p4.progress}});
       // not started yet (nothing wet): picking another cat swaps at once, no question asked
-      await page.click('#swap');await page.waitForTimeout(150);await page.click('#pickGrid button[data-cat="lihua"]');await page.waitForTimeout(500);
+      await page.click('#swap');await page.waitForTimeout(150);await page.click('#pickGrid button[data-cat="lihua"]');
+      // the new cat's pictures load over the network on the live site, so wait for the swap (or the question) instead of a fixed 500ms
+      await page.waitForFunction(()=>{const a=document.getElementById('pickAsk');return (a&&!a.hidden)||(window.__bath.probe().cat==='lihua'&&!window.__bath.probe().picking);},null,{polling:100,timeout:15000}).catch(()=>{});
       const fresh=await page.evaluate(()=>({cat:window.__bath.probe().cat,picking:window.__bath.probe().picking,ask:!document.getElementById('pickAsk')||document.getElementById('pickAsk').hidden}));
       check(`${size}: before the bath starts, picking another cat swaps without asking`,fresh.cat==='lihua'&&!fresh.picking&&fresh.ask,fresh);
       await page.click('#swap');await page.waitForTimeout(150);await page.click('#pickGrid button[data-cat="sanhua"]');await page.waitForFunction(()=>window.__bath.probe().cat==='sanhua'&&!window.__bath.probe().picking,null,{polling:100,timeout:10000});
