@@ -162,6 +162,18 @@ const overlap=(a,b)=>!!(a&&b&&a.x<b.x+b.w-1&&b.x<a.x+a.w-1&&a.y<b.y+b.h-1&&b.y<a
     check(`${id} end card: the middle tile reads 「${want}」`,tiles.length===3&&tiles[1]===want&&(id!=='xiaoju'||!tiles.includes('被哈了几次')),tiles);
     await ctx.close();
   }
+  // the picker: no temper line leaves a single character alone on its last line, at the phone widths people really have
+  for(const w of [360,375,390,412,500]){
+    const ctx=await browser.newContext({viewport:{width:w,height:760},deviceScaleFactor:1,hasTouch:true,isMobile:true}),page=await ctx.newPage();
+    await page.goto(url(''),{waitUntil:'domcontentloaded',timeout:60000});await page.waitForFunction(()=>window.__bath&&window.__bath.ready,null,{polling:100,timeout:30000});await page.waitForTimeout(200);
+    const lone=await page.evaluate(()=>[...document.querySelectorAll('#pickGrid span')].map(sp=>{const t=sp.firstChild,r=document.createRange(),tops=[];
+      for(let i=0;i<t.length;i++){r.setStart(t,i);r.setEnd(t,i+1);tops.push(Math.round(r.getBoundingClientRect().top));}
+      return{text:sp.textContent,lines:new Set(tops).size,last:tops.filter(v=>v===tops[tops.length-1]).length,fits:sp.scrollWidth<=sp.clientWidth+1};}));
+    const bad=lone.filter(o=>(o.lines>1&&o.last<2)||!o.fits).map(o=>o.text);
+    check(`picker at ${w}px: no temper line drops one character onto its own line`,lone.length>=9&&!bad.length,{wrapped:lone.filter(o=>o.lines>1).length,bad});
+    if(w===375)await page.screenshot({path:`${out}/picker-375.png`});
+    await ctx.close();
+  }
   report.failed=failed;fs.writeFileSync(`${out}/report.json`,JSON.stringify(report,null,1));
   console.log(failed?`${failed} failed`:'all passed');await browser.close();process.exit(failed?1:0);
 })();
