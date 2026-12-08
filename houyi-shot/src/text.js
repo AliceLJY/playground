@@ -13,7 +13,29 @@
   const wan = km => Math.round(km/1e4);
 
   // ---------- 断行：measure(字符串) 返回像素宽 ----------
-  function wrap(text, maxW, measure){ const out=[]; let line=''; for (const ch of text){ if (measure(line+ch) > maxW && line){ out.push(line); line = ch; } else line += ch; } if (line) out.push(line); return out; }
+  // 按「不能拆的小块」排，不按单个字排：数字连着后面的单位是一块（7142 万公里、11.2 公里、20 秒），
+  // 英文词是一块，逗号句号这类标点粘在前一块后面（不落到行首），开引号开括号粘在后一块前面（不留在行尾）。
+  const CLOSERS = '，。、；：！？」）》', OPENERS = '「（《';
+  function chunks(text){
+    const raw = text.match(/[0-9][0-9.]*(?:\s*(?:万公里|公里|万|米|秒|分钟|小时|天|次|年))?|万公里|公里|[A-Za-z@][A-Za-z0-9@.]*|[★☆]+|\s+|[\s\S]/gu) || [];
+    const out = []; let pre = '';
+    for (const t of raw){
+      if (CLOSERS.includes(t) && out.length) out[out.length-1] += t;
+      else if (OPENERS.includes(t)) pre += t;
+      else { out.push(pre + t); pre = ''; }
+    }
+    if (pre) out.push(pre);
+    return out;
+  }
+  function wrap(text, maxW, measure){
+    const out = []; let line = '';
+    for (const ck of chunks(text)){
+      if (line.trim() && measure((line + ck).trimEnd()) > maxW){ out.push(line.trimEnd()); line = ck.trimStart(); }
+      else line += ck;
+    }
+    if (line.trim()) out.push(line.trimEnd());
+    return out;
+  }
 
   // ---------- 第一关：箭落回地面时的结果卡 ----------
   // s：P.shootEarth 的结果，另带 weapon（0 好弓 / 1 巴黎大炮 / 2 火箭）
