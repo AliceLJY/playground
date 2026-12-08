@@ -31,6 +31,8 @@
 | 11 | 断行：行首不落标点，数字和单位不拆开 | `tests/text-wrap.test.cjs`（假量宽从 8 格扫到 26 格） | 全部 |
 | 12 | 第三关没满七次就结束时，结果卡按实际次数说 | `tests/text-l3.test.cjs` | 1–7 次 |
 | 13 | 结果卡、金星特写不盖住「地球带着你往这边跑」标注（盖得住时不画） | `tools/browser-check.cjs` 读 `window.__houyi_layout` | 四处、三种视口 |
+| 14 | 金星特写：面板外按下不算一次；说明写「按住拖动小黄点，松手就过」并有一句前面过会减速（和 K3 一致）；黄点半径 ≥20 带描边 | `tools/browser-check.cjs`、`tests/text-flyby.test.cjs` | 三种视口 |
+| 15 | 结果卡下沿和下面的按钮至少隔 20 逻辑像素；专名（金星、帕克探测器、逃逸速度等）不拆在两行 | `tools/browser-check.cjs`、`tests/text-wrap.test.cjs` | 全部 |
 
 ## 本地跑
 

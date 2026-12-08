@@ -31,6 +31,8 @@ It is the game version of the short video *Jiaozhen Myths 01 · Hou Yi*, using t
 | 11 | Wrapping: no line starts with punctuation, numbers stay with their units | `tests/text-wrap.test.cjs` (fake glyph widths, 8 to 26 em) | all |
 | 12 | When level 3 ends before the seventh flyby, the result card counts the flybys that happened | `tests/text-l3.test.cjs` | 1 to 7 |
 | 13 | Result cards and the Venus close-up never cover the "Earth carries you this way" label (it is skipped when they would) | `tools/browser-check.cjs` via `window.__houyi_layout` | four spots, three viewports |
+| 14 | Venus close-up: a press outside the panel does not spend a flyby; the caption says to hold and drag the yellow dot and that passing in front slows you (consistent with K3); the dot is at least 20 px in radius with an outline | `tools/browser-check.cjs`, `tests/text-flyby.test.cjs` | three viewports |
+| 15 | At least 20 logical px between a result card and the button under it; proper names (Venus, Parker probe, escape velocity and so on) are never split across lines | `tools/browser-check.cjs`, `tests/text-wrap.test.cjs` | all |
 
 ## Run locally
 
