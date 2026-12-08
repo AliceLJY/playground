@@ -383,6 +383,7 @@ function l3StartFlyby(){
 }
 // 特写面板里的几何：金星在中心，相对速度方向从左往右画（按真实方向旋转）
 const INSET = { x:540, y:1420, r:62 };
+const PANEL = { x:40, y:1110, w:W-80, h:780 };   // 金星特写面板；只有按在面板里才算瞄准
 function insetGeom(){
   const fb = G.l3.fb, a = Math.atan2(-fb.rel[1], fb.rel[0]);   // 屏幕坐标 y 朝下
   const dir = [Math.cos(a), Math.sin(a)];
@@ -434,7 +435,7 @@ function drawL3(t){
 }
 function drawFlybyPanel(t){
   const L = G.l3, fb = L.fb, g = insetGeom();
-  ctx.save(); ctx.fillStyle = 'rgba(4,14,30,.97)'; ctx.beginPath(); ctx.roundRect(40, 1110, W-80, 780, 40); ctx.fill(); ctx.restore(); cards.push({x:40, y:1110, w:W-80, h:780});
+  ctx.save(); ctx.fillStyle = 'rgba(4,14,30,.97)'; ctx.beginPath(); ctx.roundRect(PANEL.x, PANEL.y, PANEL.w, PANEL.h, 40); ctx.fill(); ctx.restore(); cards.push({...PANEL});
   pill(W/2, 1170, `第 ${L.n+1} 次掠过金星：拖动瞄准点，松手`, {size:38, color:C.gold});
   // 金星运动方向
   const vvA = Math.atan2(-fb.vv[1], fb.vv[0]);
@@ -544,7 +545,10 @@ cv.addEventListener('pointerdown', e => {
   const [x,y] = toLogical(e.clientX, e.clientY);
   for (const b of buttons) if (x >= b.x && x <= b.x+b.w && y >= b.y && y <= b.y+b.h){ onButton(b.id); return; }
   if (G.phase === 'aim' && G.scene !== 'title' && G.scene !== 'end'){ G.drag = {x0:x, y0:y, x, y}; cv.setPointerCapture(e.pointerId); }
-  else if (G.phase === 'flyby'){ G.drag = {x0:x, y0:y, x, y}; flybyAim(x, y); cv.setPointerCapture(e.pointerId); }
+  else if (G.phase === 'flyby'){
+    // 面板外（上面的星图、两侧）按下不算：一共只有七次机会，手指碰一下别处不该用掉一次
+    if (x < PANEL.x || x > PANEL.x + PANEL.w || y < PANEL.y || y > PANEL.y + PANEL.h) return;
+    G.drag = {x0:x, y0:y, x, y}; flybyAim(x, y); cv.setPointerCapture(e.pointerId); }
 });
 cv.addEventListener('pointermove', e => { if (!G.drag) return; const [x,y] = toLogical(e.clientX, e.clientY); G.drag.x = x; G.drag.y = y; if (G.phase === 'flyby') flybyAim(x, y); });
 function flybyAim(x, y){ const g = insetGeom(); G.l3.aimD = (x - INSET.x)*g.rightScr[0] + (y - INSET.y)*g.rightScr[1]; }
@@ -571,7 +575,7 @@ window.__houyi = {
   fire(speed, angle){ if (G.scene === 'l1') l1Fire(speed, angle); else if (G.scene === 'l2') l2Fire(speed, angle); else if (G.scene === 'l3') l3Fire(speed, angle); },
   pass(side, alt){ if (G.phase === 'flyby') l3Pass({side, alt}); },
   frontSide(){ return G.l3 && G.l3.fb ? (G.l3.fb.rightIsFront ? 1 : -1) : 0; },
-  inset(){ return insetGeom(); },
+  inset(){ return { ...insetGeom(), x:INSET.x, y:INSET.y }; },
   skip(){ G.phaseT += 60; update(0); },
 };
 window.__PLAYTEST__ = {

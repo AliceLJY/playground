@@ -73,12 +73,17 @@ const check = (ok, msg) => { if (!ok) fails.push(msg); console.log(`${ok ? 'PASS
     await tapButton('next');
     await drag(400 * k * 2.2, 0); await step(3000); await shot('06-l3-flyby'); await noCover('第三关金星特写');
     s = await snap(); check(s.phase === 'flyby', `${vp.name}: 第三关碰到金星（${s.phase}）`);
+    // 面板外按下不算一次（第二轮 1）：点星图上太阳旁边，借力次数不变、仍在特写里
+    { const toScr = await page.evaluate(() => { const cv = document.getElementById('c'), sc = Math.min(cv.clientWidth / 1080, cv.clientHeight / 1920); return [(cv.clientWidth - 1080 * sc) / 2, (cv.clientHeight - 1920 * sc) / 2, sc]; });
+      const n0 = (await snap()).l3.n; let stayed = true;
+      for (const [lx, ly] of [[540, 500], [200, 1000], [20, 1500]]) { await page.mouse.move(toScr[0] + lx * toScr[2], toScr[1] + ly * toScr[2]); await page.mouse.down(); await step(30); await page.mouse.up(); await step(200); const q = await snap(); if (q.phase !== 'flyby' || q.l3.n !== n0) stayed = false; }
+      check(stayed, `${vp.name}: 特写时点面板外三处都不算一次`); }
     // 在特写里拖到「金星前面」紧贴的位置松手，七次
     for (let i = 0; i < 7; i++) {
       s = await snap(); if (s.phase !== 'flyby') break;
       const pt = await page.evaluate(() => {
         const g = window.__houyi.inset(), side = window.__houyi.frontSide(), d = side * 82;
-        const lx = 540 + g.rightScr[0] * d, ly = 1420 + g.rightScr[1] * d;
+        const lx = g.x + g.rightScr[0] * d, ly = g.y + g.rightScr[1] * d;
         const cv = document.getElementById('c'), W = 1080, H = 1920, cw = cv.clientWidth, ch = cv.clientHeight, sc = Math.min(cw / W, ch / H);
         return [(cw - W * sc) / 2 + lx * sc, (ch - H * sc) / 2 + ly * sc];
       });
