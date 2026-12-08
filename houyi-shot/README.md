@@ -27,6 +27,10 @@ It is the game version of the short video *Jiaozhen Myths 01 · Hou Yi*, using t
 | 7 | First minute: after tapping Start, the first drag fires a shot without reading anything | `tools/browser-check.cjs` | all three viewports |
 | 8 | Every button sits fully inside the phone viewport and is at least 36 CSS px tall | same (390×664, 412×700, 1280×800) | all |
 | 9 | Real taps play through all three levels for two stars or more and reach the verdict page, with no page errors | same | all |
+| 10 | The level 1 result card reports both peak height and landing distance; the bow's limit is computed, so it never contradicts the line above | `tests/text-l1.test.cjs` | 24 angle and power combinations |
+| 11 | Wrapping: no line starts with punctuation, numbers stay with their units | `tests/text-wrap.test.cjs` (fake glyph widths, 8 to 26 em) | all |
+| 12 | When level 3 ends before the seventh flyby, the result card counts the flybys that happened | `tests/text-l3.test.cjs` | 1 to 7 |
+| 13 | Result cards and the Venus close-up never cover the "Earth carries you this way" label (it is skipped when they would) | `tools/browser-check.cjs` via `window.__houyi_layout` | four spots, three viewports |
 
 ## Run locally
 
