@@ -200,6 +200,13 @@ jobs:
           for f in src/*.js tools/*.cjs; do node --check "$f"; done
           node --test tests/*.test.cjs
 
+      - name: Check Xiaoju at 4 AM build output
+        working-directory: xiaoju-4am
+        run: |
+          # 小橘四点要饭：Unity 网页版。CI 里没有 Unity，只检查拷进仓的构建产物：引用齐全、没有 Unity 自带压缩、不联网、不超预算
+          node --check tools/browser-check.cjs
+          node --test tests/*.test.cjs
+
       - name: Check Hou Yi Shoots the Sun
         working-directory: houyi-shot
         run: |
@@ -555,6 +562,14 @@ jobs:
           cp sanhua-bath/index.html _site/sanhua-bath/index.html
           cp -R sanhua-bath/src _site/sanhua-bath/
           cp -R sanhua-bath/assets _site/sanhua-bath/
+
+      - name: Assemble Xiaoju at 4 AM
+        run: |
+          # 小橘四点要饭：Unity 网页版的构建产物原样发布（index.html 与 Build/，文件名是内容哈希，换版不会新旧混用）；
+          # unity/ 源码镜像、测试和工具不发布。Unity 自带压缩是关的，Pages 自己 gzip
+          mkdir -p _site/xiaoju-4am
+          cp xiaoju-4am/index.html _site/xiaoju-4am/index.html
+          cp -R xiaoju-4am/Build _site/xiaoju-4am/
 
       - name: Assemble Sui Sui Ping An
         run: |

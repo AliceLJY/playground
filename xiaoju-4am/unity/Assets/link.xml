@@ -1,0 +1,7 @@
+<!-- 基础几何体（CreatePrimitive）自带的胶囊碰撞体：代码里没直接用，引擎裁剪会把它删掉，导致运行时报
+     "Can't add component because class 'CapsuleCollider' doesn't exist"。这里保留它。 -->
+<linker>
+  <assembly fullname="UnityEngine.PhysicsModule">
+    <type fullname="UnityEngine.CapsuleCollider" preserve="all"/>
+  </assembly>
+</linker>

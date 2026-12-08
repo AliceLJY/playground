@@ -1,0 +1,262 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, maximum-scale=1, user-scalable=no, viewport-fit=cover">
+<meta name="theme-color" content="#0c0e1e">
+<link rel="icon" href="data:,">
+<title>小橘四点要饭</title>
+<style>
+  * { box-sizing: border-box; }
+  html, body { margin: 0; height: 100%; background: #0c0e1e; overflow: hidden; overscroll-behavior: none; }
+  body { font-family: -apple-system, BlinkMacSystemFont, "PingFang SC", "Hiragino Sans GB", "Noto Sans CJK SC", "Source Han Sans SC", "Microsoft YaHei", sans-serif; color: #f4efe6; -webkit-user-select: none; user-select: none; -webkit-tap-highlight-color: transparent; }
+  #stage { position: fixed; inset: 0; }
+  #unity-canvas { position: absolute; inset: 0; width: 100%; height: 100%; display: block; background: #0c0e1e; touch-action: none; outline: none; }
+  #hud { position: absolute; inset: 0; pointer-events: none; }
+  [hidden] { display: none !important; }
+
+  #meters { position: absolute; top: max(10px, env(safe-area-inset-top)); left: 50%; transform: translateX(-50%); width: min(560px, calc(100% - 24px)); display: flex; gap: 8px; }
+  .meter { flex: 1; min-width: 0; background: rgba(12, 14, 34, 0.68); border-radius: 12px; padding: 7px 10px 8px; }
+  .meter .lab { display: flex; justify-content: space-between; align-items: baseline; font-size: 13px; line-height: 18px; font-weight: 600; white-space: nowrap; }
+  .meter .lab b { font-variant-numeric: tabular-nums; font-weight: 600; opacity: 0.8; min-width: 2.2em; text-align: right; }
+  .bar { height: 8px; border-radius: 4px; background: rgba(255, 255, 255, 0.14); overflow: hidden; margin-top: 5px; }
+  .bar i { display: block; height: 100%; width: 0; border-radius: 4px; background: #ff9b3d; }
+  #m-wake .bar i { background: #b9a5ff; }
+  #m-wake.hot .bar i { background: #ff6b6b; }
+  #m-wake.hot .lab span { color: #ffb3b3; }
+  #m-meow.hot .bar i { background: #ff6b3d; }
+
+  #bowl { position: absolute; left: 12px; bottom: max(12px, env(safe-area-inset-bottom)); width: 150px; background: rgba(12, 14, 34, 0.68); border-radius: 12px; padding: 7px 10px 8px; font-size: 13px; font-weight: 600; }
+  #bowl .lab { display: flex; justify-content: space-between; align-items: baseline; line-height: 18px; }
+  #bowl b { font-size: 17px; font-variant-numeric: tabular-nums; }
+  #bowl .bar i { background: #e8504a; }
+  #bowl.full .bar i { background: #7bd88f; }
+  #spill { position: absolute; right: 12px; bottom: max(12px, env(safe-area-inset-bottom)); background: rgba(12, 14, 34, 0.68); border-radius: 12px; padding: 7px 10px; font-size: 13px; font-weight: 600; line-height: 18px; font-variant-numeric: tabular-nums; }
+
+  #hint { position: absolute; left: 50%; top: calc(max(10px, env(safe-area-inset-top)) + 62px); transform: translateX(-50%); width: min(88vw, 330px); background: rgba(12, 14, 34, 0.78); border-radius: 12px; padding: 9px 12px; font-size: 14px; line-height: 21px; }
+  #hint b { color: #ffc27a; font-weight: 700; }
+
+  .bubble { position: absolute; transform: translate(-50%, -100%); background: #fffaf0; color: #2b1d14; border-radius: 14px; padding: 3px 10px; font-weight: 800; white-space: nowrap; line-height: 1.25; box-shadow: 0 2px 0 rgba(0,0,0,0.25); }
+  .bubble::after { content: ""; position: absolute; left: 50%; bottom: -6px; margin-left: -6px; border: 6px solid transparent; border-bottom: 0; border-top-color: #fffaf0; }
+  .bubble.night { background: #dfe4ff; color: #262a52; font-weight: 700; }
+  .bubble.night::after { border-top-color: #dfe4ff; }
+  .bubble.angry { background: #ff6b6b; color: #fff; }
+  .bubble.angry::after { border-top-color: #ff6b6b; }
+
+  #fade { position: absolute; inset: 0; background: #05060d; opacity: 0; }
+
+  .card { position: absolute; left: 50%; transform: translateX(-50%); bottom: max(18px, env(safe-area-inset-bottom)); width: min(90vw, 360px); background: rgba(16, 18, 40, 0.92); border-radius: 18px; padding: 16px 18px 18px; pointer-events: auto; box-shadow: 0 8px 30px rgba(0,0,0,0.35); }
+  .card .kicker { margin: 0 0 2px; font-size: 13px; color: #ff9b3d; font-weight: 700; letter-spacing: 0.04em; font-variant-numeric: tabular-nums; }
+  .card h1, .card h2 { margin: 0 0 6px; font-size: 22px; line-height: 1.3; }
+  .card p { margin: 0 0 12px; font-size: 15px; line-height: 1.55; color: #ddd6ea; }
+  .card .stats { font-size: 17px; color: #fff; font-weight: 700; font-variant-numeric: tabular-nums; margin-bottom: 4px; }
+  .card button { display: block; width: 100%; min-height: 48px; border: 0; border-radius: 12px; background: #ff9b3d; color: #2b1d14; font: inherit; font-size: 17px; font-weight: 800; cursor: pointer; }
+  .card button:active { transform: translateY(1px); }
+
+  #tag-auto { position: absolute; right: 12px; top: calc(max(10px, env(safe-area-inset-top)) + 64px); font-size: 12px; background: rgba(255, 155, 61, 0.85); color: #2b1d14; border-radius: 8px; padding: 2px 8px; font-weight: 700; }
+  #dbg { position: absolute; left: 8px; top: 120px; margin: 0; font: 11px/1.35 ui-monospace, Menlo, monospace; color: #b8ffcf; background: rgba(0,0,0,0.55); padding: 6px 8px; border-radius: 6px; white-space: pre; }
+
+  #loading { position: absolute; inset: 0; display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 12px; background: #0c0e1e; }
+  #loading .t { font-size: 20px; font-weight: 800; margin: 0; }
+  #loading .bar { width: min(60vw, 240px); height: 6px; margin: 0; }
+  #loading .sub { margin: 0; font-size: 13px; color: #a9a3c0; }
+</style>
+</head>
+<body>
+<div id="stage">
+  <canvas id="unity-canvas" tabindex="-1"></canvas>
+  <div id="hud">
+    <div id="meters" hidden>
+      <div class="meter" id="m-meow"><div class="lab"><span>小橘在叫</span><b id="v-meow">0</b></div><div class="bar"><i id="i-meow"></i></div></div>
+      <div class="meter" id="m-wake"><div class="lab"><span id="l-wake">三花在睡</span><b id="v-wake">0</b></div><div class="bar"><i id="i-wake"></i></div></div>
+    </div>
+    <div id="bowl" hidden><div class="lab"><span>碗里</span><span><b id="v-bowl">0</b> / <span id="v-target">60</span></span></div><div class="bar"><i id="i-bowl"></i></div></div>
+    <div id="spill" hidden>撒了 <span id="v-spill">0</span> 粒</div>
+    <div id="hint" hidden>手指<b>按住往下拉</b>，袋子一斜就倒粮；<b>按住左右拖</b>，对准碗（袋口朝左）。猫粮落地会响，小橘叫太凶也吵，沙发上三花在睡觉。</div>
+    <div class="bubble" id="b-xj" hidden></div>
+    <div class="bubble night" id="b-sh" hidden></div>
+    <div class="bubble night" id="b-me" hidden>Zzz</div>
+    <div id="fade"></div>
+    <section class="card" id="c-start" hidden>
+      <p class="kicker" id="t-clock">凌晨 4:12</p>
+      <h1>小橘四点要饭</h1>
+      <p>被小橘踩醒了。它站在你脸边，一声比一声响。</p>
+      <button id="btn-wake" type="button">起床喂它</button>
+    </section>
+    <section class="card" id="c-fail" hidden>
+      <h2>三花被吵醒了</h2>
+      <p id="t-fail">她冲你哈了一声。</p>
+      <button id="btn-retry" type="button">再来一次</button>
+    </section>
+    <section class="card" id="c-end" hidden>
+      <p class="kicker" id="t-endclock">凌晨 4:14</p>
+      <h2>睡回笼觉</h2>
+      <p class="stats" id="t-end"></p>
+      <p id="t-grade"></p>
+      <button id="btn-again" type="button">再来一局</button>
+    </section>
+    <div id="tag-auto" hidden>自动驾驶</div>
+    <pre id="dbg" hidden></pre>
+  </div>
+  <div id="loading"><p class="t">小橘四点要饭</p><div class="bar"><i id="load-bar"></i></div><p class="sub" id="load-text">载入中…</p></div>
+</div>
+<script>
+(function () {
+  'use strict';
+  var q = new URLSearchParams(location.search);
+  var $ = function (id) { return document.getElementById(id); };
+  var canvas = $('unity-canvas');
+  var inst = null, state = null;
+
+  function rendererString() {
+    try {
+      var c = document.createElement('canvas');
+      var gl = c.getContext('webgl2') || c.getContext('webgl');
+      if (!gl) return 'no-webgl';
+      var ext = gl.getExtension('WEBGL_debug_renderer_info');
+      return String(ext ? gl.getParameter(ext.UNMASKED_RENDERER_WEBGL) : gl.getParameter(gl.RENDERER));
+    } catch (e) { return 'error: ' + e.message; }
+  }
+
+  function cmd(s) { if (inst) inst.SendMessage('Game', 'Cmd', String(s)); }
+
+  // 试玩钩子（AGENTS.md 第 3 节）：正常游玩不依赖它
+  var PT = window.__PLAYTEST__ = {
+    ready: false, error: null, renderer: rendererString(),
+    snapshot: function () { return state; },
+    reset: function () { cmd('reset'); },
+    setSeed: function (n) { cmd('seed:' + n); },
+    step: function (ms) { cmd('step:' + ms); },
+    auto: function (m) { cmd('auto:' + (m || '')); },
+    cmd: function (s) { cmd(s); }
+  };
+
+  function show(el, on) { if (el.hidden === on) el.hidden = !on; }
+  function pct(v) { return Math.max(0, Math.min(100, v)).toFixed(1) + '%'; }
+  function place(el, x, y) {
+    if (y < 0 || x < -0.1 || x > 1.1) { show(el, false); return false; }
+    el.style.left = (x * 100).toFixed(2) + '%';
+    el.style.top = ((1 - y) * 100).toFixed(2) + '%';
+    return true;
+  }
+  function grade(n) {
+    if (n <= 2) return '几乎一粒没撒，三花睡得很香。';
+    if (n <= 10) return '撒了几粒，明早再扫。';
+    return '地上一片猫粮，明早小心踩到。';
+  }
+
+  window.__xjState = function (s) {
+    state = JSON.parse(s);
+    state.renderer = PT.renderer;
+    if (state.ready && inst && !PT.ready) PT.ready = true;
+    show($('loading'), false);
+    render(state);
+  };
+
+  function render(s) {
+    var ph = s.phase;
+    var kitchen = ph === 'kitchen' || ph === 'eating' || ph === 'fail';
+    var cardUp = ph === 'fail' && s.phaseT > 0.7;
+    show($('meters'), kitchen);
+    show($('bowl'), kitchen && !cardUp);
+    show($('spill'), kitchen && !cardUp);
+    if (kitchen) {
+      $('v-meow').textContent = Math.round(s.meow);
+      $('i-meow').style.width = pct(s.meow);
+      $('m-meow').classList.toggle('hot', s.meow >= 75);
+      var w = Math.min(100, s.wake);
+      $('v-wake').textContent = Math.round(w);
+      $('i-wake').style.width = pct(w);
+      var hot = ph === 'fail' || w >= 65;
+      $('m-wake').classList.toggle('hot', hot);
+      $('l-wake').textContent = ph === 'fail' ? '三花醒了' : (hot ? '三花快醒了' : '三花在睡');
+      $('v-bowl').textContent = s.inBowl;
+      $('v-target').textContent = s.target;
+      $('i-bowl').style.width = pct(s.inBowl / s.target * 100);
+      $('bowl').classList.toggle('full', s.inBowl >= s.target);
+      $('v-spill').textContent = (ph === 'kitchen') ? s.spilled : s.resultSpilled;   // 输赢那一刻定格，和结算卡对得上
+    }
+    show($('hint'), !!s.hint);
+
+    var bx = $('b-xj');
+    if (s.xjSay && place(bx, s.xjx, s.xjy)) {
+      bx.textContent = s.xjSay;
+      bx.style.fontSize = (15 + 13 * Math.min(1, s.xjLvl)).toFixed(0) + 'px';
+      bx.classList.toggle('angry', s.xjLvl >= 0.75 && s.xjSay.indexOf('喵') === 0);
+      show(bx, true);
+    } else show(bx, false);
+
+    var bs = $('b-sh');
+    if (s.shSay && place(bs, s.shx, s.shy)) {
+      bs.textContent = s.shSay;
+      bs.classList.toggle('angry', ph === 'fail');
+      bs.style.fontSize = ph === 'fail' ? '24px' : '15px';
+      show(bs, true);
+    } else show(bs, false);
+
+    var bm = $('b-me');
+    if (ph === 'end' && place(bm, s.plx, s.ply)) show(bm, true); else show(bm, false);
+
+    $('fade').style.opacity = s.fade.toFixed(3);
+    $('t-clock').textContent = '凌晨 ' + s.clock;
+    show($('c-start'), ph === 'bedroom' && s.phaseT > 0.3 && !s.auto);
+    show($('c-fail'), ph === 'fail' && s.phaseT > 0.7);
+    if (ph === 'fail') $('t-fail').textContent = (s.noiseSpill >= s.noiseMeow ? '猫粮落地太响，把她吵醒了，' : '小橘叫得太凶，把她吵醒了，') +
+      '冲你哈了一声。碗里 ' + s.inBowl + ' 粒，地上 ' + s.resultSpilled + ' 粒。';
+    show($('c-end'), ph === 'end' && s.phaseT > 0.4);
+    if (ph === 'end') {
+      $('t-endclock').textContent = '凌晨 ' + s.clock;
+      $('t-end').textContent = '用了 ' + s.resultTime.toFixed(0) + ' 秒 · 撒了 ' + s.resultSpilled + ' 粒';
+      $('t-grade').textContent = '小橘吃上了，你回床上接着睡。' + grade(s.resultSpilled);
+    }
+    show($('tag-auto'), !!s.auto);
+    if (q.get('dbg') === '1') {
+      show($('dbg'), true);
+      $('dbg').textContent = 'fps ' + s.fps.toFixed(1) + '\nrenderer ' + PT.renderer + '\nphase ' + ph + ' t ' + s.t.toFixed(1) +
+        '\nbowl ' + s.inBowl + ' spill ' + s.spilled + ' kib ' + s.kibble + '\nmeow ' + s.meow.toFixed(0) + ' wake ' + s.wake.toFixed(0) +
+        '\ntilt ' + s.tilt.toFixed(0) + ' bagX ' + s.bagX.toFixed(2) + ' cat ' + s.cat + '\nview ' + s.view + ' ok ' + s.viewOk;
+    }
+  }
+
+  $('btn-wake').addEventListener('click', function () { cmd('wake'); });
+  $('btn-retry').addEventListener('click', function () { cmd('retry'); });
+  $('btn-again').addEventListener('click', function () { cmd('again'); });
+
+  var dpr = Math.min(window.devicePixelRatio || 1, q.get('q') === 'low' ? 1 : 2);
+  var config = {
+    arguments: [],
+    dataUrl: 'Build/6ae1bc8c87688996ec2886b8f235be6c.data',
+    frameworkUrl: 'Build/b54e09ecc560776ccf630f930d00ba19.framework.js',
+    codeUrl: 'Build/8b1b42fb70a078c8107f55bfae2c6738.wasm',
+    streamingAssetsUrl: 'StreamingAssets',
+    companyName: "AliceLJY",
+    productName: "xiaoju-4am",
+    productVersion: "0.1.0",
+    devicePixelRatio: dpr,
+    showBanner: function (msg, type) {
+      if (type === 'error') { PT.error = msg; $('load-text').textContent = '出错了：' + msg; }
+      else console.warn('[unity] ' + msg);
+    }
+  };
+
+  var script = document.createElement('script');
+  script.src = 'Build/3c6bae772d6b0d5f5319ed5582680040.loader.js';
+  script.onload = function () {
+    createUnityInstance(canvas, config, function (p) {
+      $('load-bar').style.width = (p * 100).toFixed(0) + '%';
+    }).then(function (u) {
+      inst = u;
+      if (state && state.ready) PT.ready = true;
+      show($('loading'), false);
+      canvas.focus();
+    }).catch(function (msg) {
+      PT.error = String(msg);
+      $('load-text').textContent = '这台设备打不开：' + msg;
+    });
+  };
+  script.onerror = function () { PT.error = 'loader failed'; $('load-text').textContent = '载入失败，刷新试试'; };
+  document.body.appendChild(script);
+})();
+</script>
+</body>
+</html>

@@ -1,0 +1,42 @@
+# Xiaoju at 4 AM
+
+[中文版](README_CN.md)
+
+It is a little after four in the morning and Xiaoju, the ginger cat, is standing next to your face, meowing louder each time. Get up, go to the dark kitchen and pour kibble into the bowl with one thumb: the more you tip the bag, the faster it pours and the wider it scatters; pour too slowly and Xiaoju yowls harder. Kibble that hits the floor clatters, and both the clatter and the yowling can wake Sanhua, the calico asleep on the sofa. If she wakes up she hisses at you and the round is lost. Fill the bowl to the line and Xiaoju dives in purring while you go back to bed.
+
+This is the first toy in the playground made with Unity, and an experiment: build a game in Unity, export it for the web from the command line, drop it into this repo, and play it in a phone browser.
+
+## How to play
+
+- **Press and drag down** to tip the bag and pour; the further you drag, the faster it pours. Let go and the bag stands back up.
+- **Press and drag sideways** to move the bag. The mouth faces left and kibble leaves it moving down and to the left, so hold the bag above and to the right of the bowl.
+- When Xiaoju comes over to rub your leg the bag shakes; better to stop pouring for a moment.
+- Keyboard: ← → move the bag, hold ↓ or Space to tip it.
+- The two bars at the top show how loudly Xiaoju is yowling and how close Sanhua is to waking. Bottom left is the kibble in the bowl, bottom right is how much you spilled.
+
+Made for a phone held upright, one thumb, sound off: Xiaoju's meows come with an open-mouth face and a speech bubble, each kibble that lands on the floor sends out a ring, and Sanhua's "Zzz" turns into "...?" and then a hiss.
+
+## How it is made
+
+- Unity 6000.3.30f1, built-in render pipeline, Web platform (WebGL 2). The whole scene is built in code at runtime from primitives and generated meshes (the bowl is a lathe, kibble are noisy little polyhedra, the bag and furniture are rounded boxes); the floorboards, plaid pyjamas, quilt, bag print and ripples are textures drawn in code.
+- Every piece of kibble is a PhysX rigid body that bounces, rolls and jumps out of the bowl. Physics is stepped by script at 1/60 s, so tests can fast-forward synchronously.
+- Xiaoju and Sanhua reuse the layers from [Fur All Over My Hand](../lumao/) as camera-facing cards; changing expression only replaces the head region.
+- The Chinese interface (bars, speech bubbles, hints, result cards) is HTML laid over the canvas: showing Chinese inside Unity's web player would mean shipping a font of several MB, while HTML uses the phone's own fonts. Unity hands the page its state and the screen positions of both cats' heads every frame.
+- Unity's own compression is switched off (GitHub Pages gzips the files itself) and build files are named by content hash.
+
+The Unity project itself (with a Library folder of several GB) is not in this repo; it lives on the author's external drive. `unity/` is a read-only mirror of the C# sources, shaders, web template and build script, overwritten on every build. `index.html` and `Build/` are the build output and are published as they are.
+
+## Run locally
+
+```bash
+cd xiaoju-4am && python3 -m http.server 8981 --bind 127.0.0.1
+```
+
+Open `http://127.0.0.1:8981/`. Build-output check: `node --test tests/*.test.cjs`. Browser acceptance: `NODE_PATH="$(npm root -g)" node tools/browser-check.cjs <output-dir>` (add `--chrome` to use the local Chrome with a real GPU).
+
+Fixed views: `?view=hero` (opening, Xiaoju mid-meow), `pour` (pouring), `wake` (Sanhua awake), `end` (result card). `?seed=n` changes the seed, `?auto=good|hand|reckless|slow` lets the autopilot play in real time, `?dbg=1` shows frame rate and renderer. Spec in [SPEC.md](SPEC.md) (Chinese), verification notes in [VERIFICATION.md](VERIFICATION.md) (Chinese).
+
+## Who it's for, AI assets
+
+- Who it's for: cat people, especially anyone who has been woken at 4 AM by a cat standing on their face, poured kibble in the dark and tried not to wake the other cat.
+- AI assets: the Xiaoju and Sanhua layers come from [Fur All Over My Hand](../lumao/) and are AI-generated (Xiaoju by Codex and Sanhua by Gemini from photos of the author's own cats, expressions by Grok editing only the head; details in that README). The meows and the hiss are not AI-generated: they are the public-domain / CC0 cat recordings from Wikimedia Commons already used in lumao. The room, furniture, person, bowl, kibble and bag are primitives and generated meshes, textures are drawn in code, and the kibble clatter, bag rustle and purr are synthesised in code. Gameplay and code were made by a person working with AI (this version's spec, Unity code, web interface and tests were written by Claude Code; only "woken by Xiaoju at a little after four asking for food" is the author's own idea, the rest are AI proposals waiting for the author to play and revise).
