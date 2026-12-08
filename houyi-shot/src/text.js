@@ -46,7 +46,7 @@
     if (s.weapon === 0){
       // 好弓到底能射多远：拿拉满、45°（没有空气时最远的角度）那一箭现算，不写死，免得和上一行的数字打架
       const w = P.WEAPONS[0], far = P.shootEarth(w.max, Math.PI/4).range;
-      lines.push(`${w.name}才${fmtSpeed(w.max)}，拉满也只能射到 ${fmtDist(far)}外`);
+      lines.push(`${w.name}才${fmtSpeed(w.max)}，拉满最远 ${fmtDist(far)}`);
     }
     else if (s.weapon === 1) lines.push('一战里射得最远的大炮，炮弹还是落回了地上');
     else if (s.maxAlt > 100) lines.push('出了大气层还是被拽回来'), lines.push('出了大气层并不自由，看看速度条上那根绿线');
