@@ -1,0 +1,39 @@
+// 较真神话 · 后羿射日 —— 画面上的文字：数字格式、断行、结果卡文案（浏览器和 Node 共用，无依赖）
+// 从 index.html 里搬出来，是为了让 tests/text.test.cjs 能直接检查「结果卡到底写了什么」。
+(function (root, factory) {
+  if (typeof module === 'object' && module.exports) module.exports = factory();
+  else root.HOUYI_TEXT = factory();
+})(typeof self !== 'undefined' ? self : this, function () {
+  'use strict';
+
+  // ---------- 数字格式 ----------
+  function fmtDist(km){ if (km < 1) return `${Math.round(km*1000)} 米`; if (km < 1e4) return `${km < 10? km.toFixed(1) : Math.round(km)} 公里`; return `${Math.round(km/1e4)} 万公里`; }
+  function fmtSpeed(kms){ return kms < 1 ? `每秒 ${Math.round(kms*1000)} 米` : `每秒 ${kms.toFixed(1)} 公里`; }
+  function fmtTime(s){ if (s < 90) return `${Math.round(s)} 秒`; if (s < 5400) return `${Math.round(s/60)} 分钟`; if (s < 86400*2) return `${(s/3600).toFixed(1)} 小时`; return `${Math.round(s/86400)} 天`; }
+  const wan = km => Math.round(km/1e4);
+
+  // ---------- 断行：measure(字符串) 返回像素宽 ----------
+  function wrap(text, maxW, measure){ const out=[]; let line=''; for (const ch of text){ if (measure(line+ch) > maxW && line){ out.push(line); line = ch; } else line += ch; } if (line) out.push(line); return out; }
+
+  // ---------- 第一关：箭落回地面时的结果卡 ----------
+  // s：P.shootEarth 的结果，另带 weapon（0 好弓 / 1 巴黎大炮 / 2 火箭）
+  function l1LandedLines(s, P){
+    const lines = [`飞了 ${fmtDist(s.range)}，${fmtTime(s.time)}后掉回地面`];
+    if (s.weapon === 0) lines.push('好弓每秒才一百米，飞几百米就掉下来了');
+    else if (s.weapon === 1) lines.push('一战里射得最远的大炮，炮弹还是落回了地上');
+    else if (s.maxAlt > 100) lines.push(`冲到 ${fmtDist(s.maxAlt)} 高，出了大气层还是被拽回来`), lines.push('出了大气层并不自由，看看速度条上那根绿线');
+    else lines.push('连大气层都没出去');
+    return lines;
+  }
+
+  // ---------- 第三关结果卡里讲「从前面过了几次」的那一行 ----------
+  // log：每次掠过一条 {front}；stars：拿到几星
+  function l3FlybyLine(log, stars){
+    const fronts = log.filter(x => x.front).length;
+    if (stars > 0) return `七次里有 ${fronts} 次从金星前面过：前面过，金星往后拽你，帮你刹车`;
+    if (log.length === 0) return '箭连金星轨道都没碰到，先像第二关那样往反方向射';
+    return `七次里只有 ${fronts} 次从金星前面过，后面过会被金星往前推、越推越远`;
+  }
+
+  return { fmtDist, fmtSpeed, fmtTime, wan, wrap, l1LandedLines, l3FlybyLine };
+});

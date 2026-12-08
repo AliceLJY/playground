@@ -13,9 +13,10 @@
 <body>
 <canvas id="c" aria-label="后羿射日小游戏画面"></canvas>
 <script src="src/physics.js"></script>
+<script src="src/text.js"></script>
 <script>
 'use strict';
-const P = window.HOUYI;
+const P = window.HOUYI, T = window.HOUYI_TEXT;
 const W = 1080, H = 1920;
 const FONT = '"Yuanti SC","PingFang SC","Hiragino Sans GB","Noto Sans SC","Microsoft YaHei",sans-serif';
 const C = { cyan:'#8fd8e6', gold:'#ffd98a', white:'#ffffff', coral:'#ff7a6b', red:'#ff5a5a', green:'#7be0a0', pill:'rgba(6,20,40,.72)', dim:'rgba(234,246,255,.55)' };
@@ -76,7 +77,7 @@ function pill(x, y, text, {size=44, color=C.white, bg=C.pill, anchor='center', p
   ctx.fillStyle = color; ctx.textBaseline = 'middle'; ctx.textAlign = 'left'; ctx.fillText(text, x0+pad, y+size*.04); ctx.restore();
   return {x:x0, y:y-h/2, w, h};
 }
-function wrap(text, maxW){ const out=[]; let line=''; for (const ch of text){ if (ctx.measureText(line+ch).width > maxW && line){ out.push(line); line = ch; } else line += ch; } if (line) out.push(line); return out; }
+function wrap(text, maxW){ return T.wrap(text, maxW, s => ctx.measureText(s).width); }   // 断行规则在 src/text.js
 // 底部字幕卡：多行，自动换行
 function card(lines, {y=1640, size=44, color=C.white, maxW=900, title=null, titleColor=C.gold}={}){
   ctx.save(); ctx.font = font(size);
@@ -114,11 +115,8 @@ function vecArrow(x1, y1, x2, y2, col, w=6){
   ctx.restore();
 }
 
-// ---------- 数字格式 ----------
-function fmtDist(km){ if (km < 1) return `${Math.round(km*1000)} 米`; if (km < 1e4) return `${km < 10? km.toFixed(1) : Math.round(km)} 公里`; return `${Math.round(km/1e4)} 万公里`; }
-function fmtSpeed(kms){ return kms < 1 ? `每秒 ${Math.round(kms*1000)} 米` : `每秒 ${kms.toFixed(1)} 公里`; }
-function fmtTime(s){ if (s < 90) return `${Math.round(s)} 秒`; if (s < 5400) return `${Math.round(s/60)} 分钟`; if (s < 86400*2) return `${(s/3600).toFixed(1)} 小时`; return `${Math.round(s/86400)} 天`; }
-const wan = km => Math.round(km/1e4);
+// ---------- 数字格式（在 src/text.js）----------
+const { fmtDist, fmtSpeed, fmtTime, wan } = T;
 
 // ---------- 沿圆锥曲线播放：按开普勒第二定律把真实时间映射到动画时间 ----------
 function makeTrack(o, nuA, nuB, {stopR=null, n=360}={}){
@@ -267,11 +265,7 @@ function l1Result(){
     button('next', W/2, 1800, '下一关：射太阳');
     return;
   }
-  const lines = [`飞了 ${fmtDist(s.range)}，${fmtTime(s.time)}后掉回地面`];
-  if (s.weapon === 0) lines.push('好弓每秒才一百米，飞几百米就掉下来了');
-  else if (s.weapon === 1) lines.push('一战里射得最远的大炮，炮弹还是落回了地上');
-  else if (s.maxAlt > 100) lines.push(`冲到 ${fmtDist(s.maxAlt)} 高，出了大气层还是被拽回来`), lines.push('出了大气层并不自由，看看速度条上那根绿线');
-  else lines.push('连大气层都没出去');
+  const lines = T.l1LandedLines(s, P);
   card(lines, {y:1560});
   if (G.weapon < 2 && G.unlocked > G.weapon) { button('upgrade', W/2 + 200, 1800, `换${P.WEAPONS[G.weapon+1].name}`); button('retry', W/2 - 230, 1800, '再射一次', {primary:false}); }
   else button('retry', W/2, 1800, '再射一次');
@@ -462,12 +456,11 @@ function l3Result(){
   const L = G.l3, km = P.kmAboveSun(L.best);
   const stars = km <= P.STAR_KM[2] ? 3 : km <= P.STAR_KM[1] ? 2 : km <= P.STAR_KM[0] ? 1 : 0;
   G.stars = stars; G.record = km;
-  const fronts = L.log.filter(x => x.front).length;
   if (stars > 0){
-    card([`最近擦到离太阳表面 ${wan(km)} 万公里，${'★'.repeat(stars)}${'☆'.repeat(3-stars)}`, `七次里有 ${fronts} 次从金星前面过：前面过，金星往后拽你，帮你刹车`, '真帕克 2024 年平安夜擦到约 610 万公里'], {y:1540, title:'知识三 · 借行星的引力刹车'});
+    card([`最近擦到离太阳表面 ${wan(km)} 万公里，${'★'.repeat(stars)}${'☆'.repeat(3-stars)}`, T.l3FlybyLine(L.log, stars), '真帕克 2024 年平安夜擦到约 610 万公里'], {y:1540, title:'知识三 · 借行星的引力刹车'});
     button('next', W/2 + 200, 1800, '看判决'); button('retry', W/2 - 230, 1800, '再来一局', {primary:false});
   } else {
-    card([`最近 ${wan(km)} 万公里，没过 1000 万那条线`, L.n === 0 ? '箭连金星轨道都没碰到，先像第二关那样往反方向射' : `七次里只有 ${fronts} 次从金星前面过，后面过会被金星往前推、越推越远`], {y:1580});
+    card([`最近 ${wan(km)} 万公里，没过 1000 万那条线`, T.l3FlybyLine(L.log, stars)], {y:1580});
     button('retry', W/2, 1800, '再来一局');
   }
 }
