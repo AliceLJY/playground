@@ -355,8 +355,10 @@ function updateUI(dt){
   if(endTimer>0){endTimer-=dt;if(endTimer<=0)showEnd();}
 }
 function showEnd(){const st=C.stats(S);const m=Math.floor(st.seconds/60),s=st.seconds%60;
-  $('eTime').textContent=m?`${m}分${s}秒`:`${s}秒`;$('eHiss').textContent=st.hisses;$('eShake').textContent=st.shakes;
-  $('eDesc').textContent=`${CAT.name}洗得干干净净，香喷喷的。`+(CAT.hissy||!st.complaints?'':`被冲到脸 ${st.complaints} 次，一次都没哈你。`)+(st.sneezes?`中途湿着晾太久，打了 ${st.sneezes} 个喷嚏。`:'');
+  $('eTime').textContent=m?`${m}分${s}秒`:`${s}秒`;$('eShake').textContent=st.shakes;
+  // a cat who never hisses (小橘) gets no 「被哈了几次 0」 tile: hers counts the times her face got wet instead
+  $('eHiss').textContent=CAT.hissy?st.hisses:st.complaints;$('eHissLab').textContent=CAT.hissy?'被哈了几次':'冲到她脸几次';
+  $('eDesc').textContent=`${CAT.name}洗得干干净净，香喷喷的。`+(CAT.hissy||!st.complaints?'':'冲到脸也只是委屈地喵呜一声，一次都没哈你。')+(st.sneezes?`中途湿着晾太久，打了 ${st.sneezes} 个喷嚏。`:'');
   $('end').hidden=false;$('tools').hidden=true;hintEl.hidden=true;endShown=true;}
 $('again').addEventListener('click',()=>{reset();});
 function reset(){S=C.create(D,seed,CAT);$('moodName').textContent=CAT.name+'的耐心';document.title=CAT.name+'不想洗澡';stepSel=0;selectStep(0);P.length=0;$('end').hidden=true;$('tools').hidden=false;endShown=false;endTimer=-1;uiCache='';compVersion=-1;M.rise=0;bot=null;autoplay=false;}

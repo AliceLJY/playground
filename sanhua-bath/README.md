@@ -20,7 +20,7 @@ She is not happy about any of this:
 - **Don't leave her wet.** Stop for 20 seconds after soaking her and she gets cold: a big "achoo!", a shiver, and a little less patience. Leave her longer and she sneezes again.
 - **A chin scratch calms her.** Rub the puff under her chin and on her cheeks and she squints and purrs. A back scrub in the foam helps too.
 
-The end card shows how long it took, how many times she hissed and how many times she shook water at you (and how many times she sneezed, if you left her wet too long); you can wash her again.
+The end card shows how long it took, how many times she hissed (小橘 never hisses, so her tile counts the times her face got wet instead) and how many times she shook water at you (and how many times she sneezed, if you left her wet too long); you can wash her again.
 
 Made for a phone held upright, one thumb, sound off (her face changes, and the speech bubbles say it). Water, scrubbing, bubbles popping, the dryer, the purr and the sneeze are synthesised in code; the hiss and the meows are real cat recordings. On Android the phone buzzes when she hisses, when she shakes, when she sneezes and when a step is done.
 

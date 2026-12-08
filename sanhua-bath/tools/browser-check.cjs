@@ -154,6 +154,14 @@ const overlap=(a,b)=>!!(a&&b&&a.x<b.x+b.w-1&&b.x<a.x+a.w-1&&a.y<b.y+b.h-1&&b.y<a
     check('?cat=nainiu with slow pictures: label and title say 奶牛猫 before she has loaded',!early.ready&&early.mood==='奶牛猫的耐心'&&early.title==='奶牛猫不想洗澡',early);
     await ctx.close();
   }
+  // the end card: a cat who never hisses has no 「被哈了几次」 tile (hers counts the times her face got wet); the others keep it
+  for(const [id,want] of [['xiaoju','冲到她脸几次'],['sanhua','被哈了几次']]){
+    const {ctx,page}=await open(`?cat=${id}&view=done`,'iphone');
+    await page.waitForFunction(()=>window.__bath.viewDone&&window.__bath.probe().endShown,null,{polling:100,timeout:40000});
+    const tiles=await page.evaluate(()=>[...document.querySelectorAll('#end li')].map(li=>li.textContent.replace(/^[\d分秒]+/,'')));
+    check(`${id} end card: the middle tile reads 「${want}」`,tiles.length===3&&tiles[1]===want&&(id!=='xiaoju'||!tiles.includes('被哈了几次')),tiles);
+    await ctx.close();
+  }
   report.failed=failed;fs.writeFileSync(`${out}/report.json`,JSON.stringify(report,null,1));
   console.log(failed?`${failed} failed`:'all passed');await browser.close();process.exit(failed?1:0);
 })();
