@@ -65,5 +65,10 @@
     return `${n}次里只有 ${fronts} 次从金星前面过，后面过会被金星往前推、越推越远`;
   }
 
-  return { fmtDist, fmtSpeed, fmtTime, wan, wrap, l1LandedLines, l3FlybyLine };
+  // ---------- 金星特写里的说明 ----------
+  // 提示那句照 knowledge.json 的 K3：从行星运动方向的前面掠过，引力把你往后拽、帮你减速
+  const flybyTitle = n => `第 ${n} 次掠过金星：按住拖动小黄点，松手就过`;
+  const FLYBY_TIP = '从金星前面过，金星往后拽你，帮你减速';
+
+  return { fmtDist, fmtSpeed, fmtTime, wan, wrap, l1LandedLines, l3FlybyLine, flybyTitle, FLYBY_TIP };
 });

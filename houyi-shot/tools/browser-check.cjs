@@ -73,6 +73,11 @@ const check = (ok, msg) => { if (!ok) fails.push(msg); console.log(`${ok ? 'PASS
     await tapButton('next');
     await drag(400 * k * 2.2, 0); await step(3000); await shot('06-l3-flyby'); await noCover('第三关金星特写');
     s = await snap(); check(s.phase === 'flyby', `${vp.name}: 第三关碰到金星（${s.phase}）`);
+    // 特写说明与瞄准点（第二轮 2）：说明写「按住拖动小黄点，松手就过」，另有一句从前面过会减速；黄点半径不小于 20、带描边
+    const fb = await page.evaluate(() => window.__houyi_layout && window.__houyi_layout.flyby);
+    check(!!fb && fb.title.includes('按住拖动小黄点，松手就过'), `${vp.name}: 特写说明写明怎么操作（${fb && fb.title}）`);
+    check(!!fb && /前面/.test(fb.tip) && /减速/.test(fb.tip), `${vp.name}: 特写里有一句从金星前面过会减速（${fb && fb.tip}）`);
+    check(!!fb && fb.dot.r >= 20 && fb.dot.ring > fb.dot.r, `${vp.name}: 瞄准点够大、带一圈描边（${fb && JSON.stringify(fb.dot)}）`);
     // 面板外按下不算一次（第二轮 1）：点星图上太阳旁边，借力次数不变、仍在特写里
     { const toScr = await page.evaluate(() => { const cv = document.getElementById('c'), sc = Math.min(cv.clientWidth / 1080, cv.clientHeight / 1920); return [(cv.clientWidth - 1080 * sc) / 2, (cv.clientHeight - 1920 * sc) / 2, sc]; });
       const n0 = (await snap()).l3.n; let stayed = true;

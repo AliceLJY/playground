@@ -382,7 +382,7 @@ function l3StartFlyby(){
   L.aimD = 0; setPhase('flyby');
 }
 // 特写面板里的几何：金星在中心，相对速度方向从左往右画（按真实方向旋转）
-const INSET = { x:540, y:1420, r:62 };
+const INSET = { x:540, y:1460, r:62 };   // 金星往下挪了 40，给标题下面那句提示让位
 const PANEL = { x:40, y:1110, w:W-80, h:780 };   // 金星特写面板；只有按在面板里才算瞄准
 function insetGeom(){
   const fb = G.l3.fb, a = Math.atan2(-fb.rel[1], fb.rel[0]);   // 屏幕坐标 y 朝下
@@ -436,7 +436,9 @@ function drawL3(t){
 function drawFlybyPanel(t){
   const L = G.l3, fb = L.fb, g = insetGeom();
   ctx.save(); ctx.fillStyle = 'rgba(4,14,30,.97)'; ctx.beginPath(); ctx.roundRect(PANEL.x, PANEL.y, PANEL.w, PANEL.h, 40); ctx.fill(); ctx.restore(); cards.push({...PANEL});
-  pill(W/2, 1170, `第 ${L.n+1} 次掠过金星：拖动瞄准点，松手`, {size:38, color:C.gold});
+  const title = T.flybyTitle(L.n+1);
+  pill(W/2, 1170, title, {size:36, color:C.gold});
+  pill(W/2, 1238, T.FLYBY_TIP, {size:30, color:C.green, bg:'rgba(6,20,40,.55)'});
   // 金星运动方向
   const vvA = Math.atan2(-fb.vv[1], fb.vv[0]);
   const X = INSET.x, Y = INSET.y;
@@ -459,7 +461,11 @@ function drawFlybyPanel(t){
   ctx.save(); ctx.strokeStyle = 'rgba(255,255,255,.85)'; ctx.lineWidth = 5; ctx.setLineDash([2,10]); ctx.lineCap = 'round';
   ctx.beginPath(); ctx.moveTo(cp[0] - g.dir[0]*380, cp[1] - g.dir[1]*380); ctx.lineTo(cp[0], cp[1]); ctx.lineTo(cp[0] + Math.cos(outA)*380, cp[1] + Math.sin(outA)*380); ctx.stroke(); ctx.restore();
   arrowShape(cp[0], cp[1], g.a, .55);
-  ctx.save(); ctx.fillStyle = C.gold; ctx.beginPath(); ctx.arc(cp[0], cp[1], 14, 0, 6.283); ctx.fill(); ctx.restore();
+  // 瞄准点：大一圈的黄点，白描边，外面再套一圈呼吸的金环，第一次玩也认得出该拖哪里
+  const DOT = 22, RING = 34 + 4*Math.sin(t*4);
+  ctx.save(); ctx.strokeStyle = 'rgba(255,217,138,.75)'; ctx.lineWidth = 4; ctx.beginPath(); ctx.arc(cp[0], cp[1], RING, 0, 6.283); ctx.stroke();
+  ctx.fillStyle = C.gold; ctx.strokeStyle = C.white; ctx.lineWidth = 5; ctx.beginPath(); ctx.arc(cp[0], cp[1], DOT, 0, 6.283); ctx.fill(); ctx.stroke(); ctx.restore();
+  layout.flyby = { title, tip:T.FLYBY_TIP, dot:{ x:cp[0], y:cp[1], r:DOT, ring:RING } };
   const now = P.kmAboveSun(L.orbit.rp);
   pill(W/2, 1720, `离金星表面 ${fmtDist(pick.alt)}`, {size:36, color:C.cyan});
   pill(W/2, 1810, `这一下之后离太阳最近 ${wan(pv.km)} 万公里（现在 ${wan(now)} 万）`, {size:36, color: pv.km < now ? C.green : C.coral});
