@@ -350,8 +350,8 @@ function updateUI(dt){
     const warn=S.hintT>0||S.annoy>=0.62;
     if(stepSel!==Math.min(3,S.step)&&!S.done&&S.hintT<=0&&S.annoy<0.62)t=stepSel<S.step?'这一步做完了，下一步：'+['打湿','搓泡泡','冲干净','吹干'][Math.min(3,S.step)]:STEP_HINT[stepSel];
     if(t!==hintTxt||hintEl.classList.contains('warn')!==warn){hintEl.textContent=t;hintEl.classList.toggle('warn',warn);hintTxt=t;}
-    hintEl.hidden=!t;
-  }else hintEl.hidden=false;
+    hintEl.hidden=!t||picking;   // the picker is see-through: keep the hint bar from ghosting behind it
+  }else hintEl.hidden=picking;
   if(endTimer>0){endTimer-=dt;if(endTimer<=0)showEnd();}
 }
 function showEnd(){const st=C.stats(S);const m=Math.floor(st.seconds/60),s=st.seconds%60;
