@@ -34,6 +34,10 @@ const check = (ok, msg) => { if (!ok) fails.push(msg); console.log(`${ok ? 'PASS
       check(!!r, `${vp.name}: 屏幕上有「${id}」按钮`); if (!r) return;
       check(r.x >= 0 && r.y >= 0 && r.x + r.w <= vp.width && r.y + r.h <= vp.height, `${vp.name}: 「${id}」按钮完整在可视区内`);
       check(r.h >= 36, `${vp.name}: 「${id}」按钮高 ${r.h.toFixed(0)}px，够手指点`);
+      // 卡片下沿和按钮上沿至少隔 20 个逻辑像素（第二关知识卡原先贴着「下一关」）
+      const gap = await page.evaluate(i => { const b = (window.__houyi_buttons || []).find(b => b.id === i), L = window.__houyi_layout; if (!b || !L) return null;
+        let g = Infinity; for (const c of L.cards) if (c.x < b.x + b.w && c.x + c.w > b.x) g = Math.min(g, c.y >= b.y + b.h ? c.y - (b.y + b.h) : b.y - (c.y + c.h)); return g; }, id);
+      check(gap == null || gap >= 20, `${vp.name}: 「${id}」按钮和卡片隔开 ${gap === Infinity ? '（没有卡片）' : Math.round(gap) + ' 像素'}`);
       await page.mouse.click(r.x + r.w / 2, r.y + r.h / 2); await step(50);
     };
     const drag = async (dx, dy) => {

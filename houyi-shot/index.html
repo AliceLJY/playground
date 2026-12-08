@@ -80,18 +80,20 @@ function pill(x, y, text, {size=44, color=C.white, bg=C.pill, anchor='center', p
 function wrap(text, maxW){ return T.wrap(text, maxW, s => ctx.measureText(s).width); }   // 断行规则在 src/text.js
 // 底部字幕卡：多行，自动换行。每帧画过的卡片外框记在 cards 里，供后画的标注避让
 let cards = [], layout = { earthLabel:null };
-function card(lines, {y=1640, size=44, color=C.white, maxW=900, title=null, titleColor=C.gold}={}){
+// bottom：卡片下沿最多到哪（下面有按钮时传，卡片长了就整体往上让，不贴着按钮）
+function card(lines, {y=1640, size=44, color=C.white, maxW=900, title=null, titleColor=C.gold, bottom=null}={}){
   ctx.save(); ctx.font = font(size);
   const rows = []; if (title) rows.push({t:title, c:titleColor, s:size*1.05});
   for (const l of lines) for (const r of wrap(l, maxW)) rows.push({t:r, c:color, s:size});
   const lh = size*1.45, h = rows.length*lh + 56, w = maxW + 80;
-  const top = y - h/2;
+  const top = bottom != null ? Math.min(y - h/2, bottom - h) : y - h/2;
   ctx.fillStyle = C.pill; ctx.beginPath(); ctx.roundRect(W/2 - w/2, top, w, h, 34); ctx.fill(); cards.push({x:W/2 - w/2, y:top, w, h});
   ctx.textAlign = 'center'; ctx.textBaseline = 'middle';
   rows.forEach((r,i) => { ctx.font = font(r.s); ctx.fillStyle = r.c; ctx.fillText(r.t, W/2, top + 28 + lh*(i+.5)); });
   ctx.restore(); return {top, h};
 }
 // 画在画布上的按钮
+const CARD_BOTTOM = 1800 - 112/2 - 32;   // 结果页按钮在 y=1800、高 112：上面的卡片下沿离按钮上沿留 32
 let buttons = [];
 function button(id, x, y, text, {primary=true, size=46}={}){
   ctx.save(); ctx.font = font(size); const w = Math.max(320, ctx.measureText(text).width + 90), h = 112;
@@ -262,12 +264,12 @@ function speedGauge(sp){
 function l1Result(){
   const s = G.l1; const R = P.EARTH.R;
   if (s.outcome === 'escaped'){
-    card(['飞出去，不回来了！', '每秒约 11.2 公里，叫「逃逸速度」，低于它，地球的引力总会把东西拽回来', '好弓的箭，差了一百多倍'], {y:1560, title:'知识一 · 逃逸速度'});
+    card(['飞出去，不回来了！', '每秒约 11.2 公里，叫「逃逸速度」，低于它，地球的引力总会把东西拽回来', '好弓的箭，差了一百多倍'], {y:1560, bottom:CARD_BOTTOM, title:'知识一 · 逃逸速度'});
     button('next', W/2, 1800, '下一关：射太阳');
     return;
   }
   const lines = T.l1LandedLines(s, P);
-  card(lines, {y:1560});
+  card(lines, {y:1560, bottom:CARD_BOTTOM});
   if (G.weapon < 2 && G.unlocked > G.weapon) { button('upgrade', W/2 + 200, 1800, `换${P.WEAPONS[G.weapon+1].name}`); button('retry', W/2 - 230, 1800, '再射一次', {primary:false}); }
   else button('retry', W/2, 1800, '再射一次');
 }
@@ -348,14 +350,14 @@ function drawL2(t){
 function l2Result(){
   const s = G.l2;
   if (s.outcome === 'hitSun'){
-    card(['撞进太阳了！', '诀窍是往地球跑的反方向射，把每秒 30 公里的横向速度刹掉，箭才会往太阳「掉」', '所以去太阳，比飞出太阳系还难'], {y:1560, title:'知识二 · 先刹车再掉进去'});
+    card(['撞进太阳了！', '诀窍是往地球跑的反方向射，把每秒 30 公里的横向速度刹掉，箭才会往太阳「掉」', '所以去太阳，比飞出太阳系还难'], {y:1560, bottom:CARD_BOTTOM, title:'知识二 · 先刹车再掉进去'});
     button('next', W/2, 1800, '下一关：像帕克那样');
     return;
   }
   const lines = s.outcome === 'escapedSystem'
     ? [`箭飞出太阳系了，离太阳最近也有 ${wan(s.closestKm)} 万公里`, '对准太阳射，横着那每秒 30 公里一点没少']
     : [`兜了一大圈，离太阳最近 ${wan(s.closestKm)} 万公里`, '横着的速度没刹掉，箭只会绕着太阳转'];
-  card(lines, {y:1580}); button('retry', W/2, 1800, '再射一次');
+  card(lines, {y:1580, bottom:CARD_BOTTOM}); button('retry', W/2, 1800, '再射一次');
 }
 
 // ---- 第三关 ----
@@ -477,10 +479,10 @@ function l3Result(){
   const stars = km <= P.STAR_KM[2] ? 3 : km <= P.STAR_KM[1] ? 2 : km <= P.STAR_KM[0] ? 1 : 0;
   G.stars = stars; G.record = km;
   if (stars > 0){
-    card([`最近擦到离太阳表面 ${wan(km)} 万公里，${'★'.repeat(stars)}${'☆'.repeat(3-stars)}`, T.l3FlybyLine(L.log, stars), '真帕克 2024 年平安夜擦到约 610 万公里'], {y:1540, title:'知识三 · 借行星的引力刹车'});
+    card([`最近擦到离太阳表面 ${wan(km)} 万公里，${'★'.repeat(stars)}${'☆'.repeat(3-stars)}`, T.l3FlybyLine(L.log, stars), '真帕克 2024 年平安夜擦到约 610 万公里'], {y:1540, bottom:CARD_BOTTOM, title:'知识三 · 借行星的引力刹车'});
     button('next', W/2 + 200, 1800, '看判决'); button('retry', W/2 - 230, 1800, '再来一局', {primary:false});
   } else {
-    card([`最近 ${wan(km)} 万公里，没过 1000 万那条线`, T.l3FlybyLine(L.log, stars)], {y:1580});
+    card([`最近 ${wan(km)} 万公里，没过 1000 万那条线`, T.l3FlybyLine(L.log, stars)], {y:1580, bottom:CARD_BOTTOM});
     button('retry', W/2, 1800, '再来一局');
   }
 }
