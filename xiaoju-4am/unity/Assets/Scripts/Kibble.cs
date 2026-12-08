@@ -14,6 +14,7 @@ namespace XJ
         public bool crossed;      // 是否已经穿过碗沿高度（给自动驾驶估落点）
         public float spawnT;
         public float noise;       // 它给三花加过的噪声（被捞回碗里时撤销）
+        public bool bonked;       // 砸到过小橘的头、弹出去了
 
         void OnCollisionEnter(Collision c)
         {

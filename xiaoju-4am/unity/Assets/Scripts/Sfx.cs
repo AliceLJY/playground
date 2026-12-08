@@ -9,7 +9,7 @@ namespace XJ
         int next;
         AudioSource rustle, purr;
         AudioClip[] floorTicks, bowlTicks;
-        AudioClip meowAsk, meowCute, meowWake, meowBite, hiss;
+        AudioClip meowAsk, meowCute, meowWake, meowBite, hiss, crunch, bonk;
         System.Random rnd = new System.Random(3);
         float tickBudget;   // 每秒最多 18 声落地声，免得糊成一片
         const int Rate = 22050;
@@ -25,6 +25,7 @@ namespace XJ
             hiss = Resources.Load<AudioClip>("XJ/Sfx/hiss");
             floorTicks = new AudioClip[3]; bowlTicks = new AudioClip[3];
             for (int i = 0; i < 3; i++) { floorTicks[i] = Tick("floor" + i, 900 + i * 260, 0.05f, 0.7f, i); bowlTicks[i] = Tick("bowl" + i, 2500 + i * 380, 0.16f, 0.25f, i + 10); }
+            crunch = MakeCrunch(); bonk = Tick("bonk", 210, 0.14f, 0.45f, 21);
             rustle = gameObject.AddComponent<AudioSource>(); rustle.clip = Rustle(); rustle.loop = true; rustle.volume = 0; rustle.playOnAwake = false;
             purr = gameObject.AddComponent<AudioSource>(); purr.clip = Purr(); purr.loop = true; purr.volume = 0; purr.playOnAwake = false;
         }
@@ -63,6 +64,21 @@ namespace XJ
                 d[i] = hp * 0.25f * (0.4f + 0.6f * grain * grain);
             }
             return Make("rustle", d);
+        }
+
+        // 嚼猫粮：0.2 秒里三下短促的高频碎响
+        AudioClip MakeCrunch()
+        {
+            int n = (int)(Rate * 0.22f); var d = new float[n]; var r = new System.Random(17); float hp = 0, prev = 0;
+            float[] at = { 0f, 0.07f, 0.15f };
+            for (int i = 0; i < n; i++)
+            {
+                float t = i / (float)Rate, env = 0f;
+                foreach (var a in at) if (t >= a) env += Mathf.Exp(-(t - a) / 0.012f);
+                float x = (float)r.NextDouble() * 2 - 1; hp = 0.7f * (hp + x - prev); prev = x;
+                d[i] = hp * env * 0.55f;
+            }
+            return Make("crunch", d);
         }
 
         AudioClip Purr()
@@ -112,6 +128,9 @@ namespace XJ
             if (tickBudget < 1f) return; tickBudget -= 1f;
             Play(bowlTicks[rnd.Next(3)], Mathf.Clamp01(speed / 10f) * 0.5f, 0.94f + 0.12f * R());
         }
+
+        public void Crunch() { Play(crunch, 0.55f, 0.92f + 0.16f * R()); }
+        public void Bonk() { Play(bonk, 0.8f, 0.94f + 0.12f * R()); }
 
         public void SetRustle(float flow01) { Loop(rustle, flow01 * 0.6f); }
         public void SetPurr(float v) { Loop(purr, v * 0.8f); }

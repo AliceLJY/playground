@@ -38,7 +38,7 @@
 
   #pad { position: absolute; left: 50%; transform: translateX(-50%); bottom: calc(max(12px, env(safe-area-inset-bottom)) + 58px); width: 170px; height: 84px; border: 2px dashed rgba(255, 255, 255, 0.3); border-radius: 18px; background: rgba(12, 14, 34, 0.22); display: flex; align-items: center; justify-content: center; text-align: center; font-size: 13px; line-height: 19px; color: rgba(255, 255, 255, 0.78); }
   .bubble { position: absolute; transform: translate(-50%, -100%); background: #fffaf0; color: #2b1d14; border-radius: 14px; padding: 3px 10px; font-weight: 800; white-space: nowrap; line-height: 1.25; box-shadow: 0 2px 0 rgba(0,0,0,0.25); }
-  .bubble::after { content: ""; position: absolute; left: 50%; bottom: -6px; margin-left: -6px; border: 6px solid transparent; border-bottom: 0; border-top-color: #fffaf0; }
+  .bubble::after { content: ""; position: absolute; left: calc(50% + var(--ax, 0px)); bottom: -6px; margin-left: -6px; border: 6px solid transparent; border-bottom: 0; border-top-color: #fffaf0; }
   .bubble.night { background: #dfe4ff; color: #262a52; font-weight: 700; }
   .bubble.night::after { border-top-color: #dfe4ff; }
   .bubble.angry { background: #ff6b6b; color: #fff; }
@@ -76,7 +76,7 @@
     <div class="bubble" id="b-xj" hidden></div>
     <div class="bubble night" id="b-sh" hidden></div>
     <div class="bubble night" id="b-me" hidden>Zzz</div>
-    <div id="hint" hidden>拇指在下面<b>按住往下拉</b>就倒粮，<b>左右拖</b>让落点圈进碗（绿圈＝进碗）。落地声和小橘叫都会吵醒沙发上的三花。</div>
+    <div id="hint" hidden><span id="hint-pour">拇指在下面<b>按住往下拉</b>就倒粮，<b>左右拖</b>让落点圈进碗（绿圈＝进碗）。落地声和小橘叫都会吵醒沙发上的三花。</span><span id="hint-sniff" hidden>小橘要把头伸进碗里闻——<b>先停手</b>。猫粮砸到它头上（圈变紫）它会吓得大叫。</span></div>
     <div id="pad" hidden>拇指放这里<br>按住往下拉</div>
     <div id="fade"></div>
     <section class="card" id="c-start" hidden>
@@ -141,6 +141,13 @@
     el.style.top = ((1 - y) * 100).toFixed(2) + '%';
     return true;
   }
+  // 字泡贴边时整体往里推，尖角仍指着头（12-09：小橘跑到碗右边时头在画面边上，字泡出框）
+  function keepIn(el) {
+    var W = el.parentElement.clientWidth, w = el.offsetWidth, cx = parseFloat(el.style.left) / 100 * W;
+    var c = Math.max(w / 2 + 4, Math.min(W - w / 2 - 4, cx));
+    el.style.left = c.toFixed(1) + 'px';
+    el.style.setProperty('--ax', Math.max(-w / 2 + 12, Math.min(w / 2 - 12, cx - c)).toFixed(1) + 'px');
+  }
   function grade(n) {
     if (n <= 2) return '几乎一粒没撒，三花睡得很香。';
     if (n <= 10) return '撒了几粒，明早再扫。';
@@ -175,10 +182,12 @@
       $('v-bowl').textContent = s.inBowl;
       $('v-target').textContent = s.target;
       $('i-bowl').style.width = pct(s.inBowl / s.target * 100);
-      $('bowl').classList.toggle('full', s.inBowl >= s.target);
+      $('bowl').classList.toggle('full', s.inBowl >= s.target || ph === 'eating');   // 吃的时候计数往下走，条保持绿色
       $('v-spill').textContent = (ph === 'kitchen') ? s.spilled : s.resultSpilled;   // 输赢那一刻定格，和结算卡对得上
     }
-    show($('hint'), !!s.hint);
+    show($('hint'), !!s.hint || !!s.sniffTip);
+    show($('hint-pour'), !s.sniffTip);
+    show($('hint-sniff'), !!s.sniffTip);
     show($('pad'), ph === 'kitchen');
 
     var bx = $('b-xj');
@@ -187,6 +196,7 @@
       bx.style.fontSize = (15 + 13 * Math.min(1, s.xjLvl)).toFixed(0) + 'px';
       bx.classList.toggle('angry', s.xjLvl >= 0.75 && s.xjSay.indexOf('喵') === 0);
       show(bx, true);
+      keepIn(bx);
     } else show(bx, false);
 
     var bs = $('b-sh');
@@ -195,6 +205,7 @@
       bs.classList.toggle('angry', ph === 'fail');
       bs.style.fontSize = ph === 'fail' ? '24px' : '15px';
       show(bs, true);
+      keepIn(bs);
     } else show(bs, false);
 
     var bm = $('b-me');
@@ -204,7 +215,7 @@
     $('t-clock').textContent = '凌晨 ' + s.clock;
     show($('c-start'), ph === 'bedroom' && s.phaseT > 0.3 && !s.auto);
     show($('c-fail'), ph === 'fail' && s.phaseT > 0.7);
-    if (ph === 'fail') $('t-fail').textContent = (s.noiseSpill >= s.noiseMeow ? '猫粮落地太响，把她吵醒了，' : '小橘叫得太凶，把她吵醒了，') +
+    if (ph === 'fail') $('t-fail').textContent = (s.noiseSpill >= s.noiseMeow ? (s.headHits > 0 ? '猫粮砸到小橘头上，它吓得大叫一声，把她吵醒了，' : '猫粮落地太响，把她吵醒了，') : '小橘叫得太凶，把她吵醒了，') +
       '冲你哈了一声。碗里 ' + s.inBowl + ' 粒，地上 ' + s.resultSpilled + ' 粒。';
     show($('c-end'), ph === 'end' && s.phaseT > 0.4);
     if (ph === 'end') {
@@ -236,9 +247,9 @@
   var dpr = Math.min(window.devicePixelRatio || 1, q.get('q') === 'low' ? 1 : 2);
   var config = {
     arguments: [],
-    dataUrl: 'Build/f9289aebd6a15ba00be51587da2db1b2.data',
-    frameworkUrl: 'Build/44fa03086f9fe356c307d4eca77c1451.framework.js',
-    codeUrl: 'Build/f61c9ef53428a7b45d700dfbc95ffe1c.wasm',
+    dataUrl: 'Build/fb2deefc996434123d8b45d9f18dbadf.data',
+    frameworkUrl: 'Build/eaaae083c537491002954859505b5b3b.framework.js',
+    codeUrl: 'Build/de85fb711708481e7401b95c91ec4a35.wasm',
     streamingAssetsUrl: 'StreamingAssets',
     companyName: "AliceLJY",
     productName: "xiaoju-4am",
@@ -251,7 +262,7 @@
   };
 
   var script = document.createElement('script');
-  script.src = 'Build/4e9083e2409321232a7094e87730b6bc.loader.js';
+  script.src = 'Build/9c1338a922159a90e5e947bc3a0af50c.loader.js';
   script.onload = function () {
     createUnityInstance(canvas, config, function (p) {
       $('load-bar').style.width = (p * 100).toFixed(0) + '%';

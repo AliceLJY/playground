@@ -8,6 +8,7 @@ namespace XJ
         public Material mat;
         public float width, height, floorV;   // floorV：脚底在图里离底边的比例
         public Vector2 headUV;                 // 头顶（字泡锚点）在图里的位置，u 从左、v 从下
+        public float[] footU = { 0.18f, 0.32f, 0.62f, 0.85f };   // 前爪、后爪两组在图里的左右范围（u），量脚用
         public bool flip;
         public float roll;                     // 绕视线的小幅摆动（度）
         public Texture2D baseTex, maskTex;
@@ -79,6 +80,12 @@ namespace XJ
         }
 
         public float ImageAspect() { return baseTex.width / (float)baseTex.height; }
+
+        // 图上一点（u 从左、v 从下，0..1）在世界里的位置，翻转与拉伸都算进去
+        public Vector3 WorldAt(float u, float v)
+        {
+            return transform.TransformPoint(new Vector3((u - 0.5f) * width, (v - floorV) * height, 0));
+        }
 
         public Vector3 HeadWorld()
         {

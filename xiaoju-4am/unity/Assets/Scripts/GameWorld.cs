@@ -48,7 +48,7 @@ namespace XJ
         List<Ring> rings = new List<Ring>();
         int ringCursor;
         MaterialPropertyBlock mpb;
-        CatCard xiaoju, sanhua;
+        CatCard xiaoju, xjEat, sanhua;
         Texture2D xjLook, xjBite, xjPurr, xjWarn, shDrowsy, shBite;
         Transform bagPivot, arm, hand, playerHead, xjBlob, fillRing;
         Material fillMat;
@@ -408,6 +408,11 @@ namespace XJ
             shDrowsy = L("sh-drowsy"); shBite = L("sh-bite");
             // lumao data.json：小橘站姿 floor 0.97656、头约在 (0.17, 0.27)（从上往下量）；三花睡姿 floor 0.76623、头约在 (0.14, 0.42)
             xiaoju = CatCard.Create("Xiaoju", kitchenRoot.transform, catShader, L("xj-base"), L("xj-masks"), 3.0f, 0.97656f, new Vector2(0.17f, 1f - 0.20f));
+            // 埋头吃的姿势：Gemini 网页版照 lumao 小橘站姿重画的同一只猫（12-09，art-eat/），没有换头层。
+            // 宽 3.3：按前后爪间距和站姿对齐（站姿 0.493×3.0，这张 0.43×3.3≈1.42）；脚底在 411/414；头的中心约在 (0.10, 0.20)
+            xjEat = CatCard.Create("XiaojuEat", kitchenRoot.transform, catShader, L("xj-eat"), null, 3.3f, 411f / 414f, new Vector2(0.10f, 0.20f));
+            xjEat.footU = new[] { 0.242f, 0.396f, 0.648f, 0.85f };
+            xjEat.gameObject.SetActive(false);
             sanhua = CatCard.Create("Sanhua", kitchenRoot.transform, catShader, L("sh-base"), L("sh-masks"), 2.9f, 0.76623f, new Vector2(0.13f, 1f - 0.30f));
             sanhua.transform.position = new Vector3(-2.45f, 1.86f, 6.15f);
             sanhua.flip = true;   // 头朝画面中间，字泡不出屏

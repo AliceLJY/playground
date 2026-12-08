@@ -1,11 +1,13 @@
 // 小橘四点要饭 浏览器验收（手动跑，不进 CI）。用本机已装的 Playwright，默认用它自带的 Chromium。
 //   cd xiaoju-4am && python3 -m http.server 8981 --bind 127.0.0.1
 //   NODE_PATH="$(npm root -g)" node tools/browser-check.cjs <输出目录> [页面地址] [--chrome] [--quick]
-// 页面地址默认 http://127.0.0.1:8981/index.html；--chrome 改用本机 Chrome 加 Metal（有真 GPU，帧率才算数）；--quick 自动驾驶每档只跑 3 个种子；--symptoms 只跑 A11、A12。
+// 页面地址默认 http://127.0.0.1:8981/index.html；--chrome 改用本机 Chrome 加 Metal（有真 GPU，帧率才算数）；--quick 自动驾驶每档只跑 3 个种子；--symptoms 只跑第二轮症状检查（A13–A15 与真人触屏）。
 // 做的事（对应 SPEC.md 验收）：A2/A3 两个手机视口用真实鼠标从开场玩到结局、按钮可见可点；触屏按住往下拉能倒粮；
-// A8 四个固定机位；A9 倒粮中界面元素不重叠；A4–A7 四档自动驾驶跨种子统计；另拍桌面默认档和开局 30 秒连拍。
+// A8 五个固定机位（12-09 加 eat）；A9 倒粮中界面元素不重叠；A4–A7 四档自动驾驶跨种子统计；另拍桌面默认档和开局 30 秒连拍。
 // 12-08 试玩反馈后加：A11 猫在屏幕上的宽高比与原图一致（「小橘身体太长」）；A12「真人触屏」档：真实触摸拖动、按人手误差瞄准，
 // 统计倒进碗的粒数占比与拇指挡住碗的比例（「有点难倒准盘子」）。A12 要实时玩，软渲染帧率不够时结果不可信，用 --chrome 跑。
+// 12-09 第二轮：A13 赢了看得出在吃、A14 脚不被碗里的猫粮盖住、A15 难度两侧（含「真人触屏」档 10 个种子胜率 40%–80%）。
+// --symptoms 只跑第二轮这几项（A13、A14、A15 和真人触屏）。
 // 绿了只说明能跑、能玩完、数字在阈值里；截图要逐张打开看，手感和声音要人试。
 const { chromium } = require('playwright');
 const fs = require('fs');
@@ -79,7 +81,7 @@ const rects = (page, sels) => page.evaluate((sels) => sels.map((s) => {
 }).filter(Boolean), sels);
 const overlap = (a, b) => a.x < b.x + b.w && b.x < a.x + a.w && a.y < b.y + b.h && b.y < a.y + a.h;
 
-// 真实鼠标玩一局：按住、往下拉到约六成倾斜、看落点左右修，小橘来蹭就松手（像人一样）
+// 真实鼠标玩一局：按住、往下拉到约六成倾斜、看落点左右修，小橘来蹭、往碗边走要闻碗就松手（像小心的人一样）
 async function playByHand(page, vp, tag, burst) {
   const W = vp.width, H = vp.height;
   await waitVisible(page, '#c-start', 30000);
@@ -97,7 +99,7 @@ async function playByHand(page, vp, tag, burst) {
     if (!s || s.phase !== 'kitchen') break;
     frames++;
     if (s.fps > 0) fpsSamples.push(s.fps);
-    const busy = s.cat === 'Approach' || s.cat === 'Rub';
+    const busy = s.cat === 'Approach' || s.cat === 'Rub' || s.cat === 'Eye' || s.cat === 'Sniff';
     if (busy) {
       if (pressed) { await page.mouse.up(); pressed = false; }
     } else {
@@ -134,15 +136,17 @@ async function humanTouchRound(page, cdp, vp, seed) {
   const press = pad ? { x: pad.x + gauss(r) * 12, y: pad.y + gauss(r) * 10 } : { x: s.bagSX * W + gauss(r) * 12, y: s.bagSY * H + gauss(r) * 10 };
   // XJ_TILT 只给探索用（默认 0.6）：12-08 试过 0.9（一上手就拉到底），整局进碗率掉到 71%，那是「倒快撒得开」的设计取舍
   const target = Math.max(0.35, Math.min(1, (+process.env.XJ_TILT || 0.6) + gauss(r) * 0.1)) * (s.tiltDrag || 0.24) * H;   // 拉到底的距离：旧版 0.24 屏高，新版页面会报
-  let pressed = false, cx = press.x, down = 0, lastLook = 0, seen = s.landSamples, noticedAt = -1, heed = true, lastRubs = s.rubs;
+  let pressed = false, cx = press.x, down = 0, lastLook = 0, seen = s.landSamples, noticedAt = -1, heed = true, lastRubs = s.rubs + (s.sniffs || 0) * 1000;
   let occluded = 0, pourTicks = 0, landedOnce = false, earlyAt = -1, early = null;
   const t0 = Date.now();
   while (Date.now() - t0 < 120000) {
     s = await snap(page);
     if (!s || s.phase !== 'kitchen') break;
     const t = (Date.now() - t0) / 1000;
-    if (s.rubs !== lastRubs) { lastRubs = s.rubs; noticedAt = -1; heed = r() < 0.6; }
-    const busy = s.cat === 'Approach' || s.cat === 'Rub';
+    const ev = s.rubs + (s.sniffs || 0) * 1000;
+    if (ev !== lastRubs) { lastRubs = ev; noticedAt = -1; heed = r() < 0.6; }
+    // 小橘来蹭、盯碗、头伸进碗，或者落点圈压在它头上，都算「它在捣乱」：0.5 s 后注意到，这一回有六成会停手
+    const busy = s.cat === 'Approach' || s.cat === 'Rub' || s.cat === 'Eye' || s.cat === 'Sniff' || s.aimHit === 'head';
     if (busy && noticedAt < 0) noticedAt = t;
     if (busy && heed && t - noticedAt >= 0.5) {
       if (pressed) { await cdp.send('Input.dispatchTouchEvent', { type: 'touchEnd', touchPoints: [] }); pressed = false; down = 0; }
@@ -180,14 +184,17 @@ async function humanTouchRound(page, cdp, vp, seed) {
     if (s.tilt > 30) { pourTicks++; if (covers(tx, ty)) occluded++; }
     // 开头 10 粒：倒出第 10 粒后 0.6 s（落定）时碗里的占比，看「一上手倒不倒得准」
     if (earlyAt < 0 && s.spawned >= 10) earlyAt = t;
-    if (earlyAt >= 0 && early == null && t - earlyAt >= 0.6) early = s.inBowl / Math.max(1, s.spawned);
+    if (earlyAt >= 0 && early == null && t - earlyAt >= 0.6) early = s.inBowl / Math.max(1, s.spawned - (s.headHits || 0));
     await page.waitForTimeout(100);
   }
   if (pressed) await cdp.send('Input.dispatchTouchEvent', { type: 'touchEnd', touchPoints: [] });
+  // 进碗占比按分出输赢那一刻算：12-09 起赢了以后小橘真的吃，碗里计数会往下走
+  const atResult = s || {};
   if (s && (s.phase === 'eating' || s.phase === 'toBed')) await waitPhase(page, ['end'], 20000).catch(() => {});
   const f = await snap(page);
-  return { seed, phase: f.phase, won: f.resultWon, t: +f.resultTime.toFixed(1), inBowl: f.inBowl, spawned: f.spawned, spilled: f.resultSpilled,
-    ratio: +(f.inBowl / Math.max(1, f.spawned)).toFixed(3), early: early == null ? null : +early.toFixed(3), occluded: +(occluded / Math.max(1, pourTicks)).toFixed(3), press: pad ? 'pad' : 'bag', fps: s ? +s.fps.toFixed(0) : 0 };
+  const inBowlAt = atResult.inBowl != null ? atResult.inBowl : f.inBowl, spawnedAt = atResult.spawned != null ? atResult.spawned : f.spawned;
+  return { seed, phase: f.phase, won: f.resultWon, t: +f.resultTime.toFixed(1), inBowl: inBowlAt, spawned: spawnedAt, spilled: f.resultSpilled,
+    headHits: f.headHits || 0, ratio: +(inBowlAt / Math.max(1, spawnedAt - (f.headHits || 0))).toFixed(3), early: early == null ? null : +early.toFixed(3), occluded: +(occluded / Math.max(1, pourTicks)).toFixed(3), press: pad ? 'pad' : 'bag', fps: s ? +s.fps.toFixed(0) : 0 };
 }
 
 // A12 按下就拖：手指按下后同一帧就往下拉，倾斜仍要按按下点算（12-09 发现 Unity 每帧只读一次鼠标位置，起点会记成拖动后的位置）
@@ -216,13 +223,15 @@ async function humanTouchBatch(browser) {
   const vp = PHONES.iphone;
   const { ctx, page, errors } = await open(browser, vp, '?');
   const cdp = await ctx.newCDPSession(page);
-  const seeds = quick ? [1, 2] : [1, 2, 3, 4, 5, 6];
+  const seeds = quick ? [1, 2] : [1, 2, 3, 4, 5, 6, 7, 8, 9, 10];
   const rows = [];
   for (const seed of seeds) { const row = await humanTouchRound(page, cdp, vp.viewport, seed); rows.push(row); console.log('  真人触屏', JSON.stringify(row)); }
+  const wr = rows.filter((r) => r.won).length / rows.length;
+  check('A15 真人触屏档胜率 40%–80%（两侧都不偏）', wr >= 0.4 && wr <= 0.8, { rate: wr, won: rows.filter((r) => r.won).length + '/' + rows.length });
   await shot(page, 'human-touch-last');
   const mean = (k) => rows.reduce((a, b) => a + b[k], 0) / rows.length;
   report.runs.humanTouch = rows;
-  check('A12 真人触屏档：倒进碗的占比平均 ≥ 70%', mean('ratio') >= 0.7, { ratio: +mean('ratio').toFixed(3), each: rows.map((r) => r.ratio), won: rows.filter((r) => r.won).length + '/' + rows.length });
+  check('A12 真人触屏档：倒进碗的占比平均 ≥ 70%（不算砸到小橘头上弹出去的）', mean('ratio') >= 0.7, { ratio: +mean('ratio').toFixed(3), each: rows.map((r) => r.ratio), won: rows.filter((r) => r.won).length + '/' + rows.length });
   const er = rows.filter((r) => r.early != null);
   const earlyMean = er.length ? er.reduce((a, b) => a + b.early, 0) / er.length : 0;
   check('A12 真人触屏档：开头 10 粒进碗的占比平均 ≥ 70%', earlyMean >= 0.7, { early: +earlyMean.toFixed(3), each: rows.map((r) => r.early) });
@@ -257,6 +266,127 @@ async function aspectChecks(browser) {
   }
   report.runs.aspect = rows;
   for (const r of rows) check(`A11 宽高比 ${r.where} 偏差 ≤ 3%`, r.dev <= 3, r);
+}
+
+// ---- 12-09 第二轮试玩反馈：A13 赢了看得出在吃、A14 脚不被碗里猫粮盖住、A15 难度两侧 ----
+const goodToEating = async (page, seed) => page.evaluate((seed) => {
+  const P = window.__PLAYTEST__; P.cmd('auto:good'); P.setSeed(seed);
+  let s, g = 0; do { P.step(250); s = P.snapshot(); } while (s.phase !== 'eating' && s.phase !== 'end' && s.phase !== 'fail' && g++ < 600);
+  return s;
+}, seed);
+
+async function eatCheck(browser) {
+  const { ctx, page } = await open(browser, PHONES.iphone, '?');
+  const s0 = await goodToEating(page, 7);
+  const rows = await page.evaluate(() => {
+    const P = window.__PLAYTEST__, out = [];
+    let s = P.snapshot(), g = 0;
+    while (s.phase === 'eating' && g++ < 200) { out.push({ t: +s.phaseT.toFixed(2), inBowl: s.inBowl, eaten: s.eaten, x: s.catX, z: s.catZ, headIn: s.headIn, say: s.xjSay, cat: s.cat }); P.step(250); s = P.snapshot(); }
+    out.push({ t: -1, phase: s.phase });
+    return out;
+  });
+  const eat = rows.filter((r) => r.t >= 1.2);   // 走到碗边之后
+  const drop = rows.length > 1 ? rows[0].inBowl - Math.min(...rows.filter((r) => r.inBowl != null).map((r) => r.inBowl)) : 0;
+  let maxMove = 0;
+  for (let i = 1; i < eat.length; i++) if (eat[i].x != null && eat[i - 1].x != null) maxMove = Math.max(maxMove, Math.hypot(eat[i].x - eat[i - 1].x, eat[i].z - eat[i - 1].z));
+  const headFrac = eat.length ? eat.filter((r) => r.headIn).length / eat.length : 0;
+  const says = [...new Set(rows.map((r) => r.say).filter(Boolean))];
+  report.runs.eat = { reached: s0.phase, rows: rows.length, drop, maxMove: +maxMove.toFixed(3), headFrac: +headFrac.toFixed(2), says, endPhase: rows[rows.length - 1].phase };
+  check('A13 赢了以后碗里的猫粮真的被吃掉（碗里计数降 ≥ 8 粒）', drop >= 8, { drop, first: rows[0] && rows[0].inBowl });
+  check('A13 吃的时候埋头在碗里（走到碗边后 ≥ 60% 的时间头在碗里）', headFrac >= 0.6, { headFrac: +headFrac.toFixed(2), samples: eat.length });
+  check('A13 吃的时候不走来走去（走到碗边后每 0.25 s 位移 ≤ 0.02）', eat.length >= 4 && maxMove <= 0.02, { maxMove: +maxMove.toFixed(3), samples: eat.length });
+  check('A13 冒「咔嚓」、吃完打呼噜', says.some((x) => x.includes('咔嚓')) && says.some((x) => x.includes('呼噜')), { says });
+  await ctx.close();
+  {
+    const { ctx: c2, page: p2 } = await open(browser, PHONES.iphone, '?view=eat');
+    await p2.waitForTimeout(600);
+    const s = await snap(p2);
+    await shot(p2, 'view-eat-iphone');
+    check('A13 机位 ?view=eat 停在埋头吃的中段', s.view === 'eat' && s.viewOk && s.headIn, { view: s.view, viewOk: s.viewOk, headIn: s.headIn, phase: s.phase });
+    await c2.close();
+  }
+}
+
+async function feetCheck(browser) {
+  const rows = [];
+  {
+    // 倒粮中：碗里堆到 35 粒以上、小橘在碗边待着的那一刻
+    const { ctx, page } = await open(browser, PHONES.iphone, '?');
+    const s = await page.evaluate(() => {
+      const P = window.__PLAYTEST__; P.cmd('auto:good'); P.setSeed(3);
+      let s, g = 0; do { P.step(100); s = P.snapshot(); } while (!(s.phase === 'kitchen' && s.inBowl >= 35 && s.cat === 'Idle') && s.phase !== 'end' && s.phase !== 'fail' && g++ < 1200);
+      P.cmd('freeze:1'); return P.snapshot();
+    });
+    await page.waitForTimeout(500);
+    await shot(page, 'feet-idle-iphone');
+    rows.push({ where: '倒粮中·碗边待着', phase: s.phase, inBowl: s.inBowl, feetMinR: +s.feetMinR.toFixed(2), feetCover: +s.feetCover.toFixed(3) });
+    await ctx.close();
+  }
+  {
+    const { ctx, page } = await open(browser, PHONES.iphone, '?');
+    await goodToEating(page, 7);
+    const s = await page.evaluate(() => { const P = window.__PLAYTEST__; P.step(2500); P.cmd('freeze:1'); return P.snapshot(); });
+    await page.waitForTimeout(500);
+    await shot(page, 'feet-eating-iphone');
+    rows.push({ where: '赢了吃饭中', phase: s.phase, inBowl: s.inBowl, feetMinR: +s.feetMinR.toFixed(2), feetCover: +s.feetCover.toFixed(3) });
+    await ctx.close();
+  }
+  report.runs.feet = rows;
+  for (const r of rows) check(`A14 ${r.where}：脚在碗外、碗里的猫粮盖住脚区域 ≤ 5%`, r.feetMinR >= 0 && r.feetCover <= 0.05, r);
+}
+
+// A15 闻碗时往碗心倒：落点圈压在小橘头上要变紫（aimHit=head），倒下去的猫粮真的砸到头弹出碗外、算撒（12-09 起第一粒砸到它就抽头，圈只在第一粒落下前是紫的）
+async function sniffAimCheck(browser) {
+  const { ctx, page } = await open(browser, PHONES.iphone, '?');
+  const r = await page.evaluate(() => {
+    const P = window.__PLAYTEST__; P.cmd('auto:good'); P.setSeed(7);
+    let s, g = 0;
+    do { P.step(50); s = P.snapshot(); } while (!(s.phase === 'kitchen' && s.cat === 'Sniff') && s.phase !== 'end' && s.phase !== 'fail' && g++ < 3000);
+    const before = { hits: s.headHits, spilled: s.spilled, cat: s.cat, t: s.t };
+    // 换成「不理小橘、瞄得准」的手：对准碗心、78° 倒，不加瞄准和倾斜噪声（莽撞档瞄准噪声大，圈不一定压在头上）
+    ['HandIgnore=1', 'HandAimSd=0', 'HandTiltSd=0', 'HandTilt=78', 'HandDelay=0'].forEach((x) => P.cmd('set:' + x));
+    P.cmd('auto:hand');
+    let sawHead = false;
+    for (let i = 0; i < 24; i++) { P.step(50); s = P.snapshot(); if (s.aimHit === 'head') sawHead = true; if (s.cat !== 'Sniff' || s.phase !== 'kitchen') break; }
+    P.cmd('auto:'); P.step(1200); const s2 = P.snapshot();
+    return { at: before, sawHead, hits: s2.headHits - before.hits, spilledMore: s2.spilled - before.spilled };
+  });
+  report.runs.sniffAim = r;
+  check('A15 头在碗里时往碗心倒：落点圈变紫（aimHit=head）', r.at.cat === 'Sniff' && r.sawHead, r);
+  check('A15 头在碗里时往碗心倒：猫粮砸到头、弹出碗外记成撒', r.hits > 0 && r.spilledMore > 0, r);
+  await ctx.close();
+}
+
+async function difficultyBatch(browser) {
+  // A15：四档自动驾驶各 10 个种子，统计胜率与闻碗（预兆提前量、砸到头的粒数）
+  const { ctx, page, errors } = await open(browser, { viewport: { width: 390, height: 664 }, deviceScaleFactor: 1 }, '?');
+  const seeds = quick ? [1, 2, 3] : [1, 2, 3, 4, 5, 6, 7, 8, 9, 10];
+  const res = {};
+  for (const mode of ['good', 'hand', 'reckless', 'slow']) {
+    res[mode] = [];
+    for (const seed of seeds) {
+      const r = await page.evaluate(([mode, seed]) => {
+        const P = window.__PLAYTEST__; P.cmd('auto:' + mode); P.setSeed(seed);
+        let s, g = 0; do { P.step(2500); s = P.snapshot(); } while (s.phase !== 'end' && s.phase !== 'fail' && g++ < 80);
+        return { won: s.resultWon, t: +s.resultTime.toFixed(1), spilled: s.resultSpilled, sniffs: s.sniffs, lead: +s.sniffLeadMin.toFixed(2), headHits: s.headHits, rubs: s.rubs };
+      }, [mode, seed]);
+      r.seed = seed; res[mode].push(r);
+    }
+    const w = res[mode].filter((r) => r.won).length;
+    console.log(`  ${mode}: ${w}/${seeds.length} 赢，闻碗`, res[mode].map((r) => r.sniffs).join(' '), '砸头', res[mode].map((r) => r.headHits).join(' '), '提前量', res[mode].map((r) => r.lead).join(' '));
+  }
+  report.runs.difficulty = res;
+  const rate = (m) => res[m].filter((r) => r.won).length / res[m].length;
+  // 只算头真伸进过碗的局（lead ≥ 0）：莽撞档常常小橘刚起身往碗边走、三花就醒了，那局没有提前量可量
+  const leads = Object.values(res).flat().filter((r) => r.sniffs > 0 && r.lead >= 0).map((r) => r.lead);
+  check('A15 精准档胜率 ≥ 90%', rate('good') >= 0.9, { rate: rate('good') });
+  check('A15 手抖档胜率 30%–90%', rate('hand') >= 0.3 && rate('hand') <= 0.9, { rate: rate('hand') });
+  check('A15 莽撞、磨蹭档各输 ≥ 80%', rate('reckless') <= 0.2 && rate('slow') <= 0.2, { reckless: rate('reckless'), slow: rate('slow') });
+  check('A15 每局都闻过碗（精准档样本）', res.good.every((r) => r.sniffs >= 1), { sniffs: res.good.map((r) => r.sniffs) });
+  check('A15 闻碗预兆提前量每次 ≥ 1.4 s（SPEC：从起身往碗边走到头伸进碗）', leads.length > 0 && leads.every((x) => x >= 1.39), { min: leads.length ? Math.min(...leads) : null, n: leads.length });
+  check('A15 样本里真有猫粮砸到头弹出去（手抖或莽撞档）', [...res.hand, ...res.reckless].some((r) => r.headHits > 0), { hand: res.hand.map((r) => r.headHits), reckless: res.reckless.map((r) => r.headHits) });
+  check('A15 跑批无页面报错', errors.length === 0, errors.slice(0, 3));
+  await ctx.close();
 }
 
 async function autopilotBatch(browser) {
@@ -303,7 +433,8 @@ async function autopilotBatch(browser) {
   check('A6 磨蹭档输 ≥ 80%', rate('slow') <= 0.2, { rate: rate('slow') });
   check('A6 莽撞输了 reset 后精准档能赢', rec.first === 'fail' && rec.after === 'end' && rec.won, rec);
   check('A7 精准档每局都被蹭过', res.good.every((r) => r.rubs >= 1), { rubs: res.good.map((r) => r.rubs) });
-  check('A7 手抖档有撒粮、莽撞档每局撒 ≥ 15 粒', res.hand.some((r) => r.spilled > 0) && res.reckless.every((r) => r.spilled >= 15), { hand: res.hand.map((r) => r.spilled), reckless: res.reckless.map((r) => r.spilled) });
+  // 12-09 起莽撞档常在 5–6 s 就输（闻碗时砸到小橘头、它大叫一声），来不及撒到 15 粒；这条只是确认样本里真撒了很多，阈值从 15 降到 10
+  check('A7 手抖档有撒粮、莽撞档每局撒 ≥ 10 粒（12-09 前是 15）', res.hand.some((r) => r.spilled > 0) && res.reckless.every((r) => r.spilled >= 10), { hand: res.hand.map((r) => r.spilled), reckless: res.reckless.map((r) => r.spilled) });
   check('自动驾驶跑批无页面报错', errors.length === 0, errors.slice(0, 5));
   await ctx.close();
 }
@@ -314,13 +445,15 @@ async function autopilotBatch(browser) {
     : await chromium.launch();
   report.browserVersion = browser.version();
   if (onlySymptoms) {
-    await aspectChecks(browser);
-    await pressThenDrag(browser);
+    await eatCheck(browser);
+    await feetCheck(browser);
+    await sniffAimCheck(browser);
+    await difficultyBatch(browser);
     await humanTouchBatch(browser);
     await browser.close();
     report.failed = failed;
     fs.writeFileSync(path.join(out, 'report.json'), JSON.stringify(report, null, 1));
-    console.log(failed ? `\n${failed} 项没过` : '\n全部通过', `；只跑了 A11、A12，输出在 ${out}`);
+    console.log(failed ? `\n${failed} 项没过` : '\n全部通过', `；只跑了第二轮的症状检查，输出在 ${out}`);
     process.exit(failed ? 1 : 0);
   }
 
@@ -374,7 +507,7 @@ async function autopilotBatch(browser) {
   }
 
   // 3. 固定机位（A8）与倒粮中的界面重叠（A9）
-  for (const v of ['hero', 'pour', 'wake', 'end']) {
+  for (const v of ['hero', 'pour', 'eat', 'wake', 'end']) {
     for (const [tag, vp] of Object.entries(PHONES)) {
       if (tag === 'android' && v !== 'pour') continue;
       const { ctx, page, errors } = await open(browser, vp, `?view=${v}`);
@@ -422,6 +555,10 @@ async function autopilotBatch(browser) {
   // 6. 试玩反馈的两条症状（A11 宽高比、A12 真人触屏）
   await aspectChecks(browser);
   await pressThenDrag(browser);
+  await eatCheck(browser);
+  await feetCheck(browser);
+  await sniffAimCheck(browser);
+  await difficultyBatch(browser);
   await humanTouchBatch(browser);
 
   await browser.close();

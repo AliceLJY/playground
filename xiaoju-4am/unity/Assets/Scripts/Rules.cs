@@ -38,6 +38,16 @@ namespace XJ
         // 拖动手感（12-08 试玩「有点难倒准盘子」后）：横向灵敏度 0.6（手指挪 100 px，袋子挪的距离是原来的六成）；拉到底的距离占屏高 20%
         public static float DragSens = 0.6f, TiltDragFrac = 0.20f;   // 空气阻力与地板摩擦：撒出去的猫粮滚多远
         // 自动驾驶「手抖」档的人设（只给测试用）：想倒多斜、倾斜抖多少、瞄准抖多少、多少比例的蹭腿没理会
+        // 12-09 第二轮（CC 提议、等 Alice 试玩确认）：小橘时不时绕到碗边把头伸进碗里闻。预兆＝它起身往碗边走、到了盯着碗，
+        // 从起身到头伸进碗至少 SniffWarn 秒；头在碗里时占住碗口一圈（HeadR），这时倒下去的猫粮砸到它头上会弹出碗外
+        public static float SniffFirst = 4f, SniffEveryMin = 6f, SniffEveryMax = 9f;
+        public static float SniffWarn = 1.4f, SniffStare = 0.4f, SniffMin = 1.6f, SniffMax = 2.4f;
+        public static float HeadR = 0.85f, HeadKick = 6f, HeadUp = 5f, HeadNoise = 7f;
+        // 头被砸到的第一下：小橘吓一跳、把头从碗里抽出来、冲你大叫一声（一次性的大噪声），这一次闻碗就结束
+        public static float StartleNoise = 65f;
+        public static float CatRun = 4.5f;         // 小橘跑向碗的速度（单位/秒）
+        // 赢了以后吃：每口间隔、吃几口、吃完打呼噜多久再切结局
+        public static float EatEach = 0.28f, EatPurr = 1.4f; public static int EatCount = 14;
         public static float HandTilt = 95f, HandTiltSd = 18f, HandAimSd = 0.45f, HandIgnore = 0.4f, HandDelay = 0.35f;
 
         public static float Clamp01(float v) { return v < 0f ? 0f : (v > 1f ? 1f : v); }
@@ -128,6 +138,19 @@ namespace XJ
                 case "TiltDragFrac": TiltDragFrac = v; return true;
                 case "FloorFriction": FloorFriction = v; return true;
                 
+                case "SniffFirst": SniffFirst = v; return true;
+                case "SniffEveryMin": SniffEveryMin = v; return true;
+                case "SniffEveryMax": SniffEveryMax = v; return true;
+                case "SniffWarn": SniffWarn = v; return true;
+                case "SniffStare": SniffStare = v; return true;
+                case "SniffMin": SniffMin = v; return true;
+                case "SniffMax": SniffMax = v; return true;
+                case "HeadR": HeadR = v; return true;
+                case "HeadKick": HeadKick = v; return true;
+                case "HeadUp": HeadUp = v; return true;
+                case "HeadNoise": HeadNoise = v; return true;
+                case "StartleNoise": StartleNoise = v; return true;
+                case "WakeLimit": WakeLimit = v; return true;
                 case "HungryAfter": HungryAfter = v; return true;
                 case "RubAngryAt": RubAngryAt = v; return true;
             }

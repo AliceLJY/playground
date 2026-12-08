@@ -43,14 +43,18 @@ namespace XJ
             Vector3 g = Physics.gravity;
             float dt = 0.01f, rimY = bowlPos.y + BowlRimY, crossX = 0f, tFall = 0f;
             bool crossed = false;
-            Vector3 hitP = p, hitN = Vector3.up; Collider hitC = null;
+            Vector3 hitP = p, hitN = Vector3.up; Collider hitC = null; bool hitHead = false;
             int mask = ~(1 << KibbleLayer);
+            bool headInBowl = cat == CatMode.Sniff; Vector3 hd = SniffHead(); float hr2 = Rules.HeadR * Rules.HeadR;
             aimPath.Clear(); aimPath.Add(p);
             for (int i = 0; i < 200; i++)
             {
                 Vector3 np = p + v * dt + 0.5f * g * dt * dt;
                 v += g * dt; tFall += dt;
                 if (!crossed && np.y <= rimY && p.y > rimY) { float u = (p.y - rimY) / (p.y - np.y); crossX = Mathf.Lerp(p.x, np.x, u); crossed = true; }
+                // 小橘头在碗里：轨迹进了它头那一圈就算砸到头（和 PostPhysics 里弹出去的判定同一个范围）
+                if (headInBowl && np.y < hd.y + 0.45f && np.y > bowlPos.y + 0.15f && (np.x - hd.x) * (np.x - hd.x) + (np.z - hd.z) * (np.z - hd.z) < hr2)
+                { hitP = np; hitN = Vector3.up; hitHead = true; break; }
                 Vector3 seg = np - p;
                 RaycastHit h;
                 if (seg.sqrMagnitude > 1e-8f && Physics.SphereCast(p, 0.09f, seg.normalized, out h, seg.magnitude, mask, QueryTriggerInteraction.Ignore))
@@ -61,11 +65,13 @@ namespace XJ
             }
             if (!crossed) crossX = hitP.x;
             aimErr = crossX - bowlPos.x;
-            aimHit = (hitC == bowlCol || hitC == bowlSlab) ? "bowl" : (hitC == matCol ? "mat" : "floor");
+            aimHit = hitHead ? "head" : ((hitC == bowlCol || hitC == bowlSlab) ? "bowl" : (hitC == matCol ? "mat" : "floor"));
             float spread = Rules.Spread(tl) + (cat == CatMode.Rub ? 0.6f : 0f);
             aimR = 0.12f + spread * tFall;
-            Color c = aimHit == "bowl" ? TexKit.Hex("#7BD88F") : (aimHit == "mat" ? TexKit.Hex("#FFC27A") : TexKit.Hex("#FF6B6B"));
+            // 绿＝进碗，橙＝餐垫，红＝地板，紫＝砸到小橘头上（一闪一闪）
+            Color c = aimHit == "head" ? TexKit.Hex("#C77DFF") : (aimHit == "bowl" ? TexKit.Hex("#7BD88F") : (aimHit == "mat" ? TexKit.Hex("#FFC27A") : TexKit.Hex("#FF6B6B")));
             c.a = pouring ? 0.95f : 0.55f;
+            if (aimHit == "head") c.a *= 0.65f + 0.35f * Mathf.Abs(Mathf.Sin(simT * 9f));
             aimMat.SetColor("_Color", c);
             aimRing.position = hitP + hitN * 0.03f;
             aimRing.rotation = Quaternion.FromToRotation(Vector3.up, hitN);
@@ -98,6 +104,13 @@ namespace XJ
             Vector3 pos = bed ? BedroomOrigin + camB : camK;
             Vector3 look = bed ? BedroomOrigin + lookB : lookK;
             float halfW = bed ? halfWB : halfWK;
+            // 赢了以后镜头往右带一点、稍微拉开：小橘在碗右边埋头吃，竖屏里整只猫（连尾巴）都留在画面里
+            if (!bed && (phase == Phase.Eating || phase == Phase.ToBed))
+            {
+                float k = Smooth(phase == Phase.Eating ? phaseT / 0.9f : 1f);
+                pos += new Vector3(0.45f * k, 0f, 0f); look += new Vector3(0.45f * k, 0f, 0f);
+                halfW = Mathf.Lerp(halfW, Mathf.Max(halfW, 3.55f), k);
+            }
             float dist = (look - pos).magnitude;
             float aspect = Mathf.Max(0.3f, cam.aspect);
             float vfov = 2f * Mathf.Atan(halfW / dist / aspect) * Mathf.Rad2Deg;
@@ -117,8 +130,11 @@ namespace XJ
             arm.rotation = Quaternion.FromToRotation(Vector3.up, d);
             arm.localScale = new Vector3(0.62f, d.magnitude * 0.5f + 0.2f, 0.62f);
 
-            // 小橘
-            xiaoju.gameObject.SetActive(phase != Phase.End && !(phase == Phase.ToBed && phaseT >= 0.45f));
+            // 小橘：埋头的那张（闻碗、吃）和站着的那张，同一时刻只画一张
+            bool catShown = phase != Phase.End && !(phase == Phase.ToBed && phaseT >= 0.45f);
+            bool headDown = !bed && (cat == CatMode.Sniff || (cat == CatMode.Eat && eatStage == 1));
+            xiaoju.gameObject.SetActive(catShown && !headDown);
+            xjEat.gameObject.SetActive(catShown && headDown);
             if (bed)
             {
                 float since = simT - headBiteT;
@@ -133,22 +149,44 @@ namespace XJ
             }
             else
             {
-                float bob = 0f, roll = 0f;
+                float bob = 0f, roll = 0f; Vector3 lean = Vector3.zero;
+                bool walking = cat == CatMode.Approach || cat == CatMode.Return || (cat == CatMode.Eye && catT < eyeWalk) || (cat == CatMode.Eat && eatStage == 0);
                 if (cat == CatMode.Rub) roll = Mathf.Sin(catT * 2.2f * Mathf.PI * 2f) * 5f;
-                if (cat == CatMode.Approach || cat == CatMode.Return) bob = Mathf.Abs(Mathf.Sin(catT * Mathf.PI * 4f)) * 0.06f;
-                if (cat == CatMode.Eat && catT > 0.8f) { bob = -Mathf.Abs(Mathf.Sin((catT - 0.8f) * Mathf.PI * 1.6f)) * 0.12f; roll = -6f; }
-                xiaoju.transform.position = catPos + new Vector3(0, bob, 0);
+                if (walking) bob = Mathf.Abs(Mathf.Sin(catT * Mathf.PI * 4f)) * 0.06f;
+                // 闻碗的预兆：到了碗边盯着碗、身子往碗那边探、头往下压
+                if (cat == CatMode.Eye && catT >= eyeWalk)
+                {
+                    float k = Smooth((catT - eyeWalk) / Mathf.Max(0.1f, catDur - eyeWalk));
+                    lean = new Vector3(-0.08f * k, -0.05f * k, 0f); roll = 7f * k;
+                }
+                if (headDown)
+                {
+                    // 埋头：只在咬一口时往下点一下（嚼），身子不走不晃
+                    float since = simT - chewT;
+                    float chew = cat == CatMode.Eat && since < 0.22f ? Mathf.Sin(since / 0.22f * Mathf.PI) : 0f;
+                    xjEat.transform.position = catPos + new Vector3(0f, -0.035f * chew, 0f);
+                    xjEat.flip = false; xjEat.roll = 0f;
+                    xjEat.SetTint(TexKit.Hex("#FFF1DE"));
+                    xjEat.Face(cam);
+                }
+                // 站姿在碗边：往右让 StandOff，走过去的路上逐渐让开
+                float so = 0f;
+                if (cat == CatMode.Eye) so = catT < eyeWalk ? Smooth(catT / Mathf.Max(0.01f, eyeWalk)) : 1f;
+                else if (cat == CatMode.Eat) so = eatStage == 0 ? Smooth(walkDur > 0f ? catT / walkDur : 1f) : 1f;
+                else if (cat == CatMode.Return && lastSniff) so = 1f - Smooth(catDur > 0f ? catT / catDur : 1f);   // 闻完往回走：从让开的位置起步，前爪不踩进碗
+                xiaoju.transform.position = catPos + StandOff * so + lean + new Vector3(0, bob, 0);
                 xiaoju.flip = catFaceRight; xiaoju.roll = catFaceRight ? -roll : roll;
                 Texture2D h = xjLook;
-                if (cat == CatMode.Rub || cat == CatMode.Eat) h = xjPurr;
+                if (cat == CatMode.Rub || (cat == CatMode.Eat && eatStage == 2)) h = xjPurr;
+                else if (cat == CatMode.Eye) h = xjLook;
                 else if (simT - headBiteT < 0.5f) h = xjBite;
                 else if (meow > 75f) h = xjWarn;
                 xiaoju.SetHead(h);
                 xiaoju.SetTint(TexKit.Hex("#FFF1DE"));
                 xjBlob.gameObject.SetActive(true);
-                xjBlob.position = new Vector3(catPos.x, 0.03f, catPos.z + 0.1f);
+                xjBlob.position = new Vector3(catPos.x + (headDown ? -0.25f : 0f), 0.03f, catPos.z + 0.1f);
             }
-            xiaoju.Face(cam);
+            if (xiaoju.gameObject.activeSelf) xiaoju.Face(cam);
 
             // 三花
             if (phase == Phase.Fail) sanhua.SetHead(shBite);
