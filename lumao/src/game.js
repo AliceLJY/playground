@@ -550,30 +550,40 @@ function loadPose(c,p){
   }));
 }
 // switching pose or cat keeps the hair on your hand; the cat (and her fur) start fresh
-let switching=false;
+// A choice made while another cat (or pose) is still loading is kept, not dropped: `going` is what is being fetched,
+// `wanted` the latest thing asked for since; when the fetch is back the latest one wins and the one in between is never shown.
+let switching=false,going=null,wanted=null;
+const aim=()=>wanted||going||{c:CAT,p:POSE};   // where she will end up once everything asked for has loaded
 const FX_LABEL=fx.getAttribute('aria-label');
 function setCat(c,p,then){
-  if(switching||!CATS[c]||!POSE_NAME[p])return;switching=true;
-  loadPose(c,p).then(()=>{usePose(c,p);finger=null;pid=null;auto.length=0;autoCur=null;layout();newSession();
+  if(!CATS[c]||!POSE_NAME[p])return;
+  if(switching){wanted={c,p,then};return;}
+  switching=true;going={c,p};
+  // hand over to the latest choice; if that is the cat already on screen (picked another, then changed your mind), leave her as she is
+  const next=()=>{const w=wanted;wanted=null;going=null;switching=false;if(!w)return false;
+    if(loaded&&w.c===CAT&&w.p===POSE){if(w.then)w.then();}else setCat(w.c,w.p,w.then);return true;};
+  loadPose(c,p).then(()=>{if(wanted&&(wanted.c!==c||wanted.p!==p)){next();return;}
+    if(wanted&&wanted.then&&!then)then=wanted.then;wanted=null;going=null;
+    usePose(c,p);finger=null;pid=null;auto.length=0;autoCur=null;layout();newSession();
     for(const b of poseBtns.querySelectorAll('button'))b.setAttribute('aria-pressed',String(b.dataset.pose===p));
     catBtn.querySelector('img').src=thumb(c);catBtn.querySelector('span').textContent=CATS[c].name;
     for(const b of catList.querySelectorAll('button'))b.setAttribute('aria-pressed',String(b.dataset.cat===c));
     fx.setAttribute('aria-label',FX_LABEL.replace('一只橘猫',`${CATS[c].name}，一只${CATS[c].kind}，`));
     try{if(!VIEW)localStorage.setItem('lumao.cat',c);}catch(e){}
     switching=false;loaded=true;if(then)then();})
-  .catch(e=>{switching=false;$('nogl').textContent='猫的图没加载出来，刷新一下试试。';$('nogl').hidden=false;console.error(e);});
+  .catch(e=>{if(next())return;$('nogl').textContent='猫的图没加载出来，刷新一下试试。';$('nogl').hidden=false;console.error(e);});
 }
-function setPose(p,then){setCat(CAT,p,then);}
+function setPose(p,then){setCat(aim().c,p,then);}
 // the cat picker: a button under the sound switch opens a sheet with every cat's face, name and temper
 const thumb=c=>c==='xiaoju'?'assets/thumb.webp':`assets/cats/${c}/thumb.webp`;
 const catBtn=$('cat'),catSheet=$('cats'),catList=$('catlist');
 for(const c of Object.keys(CATS)){const b=document.createElement('button');b.type='button';b.dataset.cat=c;b.setAttribute('aria-pressed','false');
   const i=document.createElement('img');i.src=thumb(c);i.alt='';i.width=i.height=64;const n=document.createElement('b');n.textContent=CATS[c].name;const t=document.createElement('small');t.textContent=CATS[c].note;
-  b.append(i,n,t);b.addEventListener('click',()=>{catSheet.hidden=true;if(c!==CAT)setCat(c,POSE);});catList.append(b);}
+  b.append(i,n,t);b.addEventListener('click',()=>{catSheet.hidden=true;const a=aim();if(c!==a.c)setCat(c,a.p);});catList.append(b);}
 catBtn.addEventListener('click',()=>{audio.init();catSheet.hidden=false;});
 catSheet.addEventListener('click',e=>{if(e.target===catSheet)catSheet.hidden=true;});
 window.addEventListener('keydown',e=>{if(e.key==='Escape')catSheet.hidden=true;});
 const poseBtns=$('poses');
-for(const b of poseBtns.querySelectorAll('button'))b.addEventListener('click',()=>{audio.init();if(b.dataset.pose!==POSE)setPose(b.dataset.pose);});
+for(const b of poseBtns.querySelectorAll('button'))b.addEventListener('click',()=>{audio.init();if(b.dataset.pose!==aim().p)setPose(b.dataset.pose);});
 setCat(CAT,POSE,()=>{if(VIEW)goView(VIEW);});
 })();

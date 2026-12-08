@@ -208,6 +208,31 @@ const overlap=(a,b)=>!!(a&&b&&a.x<b.x+b.w&&b.x<a.x+a.w&&a.y<b.y+b.h&&b.y<a.y+a.h
     check('picker: Escape closes it',await page.evaluate(()=>document.getElementById('cats').hidden),null);
     check('picker page: no page errors',!errors.length,errors);await ctx.close();
   }
+  // picking again while a cat is still loading: the later choice wins (2026-12-08 patrol; it used to be dropped without a word).
+  // 三花's files are held back 1.5 s so the second tap always lands while she is on her way.
+  {
+    const slow=async page=>page.route('**/assets/cats/sanhua/**',async r=>{await new Promise(ok=>setTimeout(ok,1500));r.continue().catch(()=>{});});
+    const pick=async(page,c)=>{await page.click('#cat');await page.waitForTimeout(120);await page.click(`#catlist button[data-cat="${c}"]`);};
+    const settle=async page=>{await page.waitForTimeout(2600);await page.waitForFunction(()=>window.__lumao.ready,null,{polling:100,timeout:30000});
+      return page.evaluate(()=>{const p=window.__lumao.probe();return{cat:p.cat,pose:p.pose,btn:document.querySelector('#cat span').textContent,
+        marked:[...document.querySelectorAll('#catlist button[aria-pressed="true"]')].map(b=>b.dataset.cat).join(),poseMarked:[...document.querySelectorAll('#poses button[aria-pressed="true"]')].map(b=>b.dataset.pose).join()};});};
+    let {ctx,page,errors}=await open('?cat=xiaoju','iphone1x');await slow(page);
+    await pick(page,'sanhua');await page.waitForTimeout(150);await pick(page,'heimao');
+    const a=await settle(page);
+    check('picker: 三花 then 黑猫 while 三花 is still loading ends on 黑猫',a.cat==='heimao'&&a.btn==='黑猫'&&a.marked==='heimao',a);
+    await page.screenshot({path:`${out}/picker-second-choice.png`});
+    check('second-choice page: no page errors',!errors.length,errors);await ctx.close();
+    ({ctx,page,errors}=await open('?cat=xiaoju','iphone1x'));await slow(page);
+    await pick(page,'sanhua');await page.waitForTimeout(150);await pick(page,'xiaoju');
+    const b=await settle(page);
+    check('picker: 三花 then back to 小橘 while 三花 is still loading stays on 小橘',b.cat==='xiaoju'&&b.btn==='小橘'&&b.marked==='xiaoju',b);
+    await ctx.close();
+    ({ctx,page,errors}=await open('?cat=xiaoju','iphone1x'));await slow(page);
+    await pick(page,'sanhua');await page.waitForTimeout(150);await page.click('#poses button[data-pose="sleep"]');
+    const c=await settle(page);
+    check('picker: 三花 then 「睡着」 while she is still loading ends on 三花 asleep',c.cat==='sanhua'&&c.pose==='sleep'&&c.btn==='三花'&&c.poseMarked==='sleep',c);
+    check('second-choice pages: no page errors',!errors.length,errors);await ctx.close();
+  }
   // 三花 has a temper: the same real strokes with the grain that only make 小橘 purr get a purr first and then a hiss out of her
   {
     const {ctx,page,errors}=await open('?cat=sanhua','iphone1x');const l=(await probe(page)).layout;const seen=[];
