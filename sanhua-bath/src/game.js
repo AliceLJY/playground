@@ -367,13 +367,21 @@ const pickEl=$('pick'),pickGrid=$('pickGrid');
 let picking=false,chosen=!!new URLSearchParams(location.search).get('cat');   // chosen: a cat has really been picked (not just the default behind the first-visit picker)
 for(const c of LIST){const b=document.createElement('button');b.type='button';b.dataset.cat=c.id;
   b.innerHTML=`<img alt="" src="assets/${c.id}/head-calm.webp?v=${imgV(c.id)}"><b>${c.name}</b><span>${c.temper}</span>`;
-  b.addEventListener('click',()=>{audio.init();chooseCat(c.id);});pickGrid.appendChild(b);}
+  b.addEventListener('click',()=>{audio.init();if(needAsk(c.id))askSwap(c);else chooseCat(c.id);});pickGrid.appendChild(b);}
 // mid-bath the picker offers a way back: 「继续洗<她>」, and tapping the same cat also just closes it
 function midBath(){return S&&S.startT>=0&&!S.done;}
-function openPicker(){for(const b of pickGrid.children){const cur=chosen&&b.dataset.cat===CAT.id;b.classList.toggle('cur',cur);if(cur)b.setAttribute('aria-current','true');else b.removeAttribute('aria-current');}
+// swapping to another cat throws this bath away, so it asks once first -- but only once some fur is actually wet
+// (「继续洗<她>」 and her own card never ask; before the bath has started there is nothing to lose)
+const askEl=$('pickAsk');let askId='';
+function needAsk(id){return id!==CAT.id&&midBath()&&(S.step>0||C.progress(S)[0]>0);}
+function askSwap(c){askId=c.id;$('pickAskTxt').textContent=`换成${c.name}？这只的进度会清掉`;askEl.hidden=false;$('pickNo').focus();}
+$('pickNo').addEventListener('click',()=>{askEl.hidden=true;});
+$('pickYes').addEventListener('click',()=>{askEl.hidden=true;chooseCat(askId);});
+window.addEventListener('keydown',e=>{if(e.key==='Escape'&&!askEl.hidden)askEl.hidden=true;});
+function openPicker(){askEl.hidden=true;for(const b of pickGrid.children){const cur=chosen&&b.dataset.cat===CAT.id;b.classList.toggle('cur',cur);if(cur)b.setAttribute('aria-current','true');else b.removeAttribute('aria-current');}
   pickEl.hidden=false;$('tools').hidden=true;$('end').hidden=true;hintEl.hidden=true;picking=true;ptr.down=false;
   const k=$('pickBack');k.hidden=!midBath();k.textContent=`继续洗${CAT.name}`;}
-function closePicker(){pickEl.hidden=true;picking=false;$('tools').hidden=endShown;if(endShown)$('end').hidden=false;}
+function closePicker(){askEl.hidden=true;pickEl.hidden=true;picking=false;$('tools').hidden=endShown;if(endShown)$('end').hidden=false;}
 $('pickBack').addEventListener('click',()=>closePicker());
 function chooseCat(id){
   const c=LIST.find(x=>x.id===id);if(!c)return Promise.resolve();

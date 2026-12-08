@@ -70,6 +70,8 @@ const overlap=(a,b)=>!!(a&&b&&a.x<b.x+b.w-1&&b.x<a.x+a.w-1&&a.y<b.y+b.h-1&&b.y<a
       let pclash=false;for(let i=0;i<pk.cards.length;i++)for(let j=i+1;j<pk.cards.length;j++)if(overlap(pk.cards[i],pk.cards[j]))pclash=true;
       const pin=pk.cards.every(c=>c.x>=0&&c.y>=0&&c.x+c.w<=pk.vw&&c.y+c.h<=pk.vh&&c.w>=44&&c.h>=44&&c.img>0);
       check(`${size}: the cat picker opens first, ${pk.cards.length} cards on screen, apart, pictures loaded`,pk.open&&pk.cards.length>=2&&!pclash&&pin,{n:pk.cards.length,pclash,pin});
+      const first=await page.evaluate(()=>({cur:document.querySelectorAll('#pickGrid button.cur').length,hint:!document.getElementById('hint').hidden}));
+      check(`${size}: first visit, no card is marked as the current cat and the hint bar is not showing through the picker`,first.cur===0&&!first.hint,first);
       await page.screenshot({path:`${out}/${size}-picker.png`});
       await page.click('#pickGrid button[data-cat="sanhua"]');await page.waitForFunction(()=>!window.__bath.probe().picking,null,{polling:100,timeout:10000});
       const p0=await probe(page);
@@ -98,11 +100,20 @@ const overlap=(a,b)=>!!(a&&b&&a.x<b.x+b.w-1&&b.x<a.x+a.w-1&&a.y<b.y+b.h-1&&b.y<a
       await page.click('#again');await page.waitForTimeout(150);
       const p4=await probe(page);
       check(`${size}: 再洗一次 starts clean`,!p4.done&&!p4.endShown&&p4.step===0&&p4.hisses===0&&p4.shakes===0&&p4.progress[0]===0,{p4:{step:p4.step,hisses:p4.hisses,progress:p4.progress}});
+      // not started yet (nothing wet): picking another cat swaps at once, no question asked
+      await page.click('#swap');await page.waitForTimeout(150);await page.click('#pickGrid button[data-cat="lihua"]');await page.waitForTimeout(500);
+      const fresh=await page.evaluate(()=>({cat:window.__bath.probe().cat,picking:window.__bath.probe().picking,ask:!document.getElementById('pickAsk')||document.getElementById('pickAsk').hidden}));
+      check(`${size}: before the bath starts, picking another cat swaps without asking`,fresh.cat==='lihua'&&!fresh.picking&&fresh.ask,fresh);
+      await page.click('#swap');await page.waitForTimeout(150);await page.click('#pickGrid button[data-cat="sanhua"]');await page.waitForFunction(()=>window.__bath.probe().cat==='sanhua'&&!window.__bath.probe().picking,null,{polling:100,timeout:10000});
       // mid-bath: 换猫 then 「继续洗三花」 keeps the progress; the same cat card does too
       await drag(page,zig.slice(0,4),touch,800);
       const pm=await probe(page);
       await page.click('#swap');await page.waitForTimeout(150);
       const back=await page.evaluate(()=>{const b=document.getElementById('pickBack');return{shown:!b.hidden,text:b.textContent};});
+      await page.waitForTimeout(250);
+      const mark=await page.evaluate(()=>{const c=[...document.querySelectorAll('#pickGrid button.cur')],o=document.querySelector('#pickGrid button:not(.cur)');
+        return{cur:c.map(b=>b.dataset.cat).join(),colour:c[0]?getComputedStyle(c[0]).borderTopColor:'',other:getComputedStyle(o).borderTopColor,aria:c[0]?c[0].getAttribute('aria-current'):null,hint:!document.getElementById('hint').hidden};});
+      check(`${size}: the picker outlines the current cat in orange, and the hint bar stays hidden behind it`,mark.cur==='sanhua'&&mark.colour==='rgb(224, 123, 57)'&&mark.other!==mark.colour&&mark.aria==='true'&&!mark.hint,mark);
       await page.click('#pickBack');await page.waitForTimeout(150);
       const pb=await probe(page);
       await page.click('#swap');await page.waitForTimeout(150);await page.click('#pickGrid button[data-cat="sanhua"]');await page.waitForTimeout(200);
@@ -123,7 +134,18 @@ const overlap=(a,b)=>!!(a&&b&&a.x<b.x+b.w-1&&b.x<a.x+a.w-1&&a.y<b.y+b.h-1&&b.y<a
       // 换猫 → 小橘: she gets a complaint, not a hiss, when the shower hits her face
       await page.click('#swap');await page.waitForTimeout(150);
       if(await page.$('#pickGrid button[data-cat="xiaoju"]')){
-        await page.click('#pickGrid button[data-cat="xiaoju"]');await page.waitForFunction(()=>window.__bath.probe().cat==='xiaoju'&&!window.__bath.probe().picking,null,{polling:100,timeout:10000});
+        // mid-bath, another cat: asked once first; 「再想想」 keeps everything, 「确认」 swaps
+        const before=await probe(page);
+        await page.click('#pickGrid button[data-cat="xiaoju"]');await page.waitForTimeout(200);
+        const ask=await page.evaluate(()=>{const a=document.getElementById('pickAsk');if(!a||a.hidden)return null;const r=a.querySelector('.box').getBoundingClientRect(),bs=[...a.querySelectorAll('button')].map(b=>{const q=b.getBoundingClientRect();return{t:b.textContent,h:q.height,in:q.left>=0&&q.right<=innerWidth&&q.top>=0&&q.bottom<=innerHeight};});
+          return{text:document.getElementById('pickAskTxt').textContent,buttons:bs,fits:r.left>=0&&r.right<=innerWidth&&r.top>=0&&r.bottom<=innerHeight,cat:window.__bath.probe().cat};});
+        check(`${size}: mid-bath, picking another cat asks first`,!!ask&&/换成小橘/.test(ask.text)&&/进度会清掉/.test(ask.text)&&ask.cat===before.cat&&ask.fits&&ask.buttons.length===2&&ask.buttons.every(b=>b.h>=44&&b.in)&&ask.buttons.map(b=>b.t).join()==='再想想,确认',ask);
+        await page.screenshot({path:`${out}/${size}-swap-ask.png`});
+        if(ask){await page.click('#pickNo');await page.waitForTimeout(150);}
+        const kept=await page.evaluate(()=>({p:window.__bath.probe(),ask:document.getElementById('pickAsk')?document.getElementById('pickAsk').hidden:true}));
+        check(`${size}: 「再想想」 keeps the cat and her progress, the picker stays open`,kept.p.cat===before.cat&&kept.p.picking&&kept.ask&&kept.p.progress[0]===before.progress[0]&&kept.p.step===before.step,{cat:kept.p.cat,picking:kept.p.picking,step:kept.p.step});
+        await page.click('#pickGrid button[data-cat="xiaoju"]');await page.waitForTimeout(200);if(ask)await page.click('#pickYes');
+        await page.waitForFunction(()=>window.__bath.probe().cat==='xiaoju'&&!window.__bath.probe().picking,null,{polling:100,timeout:10000});
         const hx=await page.evaluate(()=>window.__bath.head);
         await drag(page,[[hx.cx-0.04,hx.cy],[hx.cx+0.04,hx.cy]],touch,300);
         const p5=await probe(page);
