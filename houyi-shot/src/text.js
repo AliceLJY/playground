@@ -58,9 +58,11 @@
   // log：每次掠过一条 {front}；stars：拿到几星
   function l3FlybyLine(log, stars){
     const fronts = log.filter(x => x.front).length;
-    if (stars > 0) return `七次里有 ${fronts} 次从金星前面过：前面过，金星往后拽你，帮你刹车`;
     if (log.length === 0) return '箭连金星轨道都没碰到，先像第二关那样往反方向射';
-    return `七次里只有 ${fronts} 次从金星前面过，后面过会被金星往前推、越推越远`;
+    // 被金星推出去、不再往里穿金星轨道时，会不满七次就结束：实际掠过几次就说几次
+    const n = '零一二三四五六七八九'[log.length] || String(log.length);
+    if (stars > 0) return `${n}次里有 ${fronts} 次从金星前面过：前面过，金星往后拽你，帮你刹车`;
+    return `${n}次里只有 ${fronts} 次从金星前面过，后面过会被金星往前推、越推越远`;
   }
 
   return { fmtDist, fmtSpeed, fmtTime, wan, wrap, l1LandedLines, l3FlybyLine };
