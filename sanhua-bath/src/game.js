@@ -364,20 +364,21 @@ $('again').addEventListener('click',()=>{reset();});
 function reset(){S=C.create(D,seed,CAT);$('moodName').textContent=CAT.name+'的耐心';document.title=CAT.name+'不想洗澡';stepSel=0;selectStep(0);P.length=0;$('end').hidden=true;$('tools').hidden=false;endShown=false;endTimer=-1;uiCache='';compVersion=-1;M.rise=0;bot=null;autoplay=false;}
 // ---------- the cat picker ----------
 const pickEl=$('pick'),pickGrid=$('pickGrid');
-let picking=false;
+let picking=false,chosen=!!new URLSearchParams(location.search).get('cat');   // chosen: a cat has really been picked (not just the default behind the first-visit picker)
 for(const c of LIST){const b=document.createElement('button');b.type='button';b.dataset.cat=c.id;
   b.innerHTML=`<img alt="" src="assets/${c.id}/head-calm.webp?v=${imgV(c.id)}"><b>${c.name}</b><span>${c.temper}</span>`;
   b.addEventListener('click',()=>{audio.init();chooseCat(c.id);});pickGrid.appendChild(b);}
 // mid-bath the picker offers a way back: 「继续洗<她>」, and tapping the same cat also just closes it
 function midBath(){return S&&S.startT>=0&&!S.done;}
-function openPicker(){pickEl.hidden=false;$('tools').hidden=true;$('end').hidden=true;hintEl.hidden=true;picking=true;ptr.down=false;
+function openPicker(){for(const b of pickGrid.children){const cur=chosen&&b.dataset.cat===CAT.id;b.classList.toggle('cur',cur);if(cur)b.setAttribute('aria-current','true');else b.removeAttribute('aria-current');}
+  pickEl.hidden=false;$('tools').hidden=true;$('end').hidden=true;hintEl.hidden=true;picking=true;ptr.down=false;
   const k=$('pickBack');k.hidden=!midBath();k.textContent=`继续洗${CAT.name}`;}
 function closePicker(){pickEl.hidden=true;picking=false;$('tools').hidden=endShown;if(endShown)$('end').hidden=false;}
 $('pickBack').addEventListener('click',()=>closePicker());
 function chooseCat(id){
   const c=LIST.find(x=>x.id===id);if(!c)return Promise.resolve();
-  if(id===CAT.id&&midBath()){closePicker();return Promise.resolve();}
-  return loadCat(id).then(()=>{CAT=c;D=CATS[id];reset();layout();pickEl.hidden=true;picking=false;
+  if(id===CAT.id&&midBath()){chosen=true;closePicker();return Promise.resolve();}
+  return loadCat(id).then(()=>{CAT=c;D=CATS[id];chosen=true;reset();layout();pickEl.hidden=true;picking=false;
     const u=new URL(location.href);u.searchParams.set('cat',id);history.replaceState(null,'',u);});
 }
 $('swap').addEventListener('click',()=>{audio.init();openPicker();});
