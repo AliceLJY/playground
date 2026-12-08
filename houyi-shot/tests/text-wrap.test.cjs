@@ -55,3 +55,18 @@ test('断行：装得下的一行不动；本机字体下原来就不断的句�
   assert.deepEqual(T.wrap('按住往后拖，松手发射', 20, em), ['按住往后拖，松手发射']);
   assert.deepEqual(T.wrap('好弓的箭，差了一百多倍', 11, em), ['好弓的箭，差了一百多倍']);
 });
+
+// 专名不拆（第二轮第 5 条）：第三关没过线的卡片曾把「金星」拆成「…会被金 / 星往前推」
+test('断行：专名不拆在两行（金星、地球、太阳、后羿、帕克探测器、逃逸速度……）', () => {
+  for (const w of ['金星', '地球', '太阳', '太阳系', '后羿', '帕克探测器', '帕克太阳探测器', '逃逸速度', '大气层', '小黑煤球', '巴黎大炮']) assert.ok(T.KEEP.includes(w), `不可拆词表里应有「${w}」`);
+  const count = (hay, w) => hay.split(w).length - 1;
+  const texts = [...SAMPLES, ...pageStrings(), '帕克探测器借了七次金星的引力', '后羿的箭没到逃逸速度，飞不出地球'];
+  let seen = 0, wrapped = 0;
+  for (const text of texts) for (let w = 8; w <= 26; w += 0.5) {
+    const rows = T.wrap(text, w, em); if (rows.length > 1) wrapped++;
+    for (const word of T.KEEP) { const want = count(text, word); if (!want) continue; seen++;
+      assert.equal(count(rows.join('\n'), word), want, `「${word}」被拆开了，宽 ${w} 格：${JSON.stringify(rows)}`); }
+  }
+  assert.ok(seen > 500 && wrapped > 200, `样本里专名出现 ${seen} 次、断行 ${wrapped} 次，太少就是空验`);
+  assert.deepEqual(T.wrap('七次里只有 1 次从金星前面过，后面过会被金星往前推、越推越远', 15.3, em).filter(r => /金$/.test(r)), [], '巡检时那一句');
+});

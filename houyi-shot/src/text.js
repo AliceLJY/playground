@@ -16,8 +16,10 @@
   // 按「不能拆的小块」排，不按单个字排：数字连着后面的单位是一块（7142 万公里、11.2 公里、20 秒），
   // 英文词是一块，逗号句号这类标点粘在前一块后面（不落到行首），开引号开括号粘在后一块前面（不留在行尾）。
   const CLOSERS = '，。、；：！？」）》', OPENERS = '「（《';
+  // 专名也是一块，不拆在两行；长的排前面（「太阳系」先于「太阳」）。卡片文案里出现新的专名就加进来
+  const KEEP = ['帕克太阳探测器', '帕克探测器', '小黑煤球', '逃逸速度', '巴黎大炮', '太阳系', '大气层', '探测器', '平安夜', '金星', '地球', '太阳', '后羿', '帕克', '煤球', '大炮', '好弓', '神弓', '火箭', '引力'];
   function chunks(text){
-    const raw = text.match(/[0-9][0-9.]*(?:\s*(?:万公里|公里|万|米|秒|分钟|小时|天|次|年))?|万公里|公里|[A-Za-z@][A-Za-z0-9@.]*|[★☆]+|\s+|[\s\S]/gu) || [];
+    const raw = text.match(new RegExp(KEEP.join('|') + '|' + /[0-9][0-9.]*(?:\s*(?:万公里|公里|万|米|秒|分钟|小时|天|次|年))?|万公里|公里|[A-Za-z@][A-Za-z0-9@.]*|[★☆]+|\s+|[\s\S]/.source, 'gu')) || [];
     const out = []; let pre = '';
     for (const t of raw){
       if (CLOSERS.includes(t) && out.length) out[out.length-1] += t;
@@ -70,5 +72,5 @@
   const flybyTitle = n => `第 ${n} 次掠过金星：按住拖动小黄点，松手就过`;
   const FLYBY_TIP = '从金星前面过，金星往后拽你，帮你减速';
 
-  return { fmtDist, fmtSpeed, fmtTime, wan, wrap, l1LandedLines, l3FlybyLine, flybyTitle, FLYBY_TIP };
+  return { fmtDist, fmtSpeed, fmtTime, wan, wrap, KEEP, l1LandedLines, l3FlybyLine, flybyTitle, FLYBY_TIP };
 });
