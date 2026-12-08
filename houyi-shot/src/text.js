@@ -18,10 +18,16 @@
   // ---------- 第一关：箭落回地面时的结果卡 ----------
   // s：P.shootEarth 的结果，另带 weapon（0 好弓 / 1 巴黎大炮 / 2 火箭）
   function l1LandedLines(s, P){
-    const lines = [`飞了 ${fmtDist(s.range)}，${fmtTime(s.time)}后掉回地面`];
-    if (s.weapon === 0) lines.push('好弓每秒才一百米，飞几百米就掉下来了');
+    // 第一行同时报最高点和落点：竖直往上射时落点就在脚边，只报落点会把「飞了五百多米高」写成「飞了 4 米」
+    const high = Math.round(s.maxAlt*1000) >= 1;
+    const lines = [high ? `最高 ${fmtDist(s.maxAlt)}，落在 ${fmtDist(s.range)}外，飞了 ${fmtTime(s.time)}` : `贴着地面飞了 ${fmtDist(s.range)}就落地了`];
+    if (s.weapon === 0){
+      // 好弓到底能射多远：拿拉满、45°（没有空气时最远的角度）那一箭现算，不写死，免得和上一行的数字打架
+      const w = P.WEAPONS[0], far = P.shootEarth(w.max, Math.PI/4).range;
+      lines.push(`${w.name}才${fmtSpeed(w.max)}，拉满也只能射到 ${fmtDist(far)}外`);
+    }
     else if (s.weapon === 1) lines.push('一战里射得最远的大炮，炮弹还是落回了地上');
-    else if (s.maxAlt > 100) lines.push(`冲到 ${fmtDist(s.maxAlt)} 高，出了大气层还是被拽回来`), lines.push('出了大气层并不自由，看看速度条上那根绿线');
+    else if (s.maxAlt > 100) lines.push('出了大气层还是被拽回来'), lines.push('出了大气层并不自由，看看速度条上那根绿线');
     else lines.push('连大气层都没出去');
     return lines;
   }
