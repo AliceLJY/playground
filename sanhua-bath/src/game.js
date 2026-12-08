@@ -10,6 +10,8 @@ const VIEW=qs.get('view')||'';
 let seed=Number(qs.get('seed'))||7;
 const $=id=>document.getElementById(id);
 const bg=$('bg'),cv=$('main');
+// name her at once: with ?cat= in the address the label must not read another cat's name while her pictures are still loading
+$('moodName').textContent=CAT.name+'的耐心';if(qs.get('cat'))document.title=CAT.name+'不想洗澡';
 const bx=bg.getContext('2d'),c=cv.getContext('2d');
 if(!c){$('nocv').hidden=false;return;}
 const PW=D.w,PH=D.h,GW=C.GW,GH=C.GH;   // every cat is cut to the same size (tools/prep_assets.py)

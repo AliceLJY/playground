@@ -144,6 +144,16 @@ const overlap=(a,b)=>!!(a&&b&&a.x<b.x+b.w-1&&b.x<a.x+a.w-1&&a.y<b.y+b.h-1&&b.y<a
     check(`cat ${cat.id} ${v}: reached, no errors`,ok&&!errors.length&&!stray.length,{cat:pr.cat,expr:pr.expr,hisses:pr.hisses,complaints:pr.complaints,errors,stray});
     await ctx.close();
   }
+  // ---- 2026-12-08 patrol: three things a visitor could see ----
+  // opening with ?cat= : while her pictures are still on their way, the patience label and the tab title must already be hers
+  {
+    const ctx=await browser.newContext(SIZES.iphone),page=await ctx.newPage();
+    await page.route('**/*.webp*',async r=>{await new Promise(ok=>setTimeout(ok,1200));r.continue().catch(()=>{});});
+    await page.goto(url('?cat=nainiu'),{waitUntil:'domcontentloaded',timeout:60000});await page.waitForTimeout(250);
+    const early=await page.evaluate(()=>({ready:!!(window.__bath&&window.__bath.ready),mood:document.getElementById('moodName').textContent,title:document.title}));
+    check('?cat=nainiu with slow pictures: label and title say 奶牛猫 before she has loaded',!early.ready&&early.mood==='奶牛猫的耐心'&&early.title==='奶牛猫不想洗澡',early);
+    await ctx.close();
+  }
   report.failed=failed;fs.writeFileSync(`${out}/report.json`,JSON.stringify(report,null,1));
   console.log(failed?`${failed} failed`:'all passed');await browser.close();process.exit(failed?1:0);
 })();

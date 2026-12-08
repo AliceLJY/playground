@@ -133,4 +133,12 @@ t('13d hold (the cat picker is open) pauses the chill without resetting it',()=>
   const S=soakedAndLeft();idle(S,15);S.hold=true;idle(S,60);assert.strictEqual(S.sneezes,0,'sneezed behind the picker');
   S.hold=false;const ev=idle(S,5.2);assert.strictEqual(ev.filter(e=>e.type==='sneeze').length,1,'the 15 s before the picker still count');
 });
+// ---- the page before any script has run ----
+t('14 index.html names no particular cat in the patience label (with ?cat= the page used to flash 「三花的耐心」 first)',()=>{
+  const html=fs.readFileSync(path.join(__dirname,'../index.html'),'utf8'),m=html.match(/id="moodName">([^<]*)</);
+  assert(m,'the patience label is in the page');
+  for(const c of LIST)assert(!m[1].includes(c.name),`the label starts as 「${m[1]}」, which names ${c.name}`);
+  const g=fs.readFileSync(path.join(__dirname,'../src/game.js'),'utf8');
+  assert(g.indexOf("$('moodName').textContent=CAT.name")<g.indexOf('function loadCat('),'game.js names the cat before it starts loading her pictures');
+});
 console.log(`${n-fails}/${n} passed`);process.exit(fails?1:0);
