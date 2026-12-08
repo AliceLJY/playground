@@ -78,14 +78,15 @@ function pill(x, y, text, {size=44, color=C.white, bg=C.pill, anchor='center', p
   return {x:x0, y:y-h/2, w, h};
 }
 function wrap(text, maxW){ return T.wrap(text, maxW, s => ctx.measureText(s).width); }   // 断行规则在 src/text.js
-// 底部字幕卡：多行，自动换行
+// 底部字幕卡：多行，自动换行。每帧画过的卡片外框记在 cards 里，供后画的标注避让
+let cards = [], layout = { earthLabel:null };
 function card(lines, {y=1640, size=44, color=C.white, maxW=900, title=null, titleColor=C.gold}={}){
   ctx.save(); ctx.font = font(size);
   const rows = []; if (title) rows.push({t:title, c:titleColor, s:size*1.05});
   for (const l of lines) for (const r of wrap(l, maxW)) rows.push({t:r, c:color, s:size});
   const lh = size*1.45, h = rows.length*lh + 56, w = maxW + 80;
   const top = y - h/2;
-  ctx.fillStyle = C.pill; ctx.beginPath(); ctx.roundRect(W/2 - w/2, top, w, h, 34); ctx.fill();
+  ctx.fillStyle = C.pill; ctx.beginPath(); ctx.roundRect(W/2 - w/2, top, w, h, 34); ctx.fill(); cards.push({x:W/2 - w/2, y:top, w, h});
   ctx.textAlign = 'center'; ctx.textBaseline = 'middle';
   rows.forEach((r,i) => { ctx.font = font(r.s); ctx.fillStyle = r.c; ctx.fillText(r.t, W/2, top + 28 + lh*(i+.5)); });
   ctx.restore(); return {top, h};
@@ -285,9 +286,19 @@ function drawSolar(t, extra){
   circleAU(1, 'rgba(143,216,230,.25)', [6,10]);
   if (extra) extra();
   drawPlanet(EARTH_SCR[0], EARTH_SCR[1], 20, '#7fd4ff', '#1a66b8');
-  // 地球往右跑
-  vecArrow(EARTH_SCR[0] + 40, EARTH_SCR[1] + 70, EARTH_SCR[0] + 220, EARTH_SCR[1] + 70, 'rgba(143,216,230,.85)', 6);
-  ctx.save(); ctx.font = font(32); ctx.fillStyle = C.cyan; ctx.textAlign = 'left'; ctx.fillText('地球带着你往这边跑', EARTH_SCR[0] + 40, EARTH_SCR[1] + 125); ctx.fillText('每秒约 30 公里', EARTH_SCR[0] + 40, EARTH_SCR[1] + 165); ctx.restore();
+}
+// 「地球带着你往这边跑」：放在结果卡、金星特写之后画；会被它们盖住时就不画，免得字从半透明的卡片底下透出来
+function drawEarthLabel(){
+  const x = EARTH_SCR[0] + 40, y = EARTH_SCR[1];
+  ctx.save(); ctx.font = font(32);
+  const box = { x, y:y + 56, w:Math.max(180, ctx.measureText('地球带着你往这边跑').width), h:118 };
+  const covered = cards.some(c => box.x < c.x + c.w && box.x + box.w > c.x && box.y < c.y + c.h && box.y + box.h > c.y);
+  layout.earthLabel = covered ? null : box;
+  if (!covered){
+    vecArrow(x, y + 70, x + 180, y + 70, 'rgba(143,216,230,.85)', 6);
+    ctx.fillStyle = C.cyan; ctx.textAlign = 'left'; ctx.fillText('地球带着你往这边跑', x, y + 125); ctx.fillText('每秒约 30 公里', x, y + 165);
+  }
+  ctx.restore();
 }
 function drawPath(pts, col, dash=[2,12], w=5){
   if (pts.length < 2) return; ctx.save(); ctx.strokeStyle = col; ctx.lineWidth = w; ctx.setLineDash(dash); ctx.lineCap = 'round';
@@ -332,6 +343,7 @@ function drawL2(t){
     else card(G.l2Fails >= 2 ? ['提示：地球带着你往右跑。往右射会更快，往哪边射才能把这份横着的速度抵掉？'] : G.l2Fails ? ['再试一次：按住往后拖，松手发射'] : ['太阳就在正上方', '按住往后拖，松手发射'], {y:1640});
   }
   if (G.phase === 'result') l2Result();
+  drawEarthLabel();
 }
 function l2Result(){
   const s = G.l2;
@@ -418,10 +430,11 @@ function drawL3(t){
   }
   if (G.phase === 'flyby') drawFlybyPanel(t);
   if (G.phase === 'result') l3Result();
+  drawEarthLabel();
 }
 function drawFlybyPanel(t){
   const L = G.l3, fb = L.fb, g = insetGeom();
-  ctx.save(); ctx.fillStyle = 'rgba(4,14,30,.97)'; ctx.beginPath(); ctx.roundRect(40, 1110, W-80, 780, 40); ctx.fill(); ctx.restore();
+  ctx.save(); ctx.fillStyle = 'rgba(4,14,30,.97)'; ctx.beginPath(); ctx.roundRect(40, 1110, W-80, 780, 40); ctx.fill(); ctx.restore(); cards.push({x:40, y:1110, w:W-80, h:780});
   pill(W/2, 1170, `第 ${L.n+1} 次掠过金星：拖动瞄准点，松手`, {size:38, color:C.gold});
   // 金星运动方向
   const vvA = Math.atan2(-fb.vv[1], fb.vv[0]);
@@ -506,7 +519,7 @@ function render(){
   ctx.setTransform(view.dpr,0,0,view.dpr,0,0); ctx.fillStyle = '#081d2c'; ctx.fillRect(0,0,cv.width,cv.height);
   ctx.setTransform(view.dpr*view.s, 0, 0, view.dpr*view.s, view.dpr*view.ox, view.dpr*view.oy);
   ctx.save(); ctx.beginPath(); ctx.rect(0,0,W,H); ctx.clip();
-  buttons = [];
+  buttons = []; cards = []; layout = { earthLabel:null };
   drawBg(G.t);
   if (G.scene === 'title') drawTitle(G.t);
   else if (G.scene === 'l1') drawL1(G.t);
@@ -514,7 +527,7 @@ function render(){
   else if (G.scene === 'l3') drawL3(G.t);
   else drawEnd(G.t);
   ctx.restore();
-  window.__houyi_buttons = buttons;
+  window.__houyi_buttons = buttons; layout.cards = cards; window.__houyi_layout = layout;
 }
 let manual = false, last = performance.now();
 function frame(now){ const dt = Math.min(0.05, (now - last)/1000); last = now; if (!manual) update(dt); render(); requestAnimationFrame(frame); }

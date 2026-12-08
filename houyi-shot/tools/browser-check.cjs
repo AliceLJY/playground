@@ -40,6 +40,15 @@ const check = (ok, msg) => { if (!ok) fails.push(msg); console.log(`${ok ? 'PASS
       const x = vp.width / 2, y = vp.height * 0.55;
       await page.mouse.move(x, y); await page.mouse.down(); await page.mouse.move(x + dx, y + dy, { steps: 10 }); await step(30); await page.mouse.up(); await step(30);
     };
+    // 结果卡、金星特写不能盖住「地球带着你往这边跑」那两行标注（2026-12-08 巡检单第 4 条）
+    let coverChecks = 0;
+    const noCover = async where => {
+      const l = await page.evaluate(() => window.__houyi_layout);
+      check(!!l && Array.isArray(l.cards), `${vp.name}: ${where} 读得到卡片和标注的外框`); if (!l) return;
+      const b = l.earthLabel, hit = b && l.cards.find(c => b.x < c.x + c.w && b.x + b.w > c.x && b.y < c.y + c.h && b.y + b.h > c.y);
+      if (l.cards.length) coverChecks++;
+      check(!hit, `${vp.name}: ${where} 标注没被卡片盖住${hit ? `（标注 y ${b.y.toFixed(0)}–${(b.y + b.h).toFixed(0)}，卡片从 y ${hit.y.toFixed(0)} 起）` : ''}`);
+    };
     await step(100); await shot('00-title');
     await tapButton('start');
     check((await snap()).scene === 'l1', `${vp.name}: 点「开射」进第一关`);
@@ -55,14 +64,14 @@ const check = (ok, msg) => { if (!ok) fails.push(msg); console.log(`${ok ? 'PASS
     s = await snap(); check(s.l1 === 'escaped', `${vp.name}: 火箭满力飞出地球（${s.l1}）`);
     await tapButton('next');
     // 第二关：先对准太阳（往下拖 = 往上射）—— 应该失败
-    await drag(0, 400 * k * 2.2); await step(4000); await shot('04-l2-at-sun');
+    await drag(0, 400 * k * 2.2); await step(4000); await shot('04-l2-at-sun'); await noCover('第二关没射中的结果卡');
     s = await snap(); check(s.l2 !== 'hitSun', `${vp.name}: 对准太阳射打不中（${s.l2}）`);
     await tapButton('retry');
     // 往右拖 = 往左（地球反方向）射
-    await drag(400 * k * 2.2, 0); await step(4000); await shot('05-l2-retro');
+    await drag(400 * k * 2.2, 0); await step(4000); await shot('05-l2-retro'); await noCover('第二关知识卡');
     s = await snap(); check(s.l2 === 'hitSun', `${vp.name}: 往反方向射撞进太阳（${s.l2}）`);
     await tapButton('next');
-    await drag(400 * k * 2.2, 0); await step(3000); await shot('06-l3-flyby');
+    await drag(400 * k * 2.2, 0); await step(3000); await shot('06-l3-flyby'); await noCover('第三关金星特写');
     s = await snap(); check(s.phase === 'flyby', `${vp.name}: 第三关碰到金星（${s.phase}）`);
     // 在特写里拖到「金星前面」紧贴的位置松手，七次
     for (let i = 0; i < 7; i++) {
@@ -76,7 +85,8 @@ const check = (ok, msg) => { if (!ok) fails.push(msg); console.log(`${ok ? 'PASS
       await page.mouse.move(pt[0], pt[1]); await page.mouse.down(); await step(30); await page.mouse.up(); await step(3000);
       if (i === 0) await shot('07-l3-after-first');
     }
-    await step(3000); await shot('08-l3-result');
+    await step(3000); await shot('08-l3-result'); await noCover('第三关知识卡');
+    check(coverChecks === 4, `${vp.name}: 四处都真有卡片在场（${coverChecks}）`);
     s = await snap(); check(s.phase === 'result' && s.stars >= 2, `${vp.name}: 七次都从前面过拿到两星以上（${s.stars} 星，${s.record} km）`);
     await tapButton('next'); await shot('09-end');
     check((await snap()).scene === 'end', `${vp.name}: 进判决页`);
