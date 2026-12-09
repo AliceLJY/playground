@@ -1521,6 +1521,7 @@
   function modeBanner() {
     $('#history-tab').hidden=demo || wallMode || mvMode || !historyAvailable;
     const key = `${demo}:${guest}:${view}`; if (key === modeKey) return; modeKey = key;
+    $('.clock small').textContent = demo ? '演示时间' : '北京时间';
     $('#mode-text').textContent = demo ? `演示模式 · 模拟数据${view && view !== 'hero' ? ' · 场景预览' : ''}` : guest ? '实时状态 · 访客视角' : '本机状态 · 每 10 秒更新';
     $('#mode').classList.toggle('live', !demo);
     $('#board-tab').hidden=guest && !demo;
