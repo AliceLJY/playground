@@ -185,10 +185,54 @@ export async function etwinActivity(file, memory) {
   } finally { await handle.close(); }
 }
 
-export async function collect(source, previous = {}) {
+// GitHub: Duet works in the cloud and leaves no trace on this machine; what it leaves is claude/* branches and pull
+// requests on Alice's account. The account's public event feed (with gh's login, private repositories too) shows them:
+// a branch created or pushed is work, a pull request opened from such a branch is a delivery. Only times leave this
+// function; branch names, repositories, titles and the raw feed are never kept or logged. The feed lags (GitHub says
+// 30 s to hours, usually minutes) and PushEvent no longer lists commits, so the ref is all there is to go on.
+export const GITHUB_MIN_INTERVAL = 2 * 60_000;
+export const GITHUB_DEFAULT_COMMAND = ['/opt/homebrew/bin/gh', 'api'];
+export function githubSignals(events, prefix, now) {
+  if (!Array.isArray(events)) throw new Error('Not a feed');
+  let workAt = 0, prAt = 0;
+  const branch = ref => typeof ref === 'string' && ref.startsWith(prefix) && ref.length > prefix.length;
+  for (const e of events) {
+    if (!e || typeof e !== 'object' || typeof e.type !== 'string') continue;
+    const at = Date.parse(e.created_at);
+    if (!Number.isFinite(at) || at <= 0 || at > now + 60_000) continue;
+    const p = e.payload && typeof e.payload === 'object' ? e.payload : {};
+    if (e.type === 'CreateEvent' && p.ref_type === 'branch' && branch(p.ref)) workAt = Math.max(workAt, at);
+    else if (e.type === 'PushEvent' && typeof p.ref === 'string' && p.ref.startsWith('refs/heads/') && branch(p.ref.slice(11))) workAt = Math.max(workAt, at);
+    else if (e.type === 'PullRequestEvent' && p.action === 'opened' && branch(p.pull_request?.head?.ref)) prAt = Math.max(prAt, at);
+  }
+  return { workAt, prAt };
+}
+const runFile = async (file, args, options) => (await exec(file, args, options)).stdout;
+export async function githubActivity(source, memory = {}, { now = Date.now(), run = runFile, log = () => {} } = {}) {
+  const interval = Math.max(GITHUB_MIN_INTERVAL, Number.isFinite(source.intervalMs) ? source.intervalMs : 0);
+  const cached = { workAt: memory.ghWorkAt || 0, prAt: memory.ghPrAt || 0 };
+  // Asked at most once every two minutes; between asks the last answer stands, a failed one included.
+  if (Number.isFinite(memory.ghFetchedAt) && now - memory.ghFetchedAt < interval && now >= memory.ghFetchedAt) return memory.ghError ? { error: true } : cached;
+  const [file, ...args] = source.command || GITHUB_DEFAULT_COMMAND;
+  const prefix = source.branchPrefix || 'claude/';
+  try {
+    const out = await run(file, [...args, `/users/${source.user}/events?per_page=100`], { timeout: 10_000, maxBuffer: 4 * 1024 * 1024 });
+    const found = githubSignals(JSON.parse(out), prefix, now);
+    // The feed only reaches back so far: an older sighting is kept rather than forgotten when it scrolls off.
+    const next = { workAt: Math.max(found.workAt, cached.workAt), prAt: Math.max(found.prAt, cached.prAt) };
+    if (memory.ghError !== false) log('github collector: fetch ok');
+    return { ...next, memory: { ghFetchedAt: now, ghWorkAt: next.workAt, ghPrAt: next.prAt, ghError: false } };
+  } catch {
+    if (memory.ghError !== true) log('github collector: fetch failed');
+    return { error: true, memory: { ghFetchedAt: now, ghError: true } };
+  }
+}
+
+export async function collect(source, previous = {}, options = {}) {
   try {
     switch (source.type) {
       case 'push': case 'courier': return {};
+      case 'github': return await githubActivity(source, previous.memory || {}, options);
       case 'cc': return await sessions(expand(source.directory));
       case 'codex': {
         const running = codexRunning(await ps());

@@ -48,6 +48,10 @@ export function mtimeStatus({ running, mtime }, now) {
   return inactive(mtime, now);
 }
 
+// How long one push or new claude/* branch keeps the desk busy (the feed itself lags minutes behind).
+export const GITHUB_BUSY_MINUTES = 15;
+export const githubBusyMs = source => (Number.isInteger(source.busyMinutes) ? source.busyMinutes : GITHUB_BUSY_MINUTES) * MINUTE;
+
 export function deriveSignal(source, signal, previous = {}, now) {
   const memory = { ...(previous.memory || {}) };
   const result = (status, extra = {}) => ({ status, memory, ...extra });
@@ -57,6 +61,20 @@ export function deriveSignal(source, signal, previous = {}, now) {
     return result(at ? inactive(at, now) : 'idle', { badge: source.waitLabel || '' });
   }
   if (source.type === 'courier') return result('idle');
+  if (source.type === 'github') {
+    // Pushed or created a claude/* branch in the last minutes: working. Opened a pull request from one: a delivery,
+    // done for 20 s, like a new file at an artifacts desk (an old one first seen at start-up is a baseline only).
+    // Nothing for a while: idle with the badge, day or night; a failed read is unknown, never idle.
+    const workAt = validTime(signal.workAt, now) ? signal.workAt : 0, prAt = validTime(signal.prAt, now) ? signal.prAt : 0;
+    if (prAt && (!memory.seenPrAt || prAt > memory.seenPrAt)) {
+      if (memory.seenPrAt || now - prAt < 120 * MINUTE) memory.doneUntil = now + 20_000;
+      memory.seenPrAt = prAt;
+    }
+    const lastSignalAt = Math.max(workAt, prAt) || undefined;
+    if (memory.doneUntil > now) return result('done', { lastSignalAt, badge: '' });
+    if (workAt && now - workAt < githubBusyMs(source)) return result('busy', { lastSignalAt: workAt, badge: '' });
+    return result('idle', { ...(lastSignalAt ? { lastSignalAt } : {}), badge: source.waitLabel ?? '等派活' });
+  }
   if (source.type === 'codex') {
     if (signal.running === true) return result('busy', { lastSignalAt: now });
     if (signal.running !== false) return result('unknown');

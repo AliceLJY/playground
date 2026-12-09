@@ -1,0 +1,243 @@
+[
+ {
+  "id": "1001",
+  "type": "PushEvent",
+  "actor": {
+   "login": "example-user"
+  },
+  "repo": {
+   "name": "example-user/repo-a"
+  },
+  "payload": {
+   "repository_id": 1,
+   "push_id": 11,
+   "ref": "refs/heads/main",
+   "head": "0000000000000000000000000000000000000000",
+   "before": "1111111111111111111111111111111111111111"
+  },
+  "public": false,
+  "created_at": "2026-12-08T05:58:00Z"
+ },
+ {
+  "id": "1002",
+  "type": "PullRequestEvent",
+  "actor": {
+   "login": "example-user"
+  },
+  "repo": {
+   "name": "example-user/repo-a"
+  },
+  "payload": {
+   "action": "opened",
+   "number": 7,
+   "pull_request": {
+    "number": 7,
+    "head": {
+     "ref": "feature/not-ours"
+    },
+    "base": {
+     "ref": "main"
+    }
+   }
+  },
+  "public": false,
+  "created_at": "2026-12-08T05:56:00Z"
+ },
+ {
+  "id": "1003",
+  "type": "PushEvent",
+  "actor": {
+   "login": "example-user"
+  },
+  "repo": {
+   "name": "example-user/repo-a"
+  },
+  "payload": {
+   "repository_id": 1,
+   "push_id": 12,
+   "ref": "refs/heads/claude/example-task",
+   "head": "2222222222222222222222222222222222222222",
+   "before": "3333333333333333333333333333333333333333",
+   "commits": []
+  },
+  "public": false,
+  "created_at": "2026-12-08T05:55:00Z"
+ },
+ {
+  "id": "1004",
+  "type": "PullRequestEvent",
+  "actor": {
+   "login": "example-user"
+  },
+  "repo": {
+   "name": "example-user/repo-b"
+  },
+  "payload": {
+   "action": "opened",
+   "number": 8,
+   "pull_request": {
+    "number": 8,
+    "head": {
+     "ref": "claude/example-task"
+    },
+    "base": {
+     "ref": "main"
+    }
+   }
+  },
+  "public": false,
+  "created_at": "2026-12-08T05:52:00Z"
+ },
+ {
+  "id": "1005",
+  "type": "PullRequestEvent",
+  "actor": {
+   "login": "example-user"
+  },
+  "repo": {
+   "name": "example-user/repo-a"
+  },
+  "payload": {
+   "action": "closed",
+   "number": 6,
+   "pull_request": {
+    "number": 6,
+    "head": {
+     "ref": "claude/older-task"
+    },
+    "base": {
+     "ref": "main"
+    }
+   }
+  },
+  "public": false,
+  "created_at": "2026-12-08T05:51:00Z"
+ },
+ {
+  "id": "1006",
+  "type": "CreateEvent",
+  "actor": {
+   "login": "example-user"
+  },
+  "repo": {
+   "name": "example-user/repo-a"
+  },
+  "payload": {
+   "ref": "claude/example-task",
+   "ref_type": "branch",
+   "master_branch": "main"
+  },
+  "public": false,
+  "created_at": "2026-12-08T05:50:00Z"
+ },
+ {
+  "id": "1007",
+  "type": "CreateEvent",
+  "actor": {
+   "login": "example-user"
+  },
+  "repo": {
+   "name": "example-user/repo-a"
+  },
+  "payload": {
+   "ref": null,
+   "ref_type": "repository",
+   "master_branch": "main"
+  },
+  "public": false,
+  "created_at": "2026-12-08T05:49:00Z"
+ },
+ {
+  "id": "1008",
+  "type": "CreateEvent",
+  "actor": {
+   "login": "example-user"
+  },
+  "repo": {
+   "name": "example-user/repo-a"
+  },
+  "payload": {
+   "ref": "claude-lookalike",
+   "ref_type": "branch"
+  },
+  "public": false,
+  "created_at": "2026-12-08T05:48:00Z"
+ },
+ {
+  "id": "1009",
+  "type": "WatchEvent",
+  "actor": {
+   "login": "example-user"
+  },
+  "repo": {
+   "name": "example-user/repo-a"
+  },
+  "payload": {
+   "action": "started"
+  },
+  "public": false,
+  "created_at": "2026-12-08T05:47:00Z"
+ },
+ {
+  "id": "1010",
+  "type": "PushEvent",
+  "actor": {
+   "login": "example-user"
+  },
+  "repo": {
+   "name": "example-user/repo-a"
+  },
+  "payload": {
+   "ref": "refs/heads/claude/broken-time"
+  },
+  "public": false,
+  "created_at": "not a time"
+ },
+ {
+  "id": "1011",
+  "type": "PushEvent",
+  "actor": {
+   "login": "example-user"
+  },
+  "repo": {
+   "name": "example-user/repo-a"
+  },
+  "payload": {
+   "ref": "refs/heads/claude/from-the-future"
+  },
+  "public": false,
+  "created_at": "2026-12-09T05:00:00Z"
+ },
+ {
+  "id": "1012",
+  "type": "CreateEvent",
+  "actor": {
+   "login": "example-user"
+  },
+  "repo": {
+   "name": "example-user/repo-a"
+  },
+  "payload": {
+   "ref": "claude/",
+   "ref_type": "branch"
+  },
+  "public": false,
+  "created_at": "2026-12-08T05:40:00Z"
+ },
+ {
+  "id": "1013",
+  "type": "DeleteEvent",
+  "actor": {
+   "login": "example-user"
+  },
+  "repo": {
+   "name": "example-user/repo-a"
+  },
+  "payload": {
+   "ref": "claude/example-task",
+   "ref_type": "branch"
+  },
+  "public": false,
+  "created_at": "2026-12-08T05:59:00Z"
+ }
+]
