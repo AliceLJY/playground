@@ -112,6 +112,7 @@ namespace XJ
             query.TryGetValue("view", out view); if (view == null) view = "";
             // 调机位用的调试参数：cam=x,y,z,lx,ly,lz（厨房）、bcam=（卧室）、hw= / bhw= 竖屏横向半宽
             CamParam("cam", ref camK, ref lookK); CamParam("bcam", ref camB, ref lookB);
+            { string xs; if (query.TryGetValue("xshove", out xs)) { var q2 = xs.Split(','); float x, z; if (q2.Length == 2 && float.TryParse(q2[0], NumberStyles.Float, CultureInfo.InvariantCulture, out x) && float.TryParse(q2[1], NumberStyles.Float, CultureInfo.InvariantCulture, out z)) xShoved = new Vector3(x, 0f, z); } }
             { string bc; if (query.TryGetValue("bcat", out bc)) { var q3 = bc.Split(','); float x, y, z; if (q3.Length == 3 && float.TryParse(q3[0], NumberStyles.Float, CultureInfo.InvariantCulture, out x) && float.TryParse(q3[1], NumberStyles.Float, CultureInfo.InvariantCulture, out y) && float.TryParse(q3[2], NumberStyles.Float, CultureInfo.InvariantCulture, out z)) bedCatPos = new Vector3(x, y, z); } }
             string hw; if (query.TryGetValue("hw", out hw)) float.TryParse(hw, NumberStyles.Float, CultureInfo.InvariantCulture, out halfWK);
             if (query.TryGetValue("bhw", out hw)) float.TryParse(hw, NumberStyles.Float, CultureInfo.InvariantCulture, out halfWB);
@@ -148,7 +149,7 @@ namespace XJ
                     break;
                 case "wake":
                     ap = new Autopilot("reckless", seed); autoMode = "reckless";
-                    while (!(phase == Phase.Fail && phaseT >= 0.9f) && guard++ < 60 * 150) Tick(DT);
+                    while (!(phase == Phase.Fail && phaseT >= FailCardAt() + 0.2f) && guard++ < 60 * 150) Tick(DT);   // 12-09 第四轮：打起来先扭打完才出失败卡
                     viewOk = phase == Phase.Fail;
                     break;
                 case "eat":
@@ -197,9 +198,50 @@ namespace XJ
                     for (int i = 0; i < 21; i++) Tick(DT);
                     viewOk = phase == Phase.Kitchen && Petting() && petWho == 1;
                     break;
+                // ---- 12-09 第四轮 ----
+                case "stretch":  // 三花闻着味醒来、在沙发上伸懒腰（预兆）的中段
+                    ap = new Autopilot("good", seed); autoMode = "good";
+                    while (!(sAwake && sh == ShMode.Wake && shT >= ShWakeDur() * 0.55f) && phase != Phase.Fail && phase != Phase.End && guard++ < 60 * 150) Tick(DT);
+                    viewOk = phase == Phase.Kitchen && sh == ShMode.Wake;
+                    break;
+                case "walk":     // 小橘在走（第一次往碗边走的半路上）
+                    ap = new Autopilot("good", seed); autoMode = "good";
+                    while (!(phase == Phase.Kitchen && (cat == CatMode.Approach || cat == CatMode.Eye || cat == CatMode.Return) && catT > 0.3f && (cat != CatMode.Eye || catT < eyeWalk - 0.1f)) && phase != Phase.Fail && phase != Phase.End && guard++ < 60 * 150) Tick(DT);
+                    viewOk = phase == Phase.Kitchen && XjWalkingNow();
+                    break;
+                case "shwalk":   // 三花从沙发走到自己碗边的半路上
+                    ap = new Autopilot("good", seed); autoMode = "good";
+                    while (!(sh == ShMode.Walk && shT > sWalk.dur * 0.4f) && phase != Phase.Fail && phase != Phase.End && guard++ < 60 * 150) Tick(DT);
+                    viewOk = phase == Phase.Kitchen && sh == ShMode.Walk;
+                    break;
+                case "stage1":   // 火气低：被挤开的小橘盯着、哈气
+                case "stage2":   // 火气中：弓背炸毛
+                case "stage3":   // 火气高：前爪连拍
+                    {
+                        int want = view[5] - '0';
+                        float lo = want == 1 ? Rules.StageLow : (want == 2 ? Rules.StageMid : Rules.StageHigh), hi = want == 1 ? Rules.StageMid : (want == 2 ? Rules.StageHigh : 100f);
+                        ap = new Autopilot("xonly", seed); autoMode = "xonly";
+                        // 这一段只为拍到「正在这个阶段」：火气按阶段停在中间（拍完改回去），等动作播了 1 s 再定格
+                        float keepS = Rules.FightShove, keepD = Rules.FightDecay, keepW = Rules.FightSwipe, keepN = Rules.FightNoise, keepE = Rules.FightEnvy;
+                        while (!(cat == CatMode.Shoved && FightStage() == want) && phase != Phase.Fail && phase != Phase.End && guard++ < 60 * 150) Tick(DT);
+                        Rules.FightShove = 0f; Rules.FightDecay = 0f; Rules.FightSwipe = 0f; Rules.FightNoise = 0f; Rules.FightEnvy = 0f;
+                        for (int i = 0; i < 60 && phase == Phase.Kitchen; i++) Tick(DT);
+                        Rules.FightShove = keepS; Rules.FightDecay = keepD; Rules.FightSwipe = keepW; Rules.FightNoise = keepN; Rules.FightEnvy = keepE;
+                        viewOk = phase == Phase.Kitchen && cat == CatMode.Shoved && FightStage() == want;
+                    }
+                    break;
+                case "tussle":   // 火气满了扑上去扭打（打到一半）
+                case "flee":     // 打完小橘跑开、三花还炸着毛
+                    ap = new Autopilot("xonly", seed); autoMode = "xonly";
+                    {
+                        float at = view == "tussle" ? 1.2f : aTussle.Duration() + 0.35f;
+                        while (!(phase == Phase.Fail && failCause != "" && phaseT >= at) && guard++ < 60 * 150) Tick(DT);
+                        viewOk = phase == Phase.Fail && (view == "tussle" ? TussleOn() : !TussleOn());
+                    }
+                    break;
                 case "fight":    // 打起来（输）
                     ap = new Autopilot("xonly", seed); autoMode = "xonly";
-                    while (!(phase == Phase.Fail && phaseT >= 0.9f) && guard++ < 60 * 150) Tick(DT);   // 0.7 s 后失败卡才出来
+                    while (!(phase == Phase.Fail && phaseT >= FailCardAt() + 0.2f) && guard++ < 60 * 150) Tick(DT);   // 失败卡在扭打放完后才出来（12-09 第四轮；原来 0.7 s）
                     viewOk = phase == Phase.Fail && failCause != "";
                     break;
             }
@@ -265,7 +307,7 @@ namespace XJ
             sniffCount = 0; headHits = 0; eaten = 0; sniffLeadMin = -1f; eatStage = 0; chewT = -9f; lastBonkT = -9f;
             bedMeowT = 0.8f;
             held = false; kbTilt = 0; petHold = false;
-            ResetDuo();
+            ResetDuo(); ResetR4();
             SetPhase(Phase.Bedroom);
             if (sfx != null) sfx.StopLoops();
         }
@@ -283,7 +325,7 @@ namespace XJ
             ClearKibble();
             meow = Rules.MeowStart; wake = 0; inBowl = 0; bestInBowl = 0; spilled = 0; spawned = 0; meows = 0; rubs = 0;
             kitchenT = 0; lastGainT = 0; flowAcc = 0; hissT = -9f; headBiteT = -9f; catSay = ""; catSayT = -9f;
-            landErr = 0; landSamples = 0; rescued = 0; noiseMeow = 0; noiseSpill = 0;
+            landErr = 0; landSamples = 0; rescued = 0; noiseMeow = 0; noiseSpill = 0; overflowX = 0; overflowS = 0;
             if (bowlPhys != null)
             {
                 bowlPhys.bounciness = Rules.BowlBounce; kibblePhys.bounciness = Rules.KibbleBounce;
@@ -297,7 +339,7 @@ namespace XJ
             nextSniffT = simT + Rules.SniffFirst + 2f * (float)rng.NextDouble();
             sniffCount = 0; headHits = 0; eaten = 0; sniffLeadMin = -1f; eatStage = 0; chewT = -9f; lastBonkT = -9f; lastSniff = false;
             resultWon = false; held = false; kbTilt = 0; petHold = false;
-            ResetDuo();
+            ResetDuo(); ResetR4();
             SetPhase(Phase.Kitchen);
             if (sfx != null) sfx.StopLoops();
         }
@@ -428,6 +470,7 @@ namespace XJ
                 PostPhysics();
             }
             trauma = Mathf.Max(0f, trauma - dt * 1.6f);
+            TickR4();
         }
 
         void EnterKitchenKeepFade()
@@ -814,10 +857,18 @@ namespace XJ
                 }
                 if (!k.spilled && k.rb.linearVelocity.sqrMagnitude < 9f)
                 {
-                    if (InBowl(p)) n++;
-                    else if (sReady && InBowlS(p)) ns++;
+                    if (InBowl(p)) { n++; inX.Add(k); }
+                    else if (sReady && InBowlS(p)) { ns++; inS.Add(k); }
                 }
             }
+            // 12-09 第四轮：碗满了会溢出来（第三轮三花的碗过了 36 还一直往里装）。比刻度多出 OverX / OverS 粒以后，
+            // 堆在最上面的那几粒从碗边滚出去——落到餐垫或地上照常算撒、算噪声
+            if (phase == Phase.Kitchen)
+            {
+                n -= Overflow(inX, Rules.Target + Rules.OverX, bowlPos, ref overflowX);
+                ns -= Overflow(inS, Rules.TargetS + Rules.OverS, sBowlPos, ref overflowS);
+            }
+            inX.Clear(); inS.Clear();
             inBowl = n; sIn = ns;
             if (startled && cat == CatMode.Sniff)
             {
@@ -836,6 +887,25 @@ namespace XJ
                 if (!sAwake && (bestInBowl >= Rules.ArriveAt || n >= Rules.Target)) Arrive(0);
                 if (WinReady()) Win();
             }
+        }
+
+        readonly List<Kibble> inX = new List<Kibble>(), inS = new List<Kibble>();
+        public int overflowX, overflowS;
+        int Overflow(List<Kibble> inside, int cap, Vector3 center, ref int counter)
+        {
+            int extra = inside.Count - cap;
+            if (extra <= 0) return 0;
+            inside.Sort((a, b) => b.rb.position.y.CompareTo(a.rb.position.y));
+            for (int i = 0; i < extra; i++)
+            {
+                var k = inside[i];
+                Vector3 d = k.rb.position - center; d.y = 0f;
+                // 往外、偏向镜头这边滚（看得见），别往碗后面
+                Vector3 dir = d.sqrMagnitude < 1e-3f ? new Vector3(-0.6f, 0f, -0.8f) : (d.normalized + new Vector3(0f, 0f, -0.6f)).normalized;
+                k.rb.linearVelocity = dir * 6f + Vector3.up * 5f;
+                k.crossed = true; counter++;
+            }
+            return extra;
         }
 
         // ---------------- 每帧 ----------------
@@ -937,6 +1007,12 @@ namespace XJ
             public float shX, shZ; public bool shHeadIn; public float shFeetMinR;
             // 12-09 第四轮：开屏小橘四只脚（每只 x、y、状态：0 看得见 1 被挡 2 陷进被子 3 出画）、整只猫的屏幕外框、看得见的脚数
             public float[] heroFeet = new float[12], heroBox = new float[4]; public int heroFeetOk;
+            // 12-09 第四轮：火气阶段、两只猫现在放的动作和第几格、走路走了多远换了几次帧、步幅；失败卡几秒后出来、在不在扭打
+            public int stage; public string xjAnim, shAnim; public int xjFrame, shFrame, xjWalkFrames, shWalkFrames, xjWalkN, shWalkN;
+            public float xjWalkDist, shWalkDist, xjStride, shStride, xjWalkPhase, shWalkPhase, failCardAt; public bool tussle;
+            public int overflowX, overflowS;
+            public float[] xjVis = new float[2], shVis = new float[2], tusVis = new float[2];   // 猫身真正的左右边（视口 x），出画检查用
+            public float[] petHand = new float[2]; public float shWakeT, shWakeDur;
         }
         State st = new State();
 
@@ -998,7 +1074,11 @@ namespace XJ
         }
 
         // 现在画着的是哪张小橘：埋头姿势（闻碗、吃）还是站姿
-        CatCard ActiveCat() { if (xjPaw != null && xjPaw.gameObject.activeInHierarchy) return xjPaw; return xjEat != null && xjEat.gameObject.activeInHierarchy ? xjEat : xiaoju; }
+        CatCard ActiveCat()
+        {
+            foreach (var c in new[] { cXjWalk, cXjArch, cXjSwat }) if (c != null && c.gameObject.activeInHierarchy) return c;
+            if (xjPaw != null && xjPaw.gameObject.activeInHierarchy) return xjPaw; return xjEat != null && xjEat.gameObject.activeInHierarchy ? xjEat : xiaoju;
+        }
 
         // 脚的两组（前爪、后爪）在图里的位置：每张卡片自己的 footU（站姿按 lumao 小橘量，埋头那张按 xj-eat 量）
         void MeasureFeet(out bool headIn, out float feetMinR, out float feetCover)

@@ -23,6 +23,7 @@ namespace XJ
         void UpdateSanhuaView(bool bed)
         {
             bool asleep = !sAwake || sh == ShMode.Sleep || sh == ShMode.Wake;
+            shWalkingView = false; shBobView = 0f;
             bool shown = !bed && phase != Phase.End;
             bool eatPose = sAwake && (sh == ShMode.Steal || (sh == ShMode.Eat && (shEatStage == 1 || shEatStage == 4)));
             bool swipePose = sAwake && (sh == ShMode.Fight ? Mathf.Sin(simT * 9f) > -0.2f : simT - shSwipeT < 0.4f) && !eatPose;
@@ -57,6 +58,7 @@ namespace XJ
             float bob = 0f, roll = 0f; Vector3 lean = Vector3.zero;
             bool walking = sh == ShMode.Walk || sh == ShMode.Home || sh == ShMode.Go || (sh == ShMode.Eat && (shEatStage == 0 || shEatStage == 3));
             if (walking) bob = Mathf.Abs(Mathf.Sin(shT * Mathf.PI * 4f)) * 0.06f;
+            shWalkingView = walking; shBobView = bob;
             if (sh == ShMode.Envy) { float k = Smooth(shT / 0.5f); lean = new Vector3(0.12f * k, 0f, -0.05f * k); roll = -6f * k; }
             if (sh == ShMode.Fight) roll = Mathf.Cos(simT * 29f) * 14f;
             CatCard c = swipePose ? shSwipeCard : shStand;
@@ -116,8 +118,12 @@ namespace XJ
             float t = (simT - petT) / Rules.PetDur;
             // 从头后面顺着背往尾巴摸（不摸在字泡底下）
             // 图里猫头在左、身子往右（WorldAt 已经算上翻转），往右挪就是往背上摸
-            Vector3 head = c.WorldAt(c.headUV.x + 0.12f, c.headUV.y) + Vector3.up * 0.12f;
-            Vector3 back = c.WorldAt(c.headUV.x + 0.36f, Mathf.Lerp(c.headUV.y, 0.85f, 0.3f)) + Vector3.up * 0.12f;
+            // 12-09 第四轮：手往镜头这边挪 0.45（原来和卡片几乎同一平面，被猫挡住、橘色背上看不出来），主要摸在背上，不在字泡底下
+            Vector3 toCam = cam.transform.position - c.transform.position; toCam.y = 0f; toCam = toCam.normalized * 0.45f;
+            // 手贴着背：从肩胛（头后面）摸到腰，高度取猫背那一条线（头顶往下一点），不悬在头上
+            float backV = Mathf.Min(c.headUV.y - 0.08f, 0.74f);
+            Vector3 head = c.WorldAt(c.headUV.x + 0.2f, backV) + Vector3.up * 0.06f + toCam;
+            Vector3 back = c.WorldAt(c.headUV.x + 0.46f, backV - 0.04f) + Vector3.up * 0.06f + toCam;
             Vector3 start = Vector3.Lerp(PetShoulder, head, 0.55f);
             Vector3 hp;
             if (t < 0.2f) hp = Vector3.Lerp(start, head, Smooth(t / 0.2f));

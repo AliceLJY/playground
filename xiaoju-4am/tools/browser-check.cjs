@@ -18,6 +18,7 @@ const flag = (n) => { const i = args.indexOf(n); if (i < 0) return false; args.s
 const useChrome = flag('--chrome');
 const quick = flag('--quick');
 const onlySymptoms = flag('--symptoms');   // 只跑 A11、A12（试玩反馈修复前后对比用）
+const onlyArg = (() => { const i = args.findIndex((x) => x.startsWith('--only=')); if (i < 0) return ''; const v = args[i].slice(7); args.splice(i, 1); return v; })();   // 只跑列出的几项：--only=human,auto,difficulty,hero,r4,aspect
 const onlyR4 = flag('--r4');   // 12-09 第四轮：只跑 A22 起的第四轮检查（开屏脚、走路步态、打架分阶段、预兆）
 const out = args[0] || 'check-out';
 const base = args[1] || 'http://127.0.0.1:8981/index.html';
@@ -35,7 +36,8 @@ const check = (name, pass, detail) => {
   if (!pass) failed++;
   console.log(pass ? 'ok  ' : 'FAIL', name, detail == null ? '' : JSON.stringify(detail));
 };
-const url = (q) => base.replace(/[?#].*$/, '') + q;
+// XJ_SET=名字:值,名字:值 只给调参探索用：每个页面都带上 &set=…（不重新构建就能试数值）
+const url = (q) => base.replace(/[?#].*$/, '') + q + (process.env.XJ_SET ? (q.includes('?') ? '&' : '?') + 'set=' + process.env.XJ_SET : '');
 const origin = new URL(base).origin;
 
 async function open(browser, ctxOpts, query) {
@@ -263,7 +265,7 @@ async function humanTouchBatch(browser) {
   for (const seed of seeds) { const row = await humanTouchRound(page, cdp, vp.viewport, seed); rows.push(row); console.log('  真人触屏', JSON.stringify(row)); }
   const wr = rows.filter((r) => r.won).length / rows.length;
   // 12-09 第三轮：Alice 第二轮「挺简单的」，目标从 40%–80% 收到 40%–60%
-  check('A15 真人触屏档胜率 40%–60%（两侧都不偏）', wr >= 0.4 && wr <= 0.6, { rate: wr, won: rows.filter((r) => r.won).length + '/' + rows.length });
+  check('A15 真人触屏档胜率 50%–65%（两侧都不偏；12-09 第四轮，第三轮是 40%–60%）', wr >= 0.5 && wr <= 0.65, { rate: wr, won: rows.filter((r) => r.won).length + '/' + rows.length });
   await shot(page, 'human-touch-last');
   const mean = (k) => rows.reduce((a, b) => a + b[k], 0) / rows.length;
   report.runs.humanTouch = rows;
@@ -298,6 +300,181 @@ async function heroCheck(browser) {
     check(`A22 开屏页面报错为 0（${tag}）`, errors.length === 0, errors.slice(0, 3));
     await ctx.close();
   }
+}
+
+// ---- 12-09 第四轮：A23 走路有步态、脚不打滑；A24 打架分阶段升级；A25 三花醒来有预兆；A26 碗满会溢出；A27 毛边（手、尾巴） ----
+// 走路一段一段地采样（每 50 ms 推一步）：只在两次采样都在「走」时算。位移用游戏里猫的位置（catX/catZ、shX/shZ），
+// 帧的推进用动作自己的循环相位（xjWalkPhase × 步幅）。两者之比接近 1 说明一个循环走了一个步幅那么远——脚踩在地上不往前滑也不往后蹭。
+// 步幅是 video2dsprite gait_loop measure-stride 从生成视频里量的（小橘 238 px/循环、三花 192 px/循环，换算成世界单位），不是这里自己定的
+async function walkCheck(browser) {
+  const { ctx, page, errors } = await open(browser, PHONES.iphone, '?');
+  const rows = await page.evaluate(() => {
+    const P = window.__PLAYTEST__; P.cmd('auto:good'); P.setSeed(3); P.cmd('wake');
+    const out = []; let s = P.snapshot(), g = 0;
+    while (g++ < 900 && s.phase !== 'end' && s.phase !== 'fail') { P.step(50); s = P.snapshot(); out.push({ t: s.simT, cat: s.cat, sh: s.sh, xa: s.xjAnim, sa: s.shAnim, xf: s.xjFrame, sf: s.shFrame, x: s.catX, z: s.catZ, sx: s.shX, sz: s.shZ, xp: s.xjWalkPhase, sp: s.shWalkPhase, xs: s.xjStride, ss: s.shStride, xn: s.xjWalkN, sn: s.shWalkN }); }
+    return out;
+  });
+  const walkModes = ['Approach', 'Return', 'Home', 'Go', 'PawGo'];
+  const shWalkModes = ['Walk', 'Home', 'Go'];
+  const meas = (who) => {
+    let dist = 0, adv = 0, pairs = 0, frames = new Set(), maxHz = 0, staticWhileWalk = 0, walkSamples = 0;
+    for (let i = 1; i < rows.length; i++) {
+      const a = rows[i - 1], b = rows[i];
+      const moving = who === 'xj' ? walkModes.includes(b.cat) : shWalkModes.includes(b.sh);
+      if (moving) { walkSamples++; if ((who === 'xj' ? b.xa : b.sa) !== 'walk') staticWhileWalk++; }
+      if ((who === 'xj' ? a.xa : a.sa) !== 'walk' || (who === 'xj' ? b.xa : b.sa) !== 'walk') continue;
+      const d = who === 'xj' ? Math.hypot(b.x - a.x, b.z - a.z) : Math.hypot(b.sx - a.sx, b.sz - a.sz);
+      const ph = who === 'xj' ? b.xp - a.xp : b.sp - a.sp;
+      const stride = who === 'xj' ? b.xs : b.ss;
+      if (d > 1) continue;   // 跳位（重开一局）不算
+      dist += d; adv += ph * stride; pairs++;
+      frames.add(who === 'xj' ? b.xf : b.sf);
+      maxHz = Math.max(maxHz, ph / Math.max(1e-3, b.t - a.t));
+    }
+    return { pairs, dist: +dist.toFixed(2), advanced: +adv.toFixed(2), ratio: adv > 0 ? +(dist / adv).toFixed(3) : 0, frames: frames.size, of: who === 'xj' ? rows[0].xn : rows[0].sn, maxHz: +maxHz.toFixed(2), staticWhileWalk, walkSamples };
+  };
+  const xj = meas('xj'), sh = meas('sh');
+  report.runs.walk = { xj, sh, samples: rows.length };
+  check('A23 小橘走路时放走路帧（走着的采样里没有一帧是静态卡片平移）', xj.walkSamples >= 10 && xj.staticWhileWalk === 0, xj);
+  check('A23 小橘走路换帧（一局里走路帧至少换过 12 格）', xj.frames >= 12, xj);
+  check('A23 小橘脚不打滑：走过的路 ÷（循环推进 × 步幅）在 0.9–1.1', xj.pairs >= 20 && xj.ratio >= 0.9 && xj.ratio <= 1.1, xj);
+  check('A23 三花走路时放走路帧、换帧、不打滑', sh.walkSamples >= 10 && sh.staticWhileWalk === 0 && sh.frames >= 10 && sh.ratio >= 0.9 && sh.ratio <= 1.1, sh);
+  check('A23 步频不离谱（每秒不超过 3.5 个循环，真猫快走约 2–3 步/秒）', xj.maxHz <= 3.5 && sh.maxHz <= 3.5, { xj: xj.maxHz, sh: sh.maxHz });
+  // 走路连拍：小橘第一次往碗边走的那段，每 80 ms 一张，拼起来人眼看
+  await page.evaluate(() => { const P = window.__PLAYTEST__; P.cmd('auto:good'); P.setSeed(3); P.cmd('wake'); });
+  await waitPhase(page, ['kitchen'], 20000);
+  const burst = [];
+  for (let i = 0; i < 400 && burst.length < 10; i++) {
+    const s = await page.evaluate(() => { const P = window.__PLAYTEST__; P.cmd('freeze:1'); P.step(40); return P.snapshot(); });
+    if (s.xjAnim === 'walk') { await page.waitForTimeout(120); burst.push(await shot(page, `walk-burst-${String(burst.length).padStart(2, '0')}`, { frame: s.xjFrame, cat: s.cat })); }
+  }
+  check('A23 走路连拍拍到了 10 张（人眼看 walk-burst-*.png）', burst.length === 10, burst);
+  check('A23 走路检查无页面报错', errors.length === 0, errors.slice(0, 3));
+  await ctx.close();
+}
+
+async function stageChecks(browser) {
+  const want = { stage1: [1, '', '在哈气'], stage2: [2, 'arch', '炸毛了'], stage3: [3, 'swat', '动爪了'], tussle: [4, 'tussle', '打起来了'], flee: [4, 'walk', '打起来了'] };
+  for (const [v, [stg, anim, lab]] of Object.entries(want)) {
+    const { ctx, page, errors } = await open(browser, PHONES.iphone, `?view=${v}`);
+    await page.waitForTimeout(700);
+    const s = await snap(page);
+    const label = await page.evaluate(() => document.getElementById('l-wake').textContent);
+    await shot(page, `stage-${v}`);
+    const inFrame = (b) => !b || b[0] < -0.5 || (b[0] >= -0.005 && b[1] <= 1.005);
+    report.runs['stage-' + v] = { stage: s.stage, xjAnim: s.xjAnim, shAnim: s.shAnim, label, xjVis: s.xjVis, shVis: s.shVis, tusVis: s.tusVis };
+    check(`A24 机位 ${v}：火气第 ${stg} 段、小橘放「${anim || '静态'}」、火气条写「${lab}」`, s.viewOk && s.stage === stg && s.xjAnim === anim && label === lab, { viewOk: s.viewOk, stage: s.stage, xjAnim: s.xjAnim, shAnim: s.shAnim, label });
+    if (v !== 'flee') check(`A27 机位 ${v}：两只猫身子都在画面左右边以内`, inFrame(s.xjVis) && inFrame(s.shVis) && (v !== 'tussle' || inFrame(s.tusVis)), { xjVis: s.xjVis, shVis: s.shVis, tusVis: s.tusVis });
+    if (v === 'flee') check('A24 打完：小橘跑开（走路帧）、三花留着炸毛（弓背帧）', s.xjAnim === 'walk' && s.shAnim === 'arch', { xjAnim: s.xjAnim, shAnim: s.shAnim });
+    check(`A24 机位 ${v} 页面报错为 0`, errors.length === 0, errors.slice(0, 3));
+    await ctx.close();
+  }
+  // 一局真打：只倒小橘碗（xonly），三花来抢，火气一路涨到打起来——阶段要按 1→2→3→4 的顺序出现，动作跟着换
+  const { ctx, page, errors } = await open(browser, PHONES.iphone, '?');
+  const seq = await page.evaluate(() => {
+    const P = window.__PLAYTEST__; P.cmd('auto:xonly'); P.setSeed(5); P.cmd('wake');
+    const out = []; let s = P.snapshot(), g = 0, last = -1;
+    while (g++ < 1500 && s.phase !== 'end') { P.step(50); s = P.snapshot(); if (s.stage !== last) { out.push({ t: +s.simT.toFixed(2), stage: s.stage, xa: s.xjAnim, sa: s.shAnim, cat: s.cat, sh: s.sh, fight: Math.round(s.fight) }); last = s.stage; } if (s.phase === 'fail' && s.phaseT > 4) break; }
+    return { out, phase: s.phase, failCardAt: s.failCardAt };
+  });
+  const stages = seq.out.map((r) => r.stage);
+  const firstIdx = (k) => stages.indexOf(k);
+  const ordered = [1, 2, 3, 4].every((k) => firstIdx(k) >= 0) && firstIdx(1) < firstIdx(2) && firstIdx(2) < firstIdx(3) && firstIdx(3) < firstIdx(4);
+  report.runs.stageSeq = seq;
+  check('A24 一局里火气按 哈气→炸毛→动爪→打起来 的顺序升级（xonly 种子 5）', ordered && seq.phase === 'fail', { stages, phase: seq.phase });
+  check('A24 打起来先放完扭打（≥ 2 s）才出失败卡', seq.failCardAt >= 2.0, { failCardAt: seq.failCardAt });
+  // 失败卡出现时机：扭打中看不见，failCardAt 之后看得见
+  await page.evaluate(() => { const P = window.__PLAYTEST__; P.cmd('auto:xonly'); P.setSeed(5); P.cmd('wake'); let s = P.snapshot(), g = 0; while (s.phase !== 'fail' && g++ < 2000) { P.step(50); s = P.snapshot(); } P.step(800); P.cmd('freeze:1'); });
+  await page.waitForTimeout(400);
+  const hiddenMid = await page.evaluate(() => !!document.getElementById('c-fail').closest('[hidden]'));
+  await page.evaluate(() => { const P = window.__PLAYTEST__; P.step(3000); P.cmd('freeze:1'); });
+  await page.waitForTimeout(400);
+  const shownAfter = await page.evaluate(() => !document.getElementById('c-fail').closest('[hidden]'));
+  check('A24 失败卡：扭打中（0.8 s）还没出来，打完后出来', hiddenMid && shownAfter, { hiddenMid, shownAfter });
+  check('A24 跑一局无页面报错', errors.length === 0, errors.slice(0, 3));
+  await ctx.close();
+}
+
+// A25 三花醒来先在沙发上伸懒腰（预兆）：闻着味醒来时伸懒腰 ≥ 2.4 s、放伸懒腰帧；她的碗在她跳下沙发前就放好（能先倒）；
+// 从醒来到走到自己碗边 ≥ 4 s；走到碗边后 1.5 s 内不眼红
+async function omenCheck(browser) {
+  const { ctx, page, errors } = await open(browser, PHONES.iphone, '?');
+  const rows = [];
+  for (const seed of [1, 2, 3, 4, 5]) {
+    const r = await page.evaluate((seed) => {
+      const P = window.__PLAYTEST__; P.cmd('auto:good'); P.setSeed(seed); P.cmd('wake');
+      let s = P.snapshot(), g = 0, wakeT = -1, wakeEnd = -1, stretchFrames = new Set(), readyInWake = false, homeT = -1, envyAt = -1, arriveT = -1, why = -1;
+      while (g++ < 2400 && s.phase !== 'end' && s.phase !== 'fail') {
+        P.step(50); s = P.snapshot();
+        if (s.sAwake && arriveT < 0) { arriveT = s.simT; why = s.arriveWhy; }
+        if (s.sh === 'Wake') { if (wakeT < 0) wakeT = s.simT; wakeEnd = s.simT; if (s.shAnim === 'stretch') stretchFrames.add(s.shFrame); if (s.sReady) readyInWake = true; }
+        if (homeT < 0 && (s.sh === 'Wait' || s.sh === 'Envy') && arriveT >= 0) homeT = s.simT;
+        if (homeT >= 0 && envyAt < 0 && (s.sh === 'Envy' || s.sh === 'Go')) envyAt = s.simT;
+        if (homeT >= 0 && s.simT - homeT > 3) break;
+      }
+      return { seed, why, wake: +(wakeEnd - wakeT).toFixed(2), stretchFrames: stretchFrames.size, readyInWake, toHome: homeT >= 0 ? +(homeT - arriveT).toFixed(2) : -1, envyAfter: envyAt >= 0 ? +(envyAt - homeT).toFixed(2) : null };
+    }, seed);
+    rows.push(r);
+  }
+  report.runs.omen = rows;
+  const smell = rows.filter((r) => r.why === 0);
+  check('A25 三花闻着味醒来先伸懒腰 ≥ 2.4 s、放伸懒腰帧（≥ 10 格）', smell.length >= 3 && smell.every((r) => r.wake >= 2.4 && r.stretchFrames >= 10), rows);
+  check('A25 她跳下沙发前碗已经放好（伸懒腰这段能先往她碗里倒）', smell.every((r) => r.readyInWake), rows);
+  check('A25 从醒来到走到自己碗边 ≥ 4 s', smell.every((r) => r.toHome >= 4), rows);
+  check('A25 走到碗边后 1.5 s 内不眼红', smell.every((r) => r.envyAfter == null || r.envyAfter >= 1.45), rows);
+  const { ctx: c2, page: p2 } = await open(browser, PHONES.iphone, '?view=stretch');
+  await p2.waitForTimeout(600);
+  const s2 = await snap(p2);
+  await shot(p2, 'view-stretch-iphone');
+  check('A25 机位 ?view=stretch 停在伸懒腰中段、火气条写「三花醒了」', s2.viewOk && s2.shAnim === 'stretch' && (await p2.evaluate(() => document.getElementById('l-wake').textContent)) === '三花醒了', { viewOk: s2.viewOk, shAnim: s2.shAnim });
+  await c2.close();
+  check('A25 跑批无页面报错', errors.length === 0, errors.slice(0, 3));
+  await ctx.close();
+}
+
+// A26 碗满会溢出：关掉火气（只为看碗），只倒一只碗倒很久，碗里的粒数不超过刻度 + 溢出余量，而且确实溢出过
+async function overflowCheck(browser) {
+  const { ctx, page, errors } = await open(browser, PHONES.iphone, '?');
+  const r = await page.evaluate(() => {
+    const P = window.__PLAYTEST__;
+    for (const kv of ['FightShove=0', 'FightEnvy=0', 'FightNoise=0', 'FightSwipe=0', 'AngerBase=0', 'EnvyGap=9']) P.cmd('set:' + kv);
+    const res = {};
+    for (const mode of ['sonly', 'xonly']) {
+      P.cmd('auto:' + mode); P.setSeed(4); P.cmd('wake');
+      let s = P.snapshot(), g = 0, maxS = 0, maxX = 0;
+      while (g++ < 1400 && s.phase === 'kitchen' || g < 60) { P.step(50); s = P.snapshot(); maxS = Math.max(maxS, s.sIn || 0); maxX = Math.max(maxX, s.inBowl); if (s.phase !== 'kitchen' && s.phase !== 'toKitchen') break; }
+      res[mode] = { maxS, maxX, overflowS: s.overflowS, overflowX: s.overflowX, targetS: s.targetS, target: s.target, phase: s.phase };
+    }
+    return res;
+  });
+  report.runs.overflow = r;
+  check('A26 三花的碗：倒满以后不再往里装（最多刻度 + 5 + 1），多出来的滚出去', r.sonly.maxS <= r.sonly.targetS + 6 && r.sonly.overflowS > 0, r.sonly);
+  check('A26 小橘的碗：同样会溢出（最多刻度 + 8 + 1）', r.xonly.maxX <= r.xonly.target + 9 && r.xonly.overflowX > 0, r.xonly);
+  check('A26 跑批无页面报错', errors.length === 0, errors.slice(0, 3));
+  await ctx.close();
+}
+
+// A27 摸头的手：在猫身上（猫的屏幕外框里、上半身），不在字泡底下
+async function petHandCheck(browser) {
+  const { ctx, page } = await open(browser, PHONES.iphone, '?view=pet');
+  await page.waitForTimeout(600);
+  const s = await snap(page);
+  const bubble = await page.evaluate(() => { const e = document.getElementById('b-xj'); if (!e || e.closest('[hidden]')) return null; const r = e.getBoundingClientRect(); return { x0: r.left / innerWidth, y0: r.top / innerHeight, x1: r.right / innerWidth, y1: r.bottom / innerHeight }; });
+  await shot(page, 'pet-hand');
+  const [hx, hy] = s.petHand || [-1, -1], b = s.xjBox || [0, 0, 0, 0];   // 旧版没有这两个字段：按没摸到算（红）
+  const onCat = hx >= b[0] && hx <= b[2] && hy >= b[1] - 0.02 && hy <= (b[1] + b[3]) / 2 + 0.03;
+  const underBubble = bubble ? hx >= bubble.x0 && hx <= bubble.x1 && hy >= bubble.y0 && hy <= bubble.y1 : false;
+  report.runs.petHand = { hand: s.petHand, box: b, bubble };
+  check('A27 摸头的手在猫的上半身上（屏幕上）、不在字泡底下', s.viewOk && hx >= 0 && onCat && !underBubble, { hand: [hx, hy].map((v) => +(+v).toFixed(3)), box: b.map((v) => +(+v).toFixed(3)), bubble });
+  await ctx.close();
+}
+
+async function r4Checks(browser) {
+  await walkCheck(browser);
+  await stageChecks(browser);
+  await omenCheck(browser);
+  await overflowCheck(browser);
+  await petHandCheck(browser);
 }
 
 async function aspectChecks(browser) {
@@ -410,11 +587,12 @@ async function duoChecks(browser) {
   const arr = [];
   for (const seed of [1, 2, 3, 4, 7]) {
     const s1 = await runTo(page, 'good', seed, 's.sAwake', 60000);
-    const s2 = await page.evaluate(() => { const P = window.__PLAYTEST__; let s = P.snapshot(), g = 0, t0 = s.simT; while (!(s.sReady && (s.sh === 'Wait' || s.sh === 'Envy')) && g++ < 40) { P.step(100); s = P.snapshot(); } return Object.assign(s, { took: +(s.simT - t0).toFixed(1) }); });
+    const s2 = await page.evaluate(() => { const P = window.__PLAYTEST__; let s = P.snapshot(), g = 0, t0 = s.simT; while (!(s.sReady && (s.sh === 'Wait' || s.sh === 'Envy')) && g++ < 70) { P.step(100); s = P.snapshot(); } return Object.assign(s, { took: +(s.simT - t0).toFixed(1) }); });
     arr.push({ seed, at: +s1.t.toFixed(1), arriveIn: s1.arriveIn, why: s1.arriveWhy, took: s2.took, sh: s2.sh, sReady: s2.sReady });
   }
   report.runs.arrive = arr;
-  check('A16 三花闻着味进厨房、3 s 内走到自己碗边、她的碗放好（精准档 5 种子）', arr.every((r) => r.sReady && (r.sh === 'Wait' || r.sh === 'Envy') && r.took <= 3 && (r.why !== 0 || r.arriveIn >= 30)), arr);
+  // 12-09 第四轮改口径：三花醒来先伸懒腰 2.6 s（预兆，A25），走到碗边从 3 s 内放宽到 5.5 s 内
+  check('A16 三花闻着味进厨房、5.5 s 内走到自己碗边、她的碗放好（精准档 5 种子；第三轮是 3 s，第四轮加了伸懒腰）', arr.every((r) => r.sReady && (r.sh === 'Wait' || r.sh === 'Envy') && r.took <= 5.5 && (r.why !== 0 || r.arriveIn >= 30)), arr);
   // A17 两只抢碗：「只倒小橘碗」三花去抢、小橘被挤开、小橘碗被吃掉、火气涨；「只倒三花碗」反过来
   const st = await page.evaluate(() => {
     // 机制检查：火气消得快一点（FightDecay 30），免得还没看到抢就先打起来；看完改回来
@@ -606,6 +784,15 @@ async function autopilotBatch(browser) {
     ? await chromium.launch({ channel: 'chrome', headless: true, args: ['--enable-gpu', '--ignore-gpu-blocklist', '--use-angle=metal'] })
     : await chromium.launch();
   report.browserVersion = browser.version();
+  if (onlyArg) {
+    const fns = { human: humanTouchBatch, auto: autopilotBatch, difficulty: difficultyBatch, hero: heroCheck, aspect: aspectChecks, duo: duoChecks, eat: eatCheck, feet: feetCheck, sniff: sniffAimCheck, r4: (b) => (typeof r4Checks === 'function' ? r4Checks(b) : null) };
+    for (const k of onlyArg.split(',')) if (fns[k]) await fns[k](browser);
+    await browser.close();
+    report.failed = failed;
+    fs.writeFileSync(path.join(out, 'report.json'), JSON.stringify(report, null, 1));
+    console.log(failed ? `\n${failed} 项没过` : '\n全部通过', `；只跑了 ${onlyArg}，输出在 ${out}`);
+    process.exit(failed ? 1 : 0);
+  }
   if (onlyR4) {
     await heroCheck(browser);
     await aspectChecks(browser);

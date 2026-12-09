@@ -57,15 +57,24 @@ namespace XJ
         public static float AngerBase = 15f, AngerWake = 0.5f, AngerMax = 70f;   // 进厨房时的火气 = 15 ＋ 当时三花被吵的程度 × 0.5
         // 火气（0–100，满了两只打起来、碗打翻，输）：没在抢时每秒消；有猫盯着别人的碗时每秒涨；一只占了另一只的碗时每秒涨得快；
         // 三花醒着时落地声和小橘叫声按 FightNoise 算进火气；三花拍一爪加 FightSwipe
-        public static float FightDecay = 1.5f, FightEnvy = 3f, FightShove = 24f, FightNoise = 0.5f, FightSwipe = 5f;   // 火气消得慢：一局里几回小摩擦会攒起来
+        // 12-09 第四轮往回调（Alice：「难度还有点大的，两边的碗要兼顾」）：消退 1.5 → 2.0、被挤开时每秒 24 → 18
+        public static float FightDecay = 2.0f, FightEnvy = 3f, FightShove = 18f, FightNoise = 0.5f, FightSwipe = 5f;   // 火气消得慢：一局里几回小摩擦会攒起来
         // 眼红：自己碗（按刻度算的比例）比对方少 EnvyGap 以上、对方碗里至少 EnvyMin 粒，就盯着对方的碗，EnvyWarn 秒后过去抢
-        public static float EnvyGap = 0.2f, EnvyWarn = 0.9f; public static int EnvyMin = 5;
+        public static float EnvyGap = 0.2f, EnvyWarn = 1.2f; public static int EnvyMin = 5;   // 12-09 第四轮：盯 0.9 → 1.2 s
         public static float StealEach = 0.45f, StealMax = 4.5f;   // 抢着吃：每口间隔、最长赖多久
         // 摸头：手指点在猫身上。摸一下 PetDur 秒（这期间手腾不出来、不倒粮），之后 CalmDur 秒不眼红、不扒袋子；小橘叫声降 PetMeow；
         // 三花火气降 PetFight，但 PetAgain 秒内再摸她就哈你（火气加 PetHiss）——lumao 里三花「脾气大，摸几下就哈你」
         public static float PetDur = 0.9f, CalmDur = 4.5f, PetMeow = 12f, PetFight = 10f, PetAgain = 4f, PetHiss = 12f;
         // 扒袋子：小橘叫声到 PawAt（倒得太慢）就跑来站起来扒袋子，袋子抖得比蹭腿厉害；摸它一下就坐回去；叫声降到 PawStop 或扒满 PawMax 秒自己回去
         public static float PawAt = 72f, PawStop = 45f, PawMax = 6f, PawShake = 1.8f, PawSpread = 0.9f;
+        // 12-09 第四轮（Alice：「打架和真实打架差太多了」「难度还有点大的，两边的碗要兼顾」）：
+        // 火气分阶段的门槛：到 StageLow 盯着哈气、StageMid 弓背炸毛、StageHigh 前爪连拍，满了扑上去扭打；打完小橘以 FleeSpeed 跑开
+        public static float StageLow = 30f, StageMid = 55f, StageHigh = 80f, FleeSpeed = 4.5f;
+        // 三花醒来的预兆：闻着味醒来先在沙发上伸懒腰 ShWakeSmell 秒（被吵醒、被摸醒的带着气，ShWakeAngry 秒）再跳下来；
+        // 她的碗在醒来 0.5 s 后就放下，伸懒腰这段可以先往她碗里倒。走到自己碗边后 EnvyGrace 秒内先闻自己的碗、不眼红
+        public static float ShWakeSmell = 2.6f, ShWakeAngry = 1.3f, EnvyGrace = 1.5f;
+        // 碗满了会溢出来：碗里比刻度多 OverX（小橘碗）/ OverS（三花碗）粒以后，再落进去的从碗边滚出去（算撒）
+        public static int OverX = 8, OverS = 5;
 
         public static float Clamp01(float v) { return v < 0f ? 0f : (v > 1f ? 1f : v); }
         public static float Lerp(float a, float b, float t) { return a + (b - a) * Clamp01(t); }
@@ -196,6 +205,15 @@ namespace XJ
                 case "PawMax": PawMax = v; return true;
                 case "PawShake": PawShake = v; return true;
                 case "PawSpread": PawSpread = v; return true;
+                case "StageLow": StageLow = v; return true;
+                case "StageMid": StageMid = v; return true;
+                case "StageHigh": StageHigh = v; return true;
+                case "FleeSpeed": FleeSpeed = v; return true;
+                case "ShWakeSmell": ShWakeSmell = v; return true;
+                case "ShWakeAngry": ShWakeAngry = v; return true;
+                case "EnvyGrace": EnvyGrace = v; return true;
+                case "OverX": OverX = (int)v; return true;
+                case "OverS": OverS = (int)v; return true;
             }
             return false;
         }

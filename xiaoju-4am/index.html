@@ -81,7 +81,7 @@
     <div class="bubble" id="b-xj" hidden></div>
     <div class="bubble night" id="b-sh" hidden></div>
     <div class="bubble night" id="b-me" hidden>Zzz</div>
-    <div id="hint" hidden><span id="hint-pour">拇指在下面<b>按住往下拉</b>就倒粮，<b>左右拖</b>让落点圈进碗（绿圈＝进碗）。落地声和小橘叫都会吵醒沙发上的三花。</span><span id="hint-sniff" hidden>小橘要把头伸进碗里闻——<b>先停手</b>。猫粮砸到它头上（圈变紫）它会吓得大叫。</span><span id="hint-arrive" hidden>三花闻着味来了！地上多了她的碗（粉边），<b>两只碗都要倒到线</b>。哪只的碗少，它就去抢另一只的——<b class="pet">点猫摸摸</b>能让它消停一会儿。</span><span id="hint-paw" hidden>小橘饿急了，站起来扒袋子，袋子乱抖——<b class="pet">点它摸一下</b>它就坐回去。</span><span id="hint-steal" hidden>三花去抢小橘的碗了！<b class="pet">点三花摸摸</b>，或者赶紧往她的碗里倒。</span></div>
+    <div id="hint" hidden><span id="hint-pour">拇指在下面<b>按住往下拉</b>就倒粮，<b>左右拖</b>让落点圈进碗（绿圈＝进碗）。落地声和小橘叫都会吵醒沙发上的三花。</span><span id="hint-sniff" hidden>小橘要把头伸进碗里闻——<b>先停手</b>。猫粮砸到它头上（圈变紫）它会吓得大叫。</span><span id="hint-arrive" hidden>三花闻着味醒了，正在伸懒腰！地上多了她的碗（粉边，<b>袋子往左拖</b>就倒到她那排），<b>趁她过来前先倒一点</b>。两只碗都要倒到线，哪只的碗少，它就去抢另一只的——<b class="pet">点猫摸摸</b>能让它消停一会儿。</span><span id="hint-paw" hidden>小橘饿急了，站起来扒袋子，袋子乱抖——<b class="pet">点它摸一下</b>它就坐回去。</span><span id="hint-steal" hidden>三花去抢小橘的碗了！<b class="pet">点三花摸摸</b>，或者赶紧往她的碗里倒。</span></div>
     <div id="pad" hidden>拇指放这里<br>按住往下拉</div>
     <div id="fade"></div>
     <section class="card" id="c-start" hidden>
@@ -170,7 +170,8 @@
   function render(s) {
     var ph = s.phase;
     var kitchen = ph === 'kitchen' || ph === 'eating' || ph === 'fail';
-    var cardUp = ph === 'fail' && s.phaseT > 0.7;
+    var failAt = s.failCardAt || 0.7;   // 12-09 第四轮：打起来先看两只扭打完，失败卡晚一点出来
+    var cardUp = ph === 'fail' && s.phaseT > failAt;
     show($('meters'), kitchen);
     show($('bowl'), kitchen && !cardUp);
     show($('spill'), kitchen && !cardUp);
@@ -184,7 +185,9 @@
       $('i-wake').style.width = pct(w);
       var hot = ph === 'fail' || w >= 65;
       $('m-wake').classList.toggle('hot', hot);
-      $('l-wake').textContent = s.sAwake ? (ph === 'fail' ? '打起来了' : (hot ? '要打起来了' : '火气')) : (hot ? '三花快醒了' : '三花在睡');
+      // 12-09 第四轮：火气分阶段写在条上（哈气 → 炸毛 → 动爪 → 打起来），醒来伸懒腰时写「三花醒了」
+      var stageLab = ['火气', '在哈气', '炸毛了', '动爪了', '打起来了'][s.stage || 0];
+      $('l-wake').textContent = s.sAwake ? (ph === 'fail' ? '打起来了' : (s.sh === 'Wake' ? '三花醒了' : stageLab)) : (hot ? '三花快醒了' : '三花在睡');
       $('l-bowl').textContent = s.sAwake ? '小橘' : '碗里';
       $('v-bowl').textContent = s.inBowl;
       $('v-target').textContent = s.target;
@@ -234,7 +237,7 @@
     $('fade').style.opacity = s.fade.toFixed(3);
     $('t-clock').textContent = '凌晨 ' + s.clock;
     show($('c-start'), ph === 'bedroom' && s.phaseT > 0.3 && !s.auto);
-    show($('c-fail'), ph === 'fail' && s.phaseT > 0.7);
+    show($('c-fail'), ph === 'fail' && s.phaseT > (s.failCardAt || 0.7));
     if (ph === 'fail') {
       var why = s.failCause === 'steal' ? '为了抢碗，三花和小橘扭打成一团，碗都打翻了。' :
         (s.failCause === 'noise' ? '三花被吵醒，带着一肚子火气进厨房，没两下就和小橘打起来，碗都打翻了。' : '两只越闹越凶，打起来了，碗都打翻了。');
@@ -287,9 +290,9 @@
   var dpr = Math.min(window.devicePixelRatio || 1, q.get('q') === 'low' ? 1 : 2);
   var config = {
     arguments: [],
-    dataUrl: 'Build/5cb3469539105216b782c60c5030eff4.data',
-    frameworkUrl: 'Build/9397f88d287b50f7278ba23e17f091d5.framework.js',
-    codeUrl: 'Build/bf283176d1717ad52bd353e11c1ce682.wasm',
+    dataUrl: 'Build/f0fb5f9e759baafb4fc22c4c44f77852.data',
+    frameworkUrl: 'Build/a69016d3cb8920f61732cc33251c9202.framework.js',
+    codeUrl: 'Build/23388758f097a95e3529debb21e9984a.wasm',
     streamingAssetsUrl: 'StreamingAssets',
     companyName: "AliceLJY",
     productName: "xiaoju-4am",
@@ -302,7 +305,7 @@
   };
 
   var script = document.createElement('script');
-  script.src = 'Build/8d65dda4167033508e818d4f965b2080.loader.js';
+  script.src = 'Build/5a9e6a21509e9a8d6dabf62a33354dfd.loader.js';
   script.onload = function () {
     createUnityInstance(canvas, config, function (p) {
       $('load-bar').style.width = (p * 100).toFixed(0) + '%';

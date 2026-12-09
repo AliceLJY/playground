@@ -50,7 +50,9 @@ namespace XJ
         Vector3 XStation() { return CatEatPos(); }
         // 被挤开的位置：小橘退到你脚边冲你叫；三花退到自己碗的后面，冲占了她碗的小橘拍爪哈气
         // 小橘被挤开：退到碗的左前方，脸朝右冲占了它碗的三花和你叫（放右后方会被袋子挡住）
-        Vector3 XShovedPos() { return new Vector3(-2.05f, 0f, -1.0f); }
+        // 12-09 第四轮：原来 (-2.05, -1.0)，脸朝右时尾巴出了画面左边（第三轮隐患）；挪到碗的左后方（两只碗之间）：竖屏里整只看得见，也不挡碗
+        public Vector3 xShoved = new Vector3(-0.6f, 0f, 1.5f);   // 调位置用 ?xshove=x,z
+        Vector3 XShovedPos() { return xShoved; }
         Vector3 SShovedPos() { return SStation() + new Vector3(0.95f, 0f, 1.0f); }
         // 扒袋子：站在袋子右前方（比袋子离镜头近，不被袋子挡住），往左上够袋子
         Vector3 PawPos() { return new Vector3(2.25f, 0f, -0.45f); }
@@ -371,7 +373,8 @@ namespace XJ
                 case ShMode.Sleep: shPos = SofaSeat; break;
                 case ShMode.Wake:
                     shPos = SofaSeat;
-                    if (shT >= 0.7f) { sh = ShMode.Hop; shT = 0; }
+                    // 12-09 第四轮：醒来先伸懒腰（预兆），原来 0.7 s 就跳下来
+                    if (shT >= ShWakeDur()) { sh = ShMode.Hop; shT = 0; }
                     break;
                 case ShMode.Hop:
                     {
@@ -396,6 +399,8 @@ namespace XJ
                             }
                             else
                             {
+                                // 12-09 第四轮：刚从沙发走过来的那一下先闻自己的碗，EnvyGrace 秒内不眼红
+                                if (sh == ShMode.Walk) calmSh = Mathf.Max(calmSh, simT + Rules.EnvyGrace);
                                 shPos = SStation(); shFaceRight = false;
                                 if (cat == CatMode.Steal) ShoveSh(); else sh = ShMode.Wait;
                             }
@@ -545,6 +550,7 @@ namespace XJ
         // ---------------- 发给页面 ----------------
         CatCard ActiveSh()
         {
+            foreach (var c in new[] { cShWalk, cShArch, cShSwat, cShStretch }) if (c != null && c.gameObject.activeInHierarchy) return c;
             if (shSwipeCard != null && shSwipeCard.gameObject.activeInHierarchy) return shSwipeCard;
             if (shEatCard != null && shEatCard.gameObject.activeInHierarchy) return shEatCard;
             if (shStand != null && shStand.gameObject.activeInHierarchy) return shStand;

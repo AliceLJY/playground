@@ -93,6 +93,7 @@ namespace XJ
             BuildKitchen(kitchenRoot.transform);
             BuildBedroom(bedroomRoot.transform);
             BuildCats();
+            BuildR4();
             BuildKibblePool();
             BuildRings();
             BuildAim();
@@ -325,7 +326,11 @@ namespace XJ
             hand = Prim(PrimitiveType.Sphere, "Hand", root, Vector3.zero, new Vector3(0.5f, 0.44f, 0.48f), skin).transform;
             // 摸猫的另一只手（12-09 第三轮）：平时藏着，摸的时候从上面伸下来
             petArm = Prim(PrimitiveType.Capsule, "PetArm", root, Vector3.zero, new Vector3(0.58f, 2f, 0.58f), pj).transform;
-            petHand = Prim(PrimitiveType.Sphere, "PetHand", root, Vector3.zero, new Vector3(0.78f, 0.4f, 0.6f), skin).transform;
+            // 12-09 第四轮：摸猫的手放大、颜色调浅、加亮边（第三轮在小橘橘色背上看不出来），手腕套一圈睡衣袖口（蓝）
+            var handSkin = Toon(TexKit.Hex("#FFE2CC"), null, 0.45f);
+            petHand = Prim(PrimitiveType.Sphere, "PetHand", root, Vector3.zero, new Vector3(1.0f, 0.5f, 0.78f), handSkin).transform;
+            var cuff = Prim(PrimitiveType.Cylinder, "PetCuff", petHand, new Vector3(0f, 0.55f, 0f), new Vector3(0.62f, 0.5f, 0.62f), pj);
+            cuff.GetComponent<MeshRenderer>().shadowCastingMode = UnityEngine.Rendering.ShadowCastingMode.Off;
             petArm.gameObject.SetActive(false); petHand.gameObject.SetActive(false);
 
             // 猫粮袋
@@ -434,7 +439,8 @@ namespace XJ
         // ---------------- 猫 ----------------
         void BuildCats()
         {
-            Texture2D L(string n) { return Resources.Load<Texture2D>("XJ/Cats/" + n); }
+            // 12-09 第四轮：猫图改成运行时解码（XJ/CatsB：颜色 JPEG＋透明度 PNG，遮罩原样 PNG），见 Anim.LoadStatic
+            Texture2D L(string n) { return Anim.LoadStatic(n); }
             xjLook = L("xj-look"); xjBite = L("xj-bite"); xjPurr = L("xj-purr"); xjWarn = L("xj-warn");
             shDrowsy = L("sh-drowsy"); shBite = L("sh-bite");
             // lumao data.json：小橘站姿 floor 0.97656、头约在 (0.17, 0.27)（从上往下量）；三花睡姿 floor 0.76623、头约在 (0.14, 0.42)

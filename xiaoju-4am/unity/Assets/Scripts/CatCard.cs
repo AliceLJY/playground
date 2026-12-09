@@ -13,6 +13,9 @@ namespace XJ
         public float roll;                     // 绕视线的小幅摆动（度）
         public Texture2D baseTex, maskTex;
         Texture2D head;
+        // 12-09 第四轮：动作帧卡片（图集里的一格）没有底图，宽高比与中心（对齐静态卡片的那一列）单独给
+        public float aspectOverride, pivotU = 0.5f;
+        public Anim anim; public int frame = -1;
 
         public static CatCard Create(string name, Transform parent, Shader shader, Texture2D baseTex, Texture2D maskTex, float width, float floorFromTop, Vector2 headUV)
         {
@@ -35,6 +38,48 @@ namespace XJ
             cc.mat.SetFloat("_HeadOn", 0f);
             mr.sharedMaterial = cc.mat;
             return cc;
+        }
+
+        public static CatCard CreateAnim(string name, Transform parent, Shader shader, Anim a)
+        {
+            var go = new GameObject(name);
+            go.transform.SetParent(parent, false);
+            var cc = go.AddComponent<CatCard>();
+            cc.anim = a; cc.aspectOverride = a.cellW / (float)a.cellH; cc.pivotU = a.pivotU;
+            cc.width = a.worldW; cc.height = a.worldW * a.cellH / a.cellW;
+            cc.floorV = a.floorV; cc.headUV = new Vector2(a.headU, a.headV);
+            var mf = go.AddComponent<MeshFilter>();
+            var mesh = new Mesh { name = "AnimCard" };
+            float x0 = -a.pivotU * cc.width, x1 = (1f - a.pivotU) * cc.width, y0 = -cc.floorV * cc.height, y1 = (1f - cc.floorV) * cc.height;
+            mesh.vertices = new[] { new Vector3(x0, y0, 0), new Vector3(x1, y0, 0), new Vector3(x0, y1, 0), new Vector3(x1, y1, 0) };
+            mesh.uv = new[] { new Vector2(0, 0), new Vector2(1, 0), new Vector2(0, 1), new Vector2(1, 1) };
+            mesh.normals = new[] { Vector3.back, Vector3.back, Vector3.back, Vector3.back };
+            mesh.triangles = new[] { 0, 3, 1, 3, 0, 2 };
+            mesh.RecalculateBounds();
+            mf.sharedMesh = mesh;
+            var mr = go.AddComponent<MeshRenderer>();
+            mr.shadowCastingMode = UnityEngine.Rendering.ShadowCastingMode.Off;
+            mr.receiveShadows = false;
+            cc.mat = new Material(shader);
+            cc.mat.SetTexture("_MainTex", a.rgb);
+            cc.mat.SetTexture("_AlphaTex", a.alpha);
+            mr.sharedMaterial = cc.mat;
+            cc.SetFrame(0);
+            go.SetActive(false);
+            return cc;
+        }
+
+        // 换到图集里的第 i 格
+        public void SetFrame(int i)
+        {
+            if (anim == null) return;
+            i = Mathf.Clamp(i, 0, anim.count - 1);
+            if (i == frame) return;
+            frame = i;
+            int r = i / anim.cols, c = i % anim.cols;
+            float cw = anim.cellW + 2 * anim.pad, ch = anim.cellH + 2 * anim.pad;
+            float u0 = (c * cw + anim.pad) / anim.atlasW, v1 = 1f - (r * ch + anim.pad) / anim.atlasH;   // 图集第 0 行在最上面
+            mat.SetVector("_Rect", new Vector4(u0, v1 - anim.cellH / (float)anim.atlasH, anim.cellW / (float)anim.atlasW, anim.cellH / (float)anim.atlasH));
         }
 
         public void SetHead(Texture2D h)
@@ -71,25 +116,25 @@ namespace XJ
         public float ScreenAspect(Camera cam)
         {
             float y0 = -floorV * height, y1 = (1f - floorV) * height, ym = (y0 + y1) * 0.5f;
-            Vector3 l = cam.WorldToScreenPoint(transform.TransformPoint(new Vector3(-width / 2, ym, 0)));
-            Vector3 r = cam.WorldToScreenPoint(transform.TransformPoint(new Vector3(width / 2, ym, 0)));
+            Vector3 l = cam.WorldToScreenPoint(transform.TransformPoint(new Vector3(-pivotU * width, ym, 0)));
+            Vector3 r = cam.WorldToScreenPoint(transform.TransformPoint(new Vector3((1f - pivotU) * width, ym, 0)));
             Vector3 b = cam.WorldToScreenPoint(transform.TransformPoint(new Vector3(0, y0, 0)));
             Vector3 t = cam.WorldToScreenPoint(transform.TransformPoint(new Vector3(0, y1, 0)));
             float w = Vector2.Distance(l, r), h = Vector2.Distance(b, t);
             return h > 1e-3f ? w / h : 0f;
         }
 
-        public float ImageAspect() { return baseTex.width / (float)baseTex.height; }
+        public float ImageAspect() { return aspectOverride > 0f ? aspectOverride : baseTex.width / (float)baseTex.height; }
 
         // 图上一点（u 从左、v 从下，0..1）在世界里的位置，翻转与拉伸都算进去
         public Vector3 WorldAt(float u, float v)
         {
-            return transform.TransformPoint(new Vector3((u - 0.5f) * width, (v - floorV) * height, 0));
+            return transform.TransformPoint(new Vector3((u - pivotU) * width, (v - floorV) * height, 0));
         }
 
         public Vector3 HeadWorld()
         {
-            float x = (headUV.x - 0.5f) * width;
+            float x = (headUV.x - pivotU) * width;
             float y = (headUV.y - floorV) * height;
             return transform.TransformPoint(new Vector3(x, y, 0));
         }

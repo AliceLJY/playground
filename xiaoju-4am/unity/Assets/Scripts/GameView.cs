@@ -140,6 +140,7 @@ namespace XJ
             xiaoju.gameObject.SetActive(catShown && !headDown && !pawUp);
             xjEat.gameObject.SetActive(catShown && headDown);
             xjPaw.gameObject.SetActive(catShown && pawUp);
+            xjWalkingView = false; xjBobView = 0f;
             if (bed)
             {
                 float since = simT - headBiteT;
@@ -164,6 +165,7 @@ namespace XJ
                 bool rubbing = cat == CatMode.Rub || (cat == CatMode.Eat && eatStage == 4);
                 if (rubbing) roll = Mathf.Sin(catT * 2.2f * Mathf.PI * 2f) * 5f;
                 if (walking) bob = Mathf.Abs(Mathf.Sin(catT * Mathf.PI * 4f)) * 0.06f;
+                xjWalkingView = walking && !headDown && !pawUp; xjBobView = bob;
                 // 闻碗的预兆：到了碗边盯着碗、身子往碗那边探、头往下压；眼红（盯着三花的碗）同样往左探
                 if (cat == CatMode.Eye && catT >= eyeWalk)
                 {
@@ -215,6 +217,7 @@ namespace XJ
             if (xiaoju.gameObject.activeSelf) xiaoju.Face(cam);
 
             UpdateSanhuaView(bed);
+            UpdateR4View(bed);   // 12-09 第四轮：走路、弓背、拍爪、扭打、伸懒腰换成动作帧
 
             // 钟
             SetClock(ClockText());
