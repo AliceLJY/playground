@@ -29,7 +29,7 @@ function separated(s){
   for(const p of plates){assert.ok(p.x>=2&&p.x+p.w<=638&&p.y+p.h<=C.layouts.landscape.H-2);for(const q of plates)if(q!==p)assert.ok(p.x+p.w+1<=q.x||q.x+q.w+1<=p.x||p.y+p.h+1<=q.y||q.y+q.h+1<=p.y);}
   return plates;
 }
-const fullRoster=()=>Array.from({length:11},(_,desk)=>({id:desk?'a'+desk:'cc',name:['CC','Codex','Kimi','GrokBot','Agy','etwin-cc','Gemini','Muse','Cobbler','Dots','豆包'][desk],color:'#739780',desk,courier:desk===8}));
+const fullRoster=()=>Array.from({length:11},(_,desk)=>({id:desk?'a'+desk:'cc',name:['CC','Codex','Kimi','GrokBot','Agy','etwin-cc','Gemini','Muse','Cobbler','Duet','豆包'][desk],color:'#739780',desk,courier:desk===8}));
 const meeting=s=>({kind:'review',since:'2026-11-01T02:00:00Z',round:2,slide:null,members:s.actors.map(a=>a.id)});
 test('1–11 landscape colleagues: games, busy, queue, meetings and mixed states have readable separate destinations',()=>{
   for(const seed of [1,7,31])for(let n=1;n<=11;n++)for(const mode of ['idle','busy','waiting','meeting','mixed']){

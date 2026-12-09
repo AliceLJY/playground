@@ -6,7 +6,7 @@
     [53, 224], [229, 194], [301, 269], [301, 194], [157, 269], [308, 339]
   ];
   // etwin-cc (desk 7) keeps the boss company on a stool beside her desk instead of a workstation.
-  // Dots (desk 5) reads X clippings standing at a board in the small mailroom; the showcase takes the old shelf corner.
+  // Desk 5 is a standing board in the small mailroom (Dots read X clippings there; Duet took the desk 2026-12); the showcase takes the old shelf corner.
   const desks = mvDesks.map((p,i)=>i===9 ? [229,269] : i===7 ? [140,351] : i===5 ? [115,209] : p);
   const mvRest = [[35, 294], [61, 294], [87, 294], [35, 324], [61, 324], [87, 324], [116, 294], [116, 323], [35, 351], [68, 351], [308, 362]];
   const games = [[156,268,'pingpong'],[156,332,'pingpong'],[80,312,'chess'],[116,312,'chess'],[36,294,'arcade'],[60,294,'arcade'],[36,328,'nap'],[60,328,'read'],[88,340,'watch'],[116,340,'watch'],[210,294,'arcade'],[234,294,'arcade']].map(([x,y,kind])=>({x,y,kind}));
@@ -34,7 +34,7 @@
   // Alice: 「根据他们是哪里的AI就做哪里的菜」. Each colleague orders its home cuisine (made by whoever runs it); demo and unknown
   // ids get one by hash. 豆包 is the chef and cooks Cantonese for the house, since the boss lives in Guangzhou.
   const CUISINES = {cc:['意大利菜','肉酱面'],codex:['美式','汉堡'],kimi:['京味','炸酱面'],agy:['墨西哥菜','塔可'],grok:['德州菜','烤牛胸'],muse:['日料','寿司'],
-    dots:['韩料','炸鸡'],cobbler:['甜点','桃子馅饼'],etwin:['湘菜','剁椒鱼头'],doubao:['粤菜','白切鸡']};
+    dots:['韩料','炸鸡'],duet:['旧金山菜','蛤蜊浓汤'],cobbler:['甜点','桃子馅饼'],etwin:['湘菜','剁椒鱼头'],doubao:['粤菜','白切鸡']};
   const CUISINE_POOL = [['川菜','麻婆豆腐'],['粤菜','烧鹅'],['湘菜','小炒肉'],['日料','拉面'],['韩料','石锅拌饭'],['意大利菜','披萨'],['泰国菜','冬阴功'],['西北菜','手抓羊肉']];
   const dishOf = id => CUISINES[id] || CUISINE_POOL[stableHash(String(id||'')) % CUISINE_POOL.length];
   const machineSpots = [{x:234,y:332,kind:'dance'},{x:196,y:336,kind:'claw'}];

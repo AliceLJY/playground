@@ -135,12 +135,12 @@ let browser,staticServer;
   // Observe actual Canvas calls and pixels, rather than asserting only desk constants.
   for(const treat of [false,true]){
     const run=await open('?view=hero',undefined,true,async page=>{
-      await page.addInitScript(()=>{window.deskText=[];const original=CanvasRenderingContext2D.prototype.fillText;CanvasRenderingContext2D.prototype.fillText=function(value,x,y,...rest){if(value==='Dots')window.deskText.push({x,y});return original.call(this,value,x,y,...rest);};});
-      await page.route('**/api/state',route=>{const d=structuredClone(fixture);d.roster.forEach(a=>a.status='busy');d.visitors=0;d.notices=[];d.events=[];d.treats=treat?[{kind:'milktea',at:d.updatedAt}]:[];const dots=d.roster.find(a=>a.desk===9);d.scene={meeting:null,call:null,dispatched:treat?[]:[dots.id],disk:null,guard:null};return route.fulfill({json:d});});
+      await page.addInitScript(()=>{window.deskText=[];const original=CanvasRenderingContext2D.prototype.fillText;CanvasRenderingContext2D.prototype.fillText=function(value,x,y,...rest){if(value==='Duet')window.deskText.push({x,y});return original.call(this,value,x,y,...rest);};});
+      await page.route('**/api/state',route=>{const d=structuredClone(fixture);d.roster.forEach(a=>a.status='busy');d.visitors=0;d.notices=[];d.events=[];d.treats=treat?[{kind:'milktea',at:d.updatedAt}]:[];const nine=d.roster.find(a=>a.desk===9);d.scene={meeting:null,call:null,dispatched:treat?[]:[nine.id],disk:null,guard:null};return route.fulfill({json:d});});
     });
-    await run.page.evaluate(()=>window.__PLAYTEST__.step(35000));const s=await save(run,treat?'dots-milktea':'dots-folder');
-    check('busy Dots at moved desk '+treat,s.actors.some(a=>a.x===229&&a.y===296&&a.status==='busy'));
-    check('Dots nameplate rendered only at new desk '+treat,await run.page.evaluate(()=>window.deskText.length>0&&window.deskText.every(p=>p.x===229&&p.y===310)));
+    await run.page.evaluate(()=>window.__PLAYTEST__.step(35000));const s=await save(run,treat?'duet-milktea':'duet-folder');
+    check('busy Duet at moved desk '+treat,s.actors.some(a=>a.x===229&&a.y===296&&a.status==='busy'));
+    check('Duet nameplate rendered only at new desk '+treat,await run.page.evaluate(()=>window.deskText.length>0&&window.deskText.every(p=>p.x===229&&p.y===310)));
     const pixel=await run.page.evaluate(([x,y])=>Array.from(document.querySelector('#office').getContext('2d').getImageData(x*2,y*2,1,1).data),treat?[247,264]:[246,270]);
     check(treat?'milktea straw on moved desk':'folder on moved desk',pixel.join()===(treat?'200,91,74,255':'239,198,108,255'),pixel);
     if(treat)check('actual treat arrived',s.deskTreat?.kind==='milktea');await run.context.close();
@@ -215,7 +215,7 @@ let browser,staticServer;
   }
   for(const mode of ['idle','meeting','waiting']){
     const run=await open('?view=hero',{width:1455,height:782},true,page=>page.route('**/api/state',route=>{
-      const d=structuredClone(fixture),names=['CC','Codex','Kimi','GrokBot','Agy','etwin-cc','Gemini','Muse','Cobbler','Dots','豆包'];
+      const d=structuredClone(fixture),names=['CC','Codex','Kimi','GrokBot','Agy','etwin-cc','Gemini','Muse','Cobbler','Duet','豆包'];
       d.roster=Array.from({length:11},(_,desk)=>({...fixture.roster[0],id:desk?'a'+desk:'cc',name:names[desk],desk,courier:desk===8,status:mode==='meeting'?'busy':mode}));
       d.visitors=0;d.notices=[];d.events=[];d.treats=[];d.scene={meeting:mode==='meeting'?{...fixture.scene.meeting,members:d.roster.map(a=>a.id)}:null,call:null,dispatched:[],disk:null,guard:null};return route.fulfill({json:d});
     }));

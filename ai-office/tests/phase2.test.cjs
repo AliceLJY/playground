@@ -96,10 +96,11 @@ test('tennis waits for both arrivals; shuffled feed order uses desks, spectators
   sorted.setStatus('a4','done');walk(sorted,30);const done=sorted.actors.find(a=>a.i===4);assert.ok(C.distance(done,C.home(4))<1);assert.equal(sorted.gameActivity(done),null);
 });
 
-test('Dots returns to moved desk, dispatch follows it, legacy desk and routes stay old',()=>{
-  const s=idleGroup(10),dots=s.actors.find(a=>a.i===9);s.setStatus(dots.id,'busy');assert.ok(walk(s,40)>0);assert.deepEqual([dots.x,dots.y],[229,296]);
-  scene(s,{dispatched:[dots.id]});assert.deepEqual(s.flights[0].to,{x:246,y:273});
-  const old=C.create(s.actors.map(a=>({id:a.id,desk:a.i})),7,true);old.setStatus(dots.id,'busy');old.step(15000);const oldDots=old.actors.find(a=>a.i===9);assert.deepEqual([oldDots.x,oldDots.y],[157,296]);
+// Desk 9 was Dots' desk before the mailroom (Dots stays there in the MV); Duet now has Dots' later desk 5.
+test('desk 9 returns to moved desk, dispatch follows it, legacy desk and routes stay old',()=>{
+  const s=idleGroup(10),nine=s.actors.find(a=>a.i===9);s.setStatus(nine.id,'busy');assert.ok(walk(s,40)>0);assert.deepEqual([nine.x,nine.y],[229,296]);
+  scene(s,{dispatched:[nine.id]});assert.deepEqual(s.flights[0].to,{x:246,y:273});
+  const old=C.create(s.actors.map(a=>({id:a.id,desk:a.i})),7,true);old.setStatus(nine.id,'busy');old.step(15000);const oldNine=old.actors.find(a=>a.i===9);assert.deepEqual([oldNine.x,oldNine.y],[157,296]);
 });
 test('tennis ball moves on tabletop only after two arrivals; three never play solo chess',()=>{
   const s=idleGroup(1);assert.equal(s.pingPongBall(),null);s.setStatus('a1','idle');let unmatched=0,playing=0;const ys=[];

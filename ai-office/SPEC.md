@@ -1,3 +1,18 @@
+## Dots leaves, Duet takes desk 5 (2026-12-09)
+
+Dots retired with the GPT subscription. Duet (Claude in the Duet app, working in the cloud) takes desk 5 and look 9; the Codex desk stays on leave. Duet leaves no trace on the mini, so its desk reads a new `github` source: the account's event feed (`gh api /users/AliceLJY/events`, private repositories through gh's login), `claude/*` branches only. Table:
+
+| Feed shows | Desk |
+| --- | --- |
+| `CreateEvent` of a branch `claude/…`, or `PushEvent` to `refs/heads/claude/…`, within the last 15 min (`busyMinutes`) | busy |
+| `PullRequestEvent` `opened` with head `claude/…`, newer than the last one seen | done for 20 s, once (first sight at start-up of one older than 2 h: baseline only) |
+| neither | idle, badge 等派活 (day and night) |
+| command fails, times out (10 s), not JSON, not a list | unknown |
+
+Requests at most every 2 minutes (`intervalMs` cannot go lower); between them the last answer stands, a failure included. Deleted branches, other branches, look-alike prefixes, closed PRs, bad or future timestamps are ignored. Demo and example config: the `helper` slot is now Duet, 巡检 · 补测试与调研, #B84A78 (CIE76 ΔE ≥ 35 from the other nine, the boss and both kids). Breakfast: `duet` orders 旧金山菜 · 蛤蜊浓汤 (Claude is from San Francisco). The MV, `mv.js`, `mv-script.json` and pixel-match keep Dots as they were.
+
+Retiring an id: `server/retire.mjs` cuts ids no longer on the roster from the saved state (members, quota, timeline, events, dispatched, gate, snack, supper, meeting members, call ring) before the start-up checks, and from each history day before `validateHistory`; the rest is checked as strictly as before and only a count is logged. Tests: `tests/retire-server.test.cjs`, `tests/github-collector.test.cjs` (fake `gh` script and a redacted feed fixture; no network).
+
 ## Departments, breakfast, gym and showcase (2026-11-03)
 
 Seats follow departments instead of one desk per colleague: director's office (CC, desk 0); engineering & review along the top row (Codex 1, Kimi 2, Agy 3); mailroom with the X-clipping bookshelf (Cobbler 4 at a sorting counter with pigeonholes, Dots 5); production room (Grok Bot 6, Muse 8); volunteer front desk (豆包 10). etwin-cc (desk 7) has no workstation: it sits on a stool beside the boss desk (home 140,378). Each department is a translucent block with a 1-pixel outline and its own plaque, never walls, so routes are unchanged. The published MV films use layout `film`, which keeps desk 7 and the old tour point. Desk 9 is gone from the normal office: two arcade cabinets stand there (obstacle at the old desk index, leisure slots 10/11). MV keeps every legacy drawing and the pre-department allocation (`sim.classicLeisure`).

@@ -6,7 +6,7 @@ const report={checks:[],frames:[],errors:[],requests:[]};
 const check=(name,value)=>{report.checks.push({name,passed:!!value});console.log(value?'PASS':'FAIL',name);assert.ok(value,name);};
 (async()=>{let dir,office,browser;try{
  dir=await fs.mkdtemp(path.join(os.tmpdir(),'office-batch3-browser-'));await fs.mkdir(path.join(dir,'history'));
- const demo=JSON.parse(await fs.readFile(path.join(root,'demo-script.json'))),roster=demo.roster.map((a,i)=>({...a,id:['cc','codex','kimi','agy','etwin','grok','muse','doubao','dots','cobbler'][i],source:{type:'push'}}));
+ const demo=JSON.parse(await fs.readFile(path.join(root,'demo-script.json'))),roster=demo.roster.map((a,i)=>({...a,id:['cc','codex','kimi','agy','etwin','grok','muse','doubao','duet','cobbler'][i],source:{type:'push'}}));
  let now=T;const {createOffice}=await import('../server/office-server.mjs'),token=randomBytes(24).toString('hex');
  office=await createOffice({config:{roster,makotoAudit:null,radarLedgers:[],historyDir:path.join(dir,'history')},token,stateFile:path.join(dir,'state.json'),clock:()=>now,collector:async()=>({}),sceneCollector:async()=>({})});await office.poll();office.server.listen(0,'127.0.0.1');await once(office.server,'listening');const base=`http://127.0.0.1:${office.server.address().port}`;
  const post=(body)=>{now+=2001;return fetch(base+'/api/report',{method:'POST',headers:{authorization:'Bearer '+token,'content-type':'application/json'},body:JSON.stringify(body)});};

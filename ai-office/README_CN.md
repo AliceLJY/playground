@@ -66,12 +66,24 @@ bin/office-notice "有一份新的小进展。"
 | Grok Bot | `artifacts`；`~/grok-box/workspace/` | 新文件 mtime 触发一次 20 秒交活；最新文件不足 2 小时为空闲，更旧则出差。 |
 | Muse | `artifacts`；`/Volumes/ColdData/产出/muse-app/imagine_media/`；`returnAway:true` | 新文件交活一次，随后出差。盘未挂载或目录不可读为 unknown。 |
 | 豆包 | `artifacts`；`~/machine-data/doubao/raw/` | 同 Grok Bot。 |
-| Dots | `push`，带 `waitLabel` | 从未上报时空闲，牌子写“等派活”；收到上报后按 push 有效期及无活动超时。 |
+| Duet（2026-12 接 Dots 的 5 号位） | `github`；`user: AliceLJY`、`branchPrefix: claude/`、`waitLabel: 等派活`；默认命令 `/opt/homebrew/bin/gh api`（用 mini 上已登录的 gh，不另建 token 文件） | 读 `GET /users/AliceLJY/events`，只看 `claude/` 开头的分支：新建分支或推送 → 忙 15 分钟；从这种分支开 PR → 交活一次（20 秒，同 artifacts 的“来了新东西”；启动时第一次看见 2 小时前的旧 PR 只记基线）；都没有 → 空闲，牌子“等派活”，夜里也是空闲不下班。至少隔 2 分钟才真请求一次，中间沿用上次结果；命令 10 秒超时；读失败、不是 JSON、不是列表一律 unknown。日志只记“fetch ok / fetch failed”，且只在两者切换时记。 |
 | Cobbler | `courier`，公告接口 | 送纸条，并保存到公告板。 |
 
 已知信号 30 分钟没有更新，白天为空闲，北京时间 23:00–08:00 为下班。明确下班、unknown、镜像角色的出差规则和从未上报的纯 push 角色优先；CC 时间字段也参与无活动判断。Codex 活进程每次刷新活动时间，没有进程的轮询不会刷新。读取失败、时间无效或异常超前、无法识别的状态、扫描不完整，一律 **unknown，不装作空闲**。
 
 bridge 使用任务指定的 mtime 降级方案。硬围栏不允许读其它仓库源码，因此没有检查 bridge.js 或接 SQLite/A2A。日志启动、维护输出可能更新 mtime；镜像可能延迟数小时，不能靠它们确认具体任务完成或等人决策，这些请用 push。素材扫描忽略 `.git` 和软链接，最多 20,000 个条目，超限为 unknown。首次看见两小时内的新素材会交活一次，旧素材只建立基线。
+
+### GitHub 采集器的已知限制
+
+- 事件流有延迟：GitHub 官方说 30 秒到几小时，平时几分钟。所以“忙”会晚几分钟亮，也会多亮一会儿（推送后 15 分钟）。
+- PushEvent 现在不带 commits 明细（CC 实测 commits 列表为空），只能看推送的分支名（ref）和 PR 的 head 分支名；判断不了推了什么。
+- CC 往 Duet 的 PR 分支上推修复，也会算成 Duet 在干活。这个误差接受。
+- 事件流只往回翻一页（100 条）；更早的一次推送滚出去后仍记住它的时间，不会因此把状态打回空闲。
+- 只把时间留在内存里：分支名、仓库名、PR 标题和原始返回内容都不保存、不进日志、不进网页。
+
+### 有人下岗（名单里删掉一个 id）
+
+名单删掉一个 id 后，私有状态文件和旧日回放里还留着这个人。服务启动时、读每一天的回放时，先把名单外的 id 剪掉：时间线条目删掉；事件里删掉这个 id，删完不成立的整条事件丢掉（比如递活必须两个人）；额度、派活文件夹、夜宵、会议成员、门禁、加餐同理。剪完其余照旧严格校验，日志只记剪了几条。`botKeys` 里出现名单外的 id 照旧报错，不放松。
 
 ## 隐私与保存
 
