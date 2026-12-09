@@ -1,0 +1,46 @@
+<!doctype html>
+<html lang="zh-CN">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1,maximum-scale=1,user-scalable=no,viewport-fit=cover">
+<meta name="theme-color" content="#0b0907">
+<title>巨虫围城 · 雨夜</title>
+<style>
+  html,body{margin:0;height:100%;background:#0b0907;overflow:hidden;overscroll-behavior:none}
+  body{font-family:-apple-system,BlinkMacSystemFont,"PingFang SC","Noto Sans SC","Microsoft YaHei",sans-serif;color:#f3e6d2;-webkit-user-select:none;user-select:none;-webkit-tap-highlight-color:transparent}
+  #game{position:fixed;inset:0;display:block;touch-action:none;cursor:crosshair}
+  .overlay{position:fixed;inset:0;display:flex;flex-direction:column;align-items:center;justify-content:center;gap:14px;padding:24px;box-sizing:border-box;text-align:center;
+    background:radial-gradient(ellipse at 50% 55%,rgba(10,8,6,.35),rgba(6,5,4,.86) 75%);transition:opacity .45s}
+  .overlay.hidden{opacity:0;pointer-events:none}
+  h1{margin:0;font-size:clamp(28px,8vw,46px);letter-spacing:.12em;font-weight:700;color:#ffe2b0;text-shadow:0 0 24px rgba(255,170,70,.45)}
+  .lead{margin:0;font-size:clamp(15px,4.2vw,19px);color:#e9d6bb;line-height:1.7}
+  .how{margin:4px 0 6px;font-size:clamp(14px,3.8vw,17px);color:#cdb89c;line-height:1.8}
+  button.big{min-width:168px;min-height:52px;padding:0 28px;border:1px solid rgba(255,200,130,.55);border-radius:26px;background:rgba(255,170,70,.16);color:#ffe7c2;font-size:18px;letter-spacing:.3em;font-family:inherit;cursor:pointer}
+  button.big:active{background:rgba(255,170,70,.32)}
+  .stats{margin:0;font-size:15px;color:#d8c4a6;line-height:1.8}
+  small{position:absolute;bottom:calc(14px + env(safe-area-inset-bottom));left:0;right:0;font-size:12px;color:rgba(230,210,180,.55)}
+  #mute{position:fixed;top:calc(10px + env(safe-area-inset-top));right:calc(10px + env(safe-area-inset-right));width:44px;height:44px;border-radius:22px;border:1px solid rgba(255,220,180,.25);background:rgba(0,0,0,.28);color:#f0dcc0;font-size:13px;font-family:inherit;cursor:pointer;z-index:3}
+  #safe{position:fixed;top:0;left:0;width:0;height:0;padding-top:env(safe-area-inset-top);padding-bottom:env(safe-area-inset-bottom);visibility:hidden}
+</style>
+</head>
+<body>
+<canvas id="game" aria-label="雨夜街道上，一只巨型蜘蛛正从雾里爬过来"></canvas>
+<button id="mute" type="button" aria-label="静音">声音</button>
+<div id="cover" class="overlay">
+  <h1>巨虫围城 · 雨夜</h1>
+  <p class="lead">雾里有东西，正顺着马路往这边爬。</p>
+  <p class="how">点它，拖鞋就扔过去。<br>别让它爬到你跟前。</p>
+  <button id="start" class="big" type="button">开始</button>
+  <small>© 我的AI小木屋 · 画面由 AI 生成</small>
+</div>
+<div id="end" class="overlay hidden">
+  <h1 id="endTitle"></h1>
+  <p id="endLine" class="lead"></p>
+  <p id="endStats" class="stats"></p>
+  <button id="again" class="big" type="button">再来一局</button>
+</div>
+<div id="safe"></div>
+<script src="src/core.js"></script>
+<script src="src/game.js"></script>
+</body>
+</html>

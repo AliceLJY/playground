@@ -151,6 +151,13 @@ jobs:
           node --check src/game.js
           node --test tests/*.test.cjs
 
+      - name: Check Rain Spider
+        working-directory: rain-spider
+        run: |
+          node --check src/core.js
+          node --check src/game.js
+          node --test tests/*.test.cjs
+
       - name: Check Context Snake
         working-directory: context-snake
         run: |
@@ -503,6 +510,13 @@ jobs:
           mkdir -p _site/slipper-smash
           cp slipper-smash/index.html _site/slipper-smash/index.html
           cp -R slipper-smash/src slipper-smash/assets _site/slipper-smash/
+
+      - name: Assemble Rain Spider
+        run: |
+          # 巨虫围城·雨夜：AI 出图拼成的二维画布小样，没有构建步骤，页面、源码和图片原样发布
+          mkdir -p _site/rain-spider
+          cp rain-spider/index.html _site/rain-spider/index.html
+          cp -R rain-spider/src rain-spider/assets _site/rain-spider/
 
       - name: Assemble Context Snake
         run: |
