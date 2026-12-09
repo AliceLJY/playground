@@ -15,7 +15,7 @@ function captureLogs(t){const error=console.error,logs=[];console.error=(...v)=>
 
 test('state that still names a retired colleague: office starts, their entries go, everyone else stays, log is a number',async t=>{
   const d=await dir(t),{createOffice}=await import('../server/office-server.mjs'),stateFile=path.join(d,'state.json'),token=randomBytes(24).toString('hex');
-  const config=r=>({makotoAudit:null,historyDir:path.join(d,'history'),roster:r});
+  const config=(r,retired)=>({makotoAudit:null,historyDir:path.join(d,'history'),roster:r,...(retired?{retired}:{})});
   // A real state file written by an office that still had Dots, then today's traces of Dots added everywhere they can be.
   const old=await createOffice({config:config(before),token,stateFile,clock:()=>T,collector:async()=>({})});await old.poll();await old.flush();
   const state=JSON.parse(await fs.readFile(stateFile,'utf8'));
@@ -24,8 +24,12 @@ test('state that still names a retired colleague: office starts, their entries g
   await fs.writeFile(stateFile,JSON.stringify(state));
   // Without Dots on the roster the unpruned file is rejected by the strict schemas: this is the failure being fixed.
   assert.throws(()=>C.validateSceneFields({roster:after,scene:{...C.emptyScene(),gate:state.scene.gate}}));
+  // Not listed as retired (a typo, a desk commented out by mistake): the office still refuses to start and keeps the file.
+  await assert.rejects(createOffice({config:config(after),token,stateFile,clock:()=>T,collector:async()=>({})}));
+  await assert.rejects(createOffice({config:config(after,['dotz']),token,stateFile,clock:()=>T,collector:async()=>({})}));
+  assert.deepEqual(JSON.parse(await fs.readFile(stateFile,'utf8')).quota,state.quota,'a refused start leaves the file alone');
   const logs=captureLogs(t);
-  const office=await createOffice({config:config(after),token,stateFile,clock:()=>T,collector:async()=>({})});
+  const office=await createOffice({config:config(after,['dots']),token,stateFile,clock:()=>T,collector:async()=>({})});
   const line=logs.find(l=>l.includes('pruned'));assert.ok(line,'a count is logged');assert.match(line,/state: pruned \d+ entries/);assert.ok(!/dots|Dots/.test(logs.join('\n')),'the log never names who or what');
   // Read before the first tick: a tick may legitimately end the huddle or clear the folders on its own.
   const snap=office.snapshot();C.validateSceneFields(snap);
@@ -39,7 +43,9 @@ test('state that still names a retired colleague: office starts, their entries g
   assert.ok(!JSON.stringify(saved.scene.timeline).includes('dots'));for(const e of timelineKeep)assert.ok(saved.scene.timeline.some(x=>x.id===e.id&&x.at===e.at&&x.s===e.s));
   assert.ok(!('dots' in saved.members));assert.ok(!('dots' in saved.scene.snackAtById));assert.equal(saved.scene.snackAtById.codex,T-5*M);
   // A second start has nothing left to cut and logs nothing.
-  logs.length=0;await createOffice({config:config(after),token,stateFile,clock:()=>T,collector:async()=>({})});assert.ok(!logs.some(l=>l.includes('pruned')));
+  logs.length=0;await createOffice({config:config(after,['dots']),token,stateFile,clock:()=>T,collector:async()=>({})});assert.ok(!logs.some(l=>l.includes('pruned')));
+  // Someone still on the roster cannot be listed as retired.
+  await assert.rejects(createOffice({config:config(after,['codex']),token,stateFile,clock:()=>T,collector:async()=>({})}),/Invalid retired list/);
 });
 
 test('an old day that names a retired colleague still replays, with everyone else intact',async t=>{
@@ -48,7 +54,8 @@ test('an old day that names a retired colleague still replays, with everyone els
   await fs.writeFile(path.join(d,day+'.json'),JSON.stringify({day,events:[...keep,...gone,trimmed,supper],stats,timeline:[...timelineKeep,...timelineGone]}));
   // Before: the strict check alone throws, so the reader returned nothing for the whole day.
   const raw=JSON.parse(await fs.readFile(path.join(d,day+'.json'),'utf8'));assert.throws(()=>C.validateHistory(raw,after,day));
-  const logs=[],reader=historyReader(d,after,m=>logs.push(m));
+  assert.equal(await historyReader(d,after).get(day),null,'not listed as retired: the day still fails closed');
+  const logs=[],reader=historyReader(d,after,m=>logs.push(m),['dots']);
   assert.deepEqual(await reader.list(),[{day,events:keep.length+2,timeline:timelineKeep.length}]);
   const got=await reader.get(day);assert.ok(got);C.validateHistory(got,after,day);
   for(const e of keep)assert.ok(got.events.some(x=>x.kind===e.kind&&x.at===e.at&&JSON.stringify(x.ids||x.id)===JSON.stringify(e.ids||e.id)),'kept '+e.kind);
@@ -67,8 +74,13 @@ test('pruning never loosens anything else: unknown ids in bot keys, bad events f
   const d=await dir(t),{createOffice}=await import('../server/office-server.mjs'),{pruneEvents}=await import('../server/retire.mjs'),token=randomBytes(24).toString('hex');
   await assert.rejects(createOffice({config:{makotoAudit:null,roster:after},token,botKeys:{dots:'open'},stateFile:path.join(d,'s.json'),clock:()=>T,collector:async()=>({})}),/Unknown bot in keys: dots/);
   // An event that is broken for another reason is not touched, so the strict check still sees it.
-  const broken={at:iso(T),kind:'handoff',ids:['cc']};assert.deepEqual(pruneEvents([broken],after),{events:[broken],removed:0});
+  const broken={at:iso(T),kind:'handoff',ids:['cc']};assert.deepEqual(pruneEvents([broken],after,['dots']),{events:[broken],removed:0});
+  // Broken before Dots left, with Dots in it: left as it is, so the strict check still rejects it (review of PR #11).
+  const before=[{at:iso(T),kind:'handoff',ids:['cc','dots','codex']},{at:iso(T),kind:'snack',ids:['dots','codex']},{at:'garbage',kind:'meeting',ids:['cc','dots']},{at:iso(T),kind:'meeting',ids:['cc','cc','dots']},{at:iso(T),kind:'gate',id:'dots',ok:'yes'}];
+  for(const e of before){const r=pruneEvents([e],after,['dots']);assert.deepEqual(r,{events:[e],removed:0},JSON.stringify(e));assert.throws(()=>C.validateSceneFields({roster:after,events:r.events}));}
   const {historyReader}=await import('../server/history.mjs'),day='2026-11-02';
   await fs.writeFile(path.join(d,day+'.json'),JSON.stringify({day,events:[broken,{...gone[0]}],stats:{today:{}},timeline:[]}));
-  assert.equal(await historyReader(d,after).get(day),null,'a day with a real defect still fails closed');
+  assert.equal(await historyReader(d,after,()=>{},['dots']).get(day),null,'a day with a real defect still fails closed');
+  await fs.writeFile(path.join(d,day+'.json'),JSON.stringify({day,events:[before[0]],stats:{today:{}},timeline:[]}));
+  assert.equal(await historyReader(d,after,()=>{},['dots']).get(day),null,'a three-person hand-off with Dots in it is not turned into a valid one');
 });

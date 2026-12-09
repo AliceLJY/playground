@@ -4,14 +4,16 @@ Dots retired with the GPT subscription. Duet (Claude in the Duet app, working in
 
 | Feed shows | Desk |
 | --- | --- |
-| `CreateEvent` of a branch `claude/…`, or `PushEvent` to `refs/heads/claude/…`, within the last 15 min (`busyMinutes`) | busy |
+| `CreateEvent` of a branch `claude/…`, or `PushEvent` to `refs/heads/claude/…`, first seen by the office within the last 15 min (`busyMinutes`; old work first seen at start-up is a baseline) | busy |
 | `PullRequestEvent` `opened` with head `claude/…`, newer than the last one seen | done for 20 s, once (first sight at start-up of one older than 2 h: baseline only) |
 | neither | idle, badge 等派活 (day and night) |
-| command fails, times out (10 s), not JSON, not a list | unknown |
+| command fails, times out (8 s, under the office's 10 s collector timeout), not JSON, not a list | unknown |
 
 Requests at most every 2 minutes (`intervalMs` cannot go lower); between them the last answer stands, a failure included. Deleted branches, other branches, look-alike prefixes, closed PRs, bad or future timestamps are ignored. Demo and example config: the `helper` slot is now Duet, 巡检 · 补测试与调研, #B84A78 (CIE76 ΔE ≥ 35 from the other nine, the boss and both kids). Breakfast: `duet` orders 旧金山菜 · 蛤蜊浓汤 (Claude is from San Francisco). The MV, `mv.js`, `mv-script.json` and pixel-match keep Dots as they were.
 
-Retiring an id: `server/retire.mjs` cuts ids no longer on the roster from the saved state (members, quota, timeline, events, dispatched, gate, snack, supper, meeting members, call ring) before the start-up checks, and from each history day before `validateHistory`; the rest is checked as strictly as before and only a count is logged. Tests: `tests/retire-server.test.cjs`, `tests/github-collector.test.cjs` (fake `gh` script and a redacted feed fixture; no network).
+Retiring an id: list it in `config.retired` (never an id still on the roster). `server/retire.mjs` cuts only listed ids, and only from entries that were valid while they were on the roster, from the saved state (members, quota, timeline, events, dispatched, gate, snack, supper, meeting members, call ring) before the start-up checks, and from each history day before `validateHistory`; the rest is checked as strictly as before and only a count is logged. Tests: `tests/retire-server.test.cjs`, `tests/github-collector.test.cjs` (fake `gh` script and a redacted feed fixture; no network).
+
+After review (CC, same day): gh timeout 8 s plus one ask at a time (a hung gh had been asked every tick, its failure discarded by the office's own 10 s timeout); busy counted from first sight; `retired` list instead of cutting every unknown id; broken records are never pruned into valid ones; `branchPrefix` may continue past the slash. The browser checks in `tests/batch3-browser.cjs` had two stale spots fixed on the way (board rectangle per layout, heartbeat waits for the in-flight poll); `tools/browser-check.cjs` still stops at the notice view's desk-8 courier check on main too, left as it was.
 
 ## Departments, breakfast, gym and showcase (2026-11-03)
 

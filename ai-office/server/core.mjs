@@ -48,7 +48,8 @@ export function mtimeStatus({ running, mtime }, now) {
   return inactive(mtime, now);
 }
 
-// How long one push or new claude/* branch keeps the desk busy (the feed itself lags minutes behind).
+// How long one push or new claude/* branch keeps the desk busy, counted from when the office first sees it: the feed
+// lags (minutes, sometimes more), so counting from the event's own time would shorten or skip the busy spell.
 export const GITHUB_BUSY_MINUTES = 15;
 export const githubBusyMs = source => (Number.isInteger(source.busyMinutes) ? source.busyMinutes : GITHUB_BUSY_MINUTES) * MINUTE;
 
@@ -66,13 +67,18 @@ export function deriveSignal(source, signal, previous = {}, now) {
     // done for 20 s, like a new file at an artifacts desk (an old one first seen at start-up is a baseline only).
     // Nothing for a while: idle with the badge, day or night; a failed read is unknown, never idle.
     const workAt = validTime(signal.workAt, now) ? signal.workAt : 0, prAt = validTime(signal.prAt, now) ? signal.prAt : 0;
+    // New work: busy from now. First sight of old work (a start-up with nothing remembered) is a baseline only.
+    if (workAt && (!memory.seenWorkAt || workAt > memory.seenWorkAt)) {
+      if (memory.seenWorkAt || now - workAt < githubBusyMs(source)) memory.busyUntil = now + githubBusyMs(source);
+      memory.seenWorkAt = workAt;
+    }
     if (prAt && (!memory.seenPrAt || prAt > memory.seenPrAt)) {
       if (memory.seenPrAt || now - prAt < 120 * MINUTE) memory.doneUntil = now + 20_000;
       memory.seenPrAt = prAt;
     }
     const lastSignalAt = Math.max(workAt, prAt) || undefined;
     if (memory.doneUntil > now) return result('done', { lastSignalAt, badge: '' });
-    if (workAt && now - workAt < githubBusyMs(source)) return result('busy', { lastSignalAt: workAt, badge: '' });
+    if (memory.busyUntil > now) return result('busy', { lastSignalAt: workAt, badge: '' });
     return result('idle', { ...(lastSignalAt ? { lastSignalAt } : {}), badge: source.waitLabel ?? '等派活' });
   }
   if (source.type === 'codex') {

@@ -19,13 +19,14 @@ test('feed reading: claude/* create and push are work, a PR opened from one is a
 });
 
 test('asks at most once every two minutes, keeps the last answer in between, failures read unknown and log no content',async()=>{
-  const {githubActivity}=await import('../server/collectors.mjs'),body=await fs.readFile(fixture,'utf8');
+  const {githubActivity,GITHUB_TIMEOUT}=await import('../server/collectors.mjs'),body=await fs.readFile(fixture,'utf8');
   let calls=0,fail=false;const logs=[],seen=[];
   const run=async(file,args,options)=>{calls++;seen.push({file,args,options});if(fail)throw Object.assign(new Error('boom'),{stderr:'secret stderr'});return body;};
   const ask=(memory,now,extra)=>githubActivity(source(extra),memory,{now,run,log:m=>logs.push(m)});
   let memory={},r=await ask(memory,T);memory={...memory,...r.memory};
   assert.equal(calls,1);assert.deepEqual(seen[0].file,'/opt/homebrew/bin/gh');assert.deepEqual(seen[0].args,['api','/users/AliceLJY/events?per_page=100']);
-  assert.equal(seen[0].options.timeout,10000);assert.equal(r.workAt,Date.parse('2026-12-08T05:55:00Z'));
+  // Under the office's own 10 s collector timeout, so a hung gh fails here and the failure is remembered (review of PR #11).
+  assert.equal(seen[0].options.timeout,GITHUB_TIMEOUT);assert.ok(GITHUB_TIMEOUT<=8000);assert.equal(seen[0].options.killSignal,'SIGKILL');assert.equal(r.workAt,Date.parse('2026-12-08T05:55:00Z'));
   for(const dt of [10e3,60e3,119e3]){const c=await ask(memory,T+dt);assert.equal(calls,1,'cached at +'+dt);assert.equal(c.workAt,r.workAt);assert.equal(c.memory,undefined);}
   // A shorter interval in the config cannot make it ask more often.
   await ask(memory,T+60e3,{intervalMs:1000});assert.equal(calls,1);
@@ -40,6 +41,18 @@ test('asks at most once every two minutes, keeps the last answer in between, fai
   const empty=await githubActivity(source(),{...memory,ghFetchedAt:T},{now:T+10*M,run:async()=>'[]'});assert.equal(empty.workAt,Date.parse('2026-12-08T05:55:00Z'));
   // Not JSON, or not a list, is a failure.
   for(const out of ['<html>','{"message":"Not Found"}']){const x=await githubActivity(source(),{},{now:T,run:async()=>out});assert.equal(x.error,true);}
+});
+
+test('a gh that hangs is asked once: the next ticks do not start another while it is still running',async()=>{
+  const {githubActivity}=await import('../server/collectors.mjs');
+  let calls=0,release;const hang=()=>{calls++;return new Promise(r=>{release=r;});};
+  const src=source({user:'hang-test'});
+  const first=githubActivity(src,{},{now:T,run:hang});
+  // The office gave up on the first tick (its own timeout) and kept no memory: later ticks must still not ask again.
+  for(const dt of [10e3,20e3,30e3]){const r=await githubActivity(src,{},{now:T+dt,run:hang});assert.equal(r.error,true);assert.equal(calls,1,'asked again at +'+dt);}
+  release('[]');assert.deepEqual((await first).memory.ghError,false);
+  // Once it has finished, a tick with nothing remembered asks again.
+  await githubActivity(src,{},{now:T+40e3,run:async()=>{calls++;return '[]';}});assert.equal(calls,2);
 });
 
 test('status table: busy for 15 min after work, a new PR is done for 20 s, idle says 等派活 day and night, errors are unknown',async()=>{
@@ -57,6 +70,11 @@ test('status table: busy for 15 min after work, a new PR is done for 20 s, idle 
   m=step(m,{workAt:T-2*M,prAt:T-M},T+10e3);assert.equal(m.status,'done');
   m=step(m,{workAt:T-2*M,prAt:T-M},T+21e3);assert.equal(m.status,'busy','the same PR does not count twice');
   m=step(m,{workAt:T-2*M,prAt:T+30e3},T+40e3);assert.equal(m.status,'done','a second PR is a second delivery');
+  // Busy counts from when the office first sees the work: a push that turns up 20 minutes late in the feed still shows.
+  m=step({},{workAt:T-60*M,prAt:0},T);assert.equal(m.status,'idle','old work at start-up is a baseline');
+  m=step(m,{workAt:T-20*M,prAt:0},T+M);assert.equal(m.status,'busy','late in the feed, still seen as work');
+  m=step(m,{workAt:T-20*M,prAt:0},T+15*M);assert.equal(m.status,'busy');
+  m=step(m,{workAt:T-20*M,prAt:0},T+16*M+1);assert.equal(m.status,'idle');
   // First sight at start-up of a PR from hours ago is a baseline, not a delivery.
   assert.equal(step({},{workAt:0,prAt:T-3*60*M},T).status,'idle');
   // Unknown never turns into idle: with the feed broken the badge does not claim she is waiting.
@@ -81,6 +99,8 @@ test('through a real command: execFile on a stand-in gh, office snapshot, config
   assert.ok(logs.some(l=>l.includes('github collector: fetch ok')));
   const snap=JSON.stringify(office.snapshot());for(const secret of ['example-task','repo-a','claude/'])assert.ok(!snap.includes(secret));
   const base={id:'duet',name:'Duet',role:'x',color:'#B84A78'};
-  for(const src of [{type:'github'},{type:'github',user:'-bad'},{type:'github',user:'AliceLJY',branchPrefix:'claude'},{type:'github',user:'AliceLJY',command:['gh','api']},{type:'github',user:'AliceLJY',command:'gh api'},{type:'github',user:'AliceLJY',intervalMs:1000},{type:'github',user:'AliceLJY',busyMinutes:0},{type:'github',user:'AliceLJY',waitLabel:'x'.repeat(17)}])assert.throws(()=>validateConfig({roster:[{...base,source:src}]}),JSON.stringify(src));
+  for(const src of [{type:'github'},{type:'github',user:'-bad'},{type:'github',user:'AliceLJY',branchPrefix:'claude'},{type:'github',user:'AliceLJY',branchPrefix:'claude/a b'},{type:'github',user:'AliceLJY',command:['gh','api']},{type:'github',user:'AliceLJY',command:'gh api'},{type:'github',user:'AliceLJY',intervalMs:1000},{type:'github',user:'AliceLJY',busyMinutes:0},{type:'github',user:'AliceLJY',waitLabel:'x'.repeat(17)}])assert.throws(()=>validateConfig({roster:[{...base,source:src}]}),JSON.stringify(src));
   validateConfig({roster:[{...base,source:{type:'github',user:'AliceLJY',branchPrefix:'claude/',command:['/opt/homebrew/bin/gh','api'],intervalMs:120000,busyMinutes:15,waitLabel:'等派活'}}]});
+  // A narrower prefix past the slash (Duet's own branches are claude/project-thread-*).
+  validateConfig({roster:[{...base,source:{type:'github',user:'AliceLJY',branchPrefix:'claude/project-thread-'}}]});
 });

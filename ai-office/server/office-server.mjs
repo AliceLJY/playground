@@ -35,7 +35,7 @@ export function validateConfig(config) {
     if (a.source.type === 'github') {
       const g = a.source;
       if (!/^[A-Za-z0-9](?:[A-Za-z0-9-]{0,37}[A-Za-z0-9])?$/.test(g.user || '')) throw new Error('Invalid GitHub user');
-      if (g.branchPrefix !== undefined && !/^[A-Za-z0-9._-]+\/$/.test(g.branchPrefix)) throw new Error('Invalid branch prefix');
+      if (g.branchPrefix !== undefined && !/^[A-Za-z0-9._-]+\/[A-Za-z0-9._-]*$/.test(g.branchPrefix)) throw new Error('Invalid branch prefix');
       if (g.command !== undefined && !(Array.isArray(g.command) && g.command.length >= 1 && g.command.length <= 8 && g.command.every(c => typeof c === 'string' && c && !/[\0\n]/.test(c)) && path.isAbsolute(g.command[0]))) throw new Error('Invalid GitHub command');
       if (g.intervalMs !== undefined && !(Number.isInteger(g.intervalMs) && g.intervalMs >= 120_000 && g.intervalMs <= 3_600_000)) throw new Error('Invalid GitHub interval');
       if (g.busyMinutes !== undefined && !(Number.isInteger(g.busyMinutes) && g.busyMinutes >= 3 && g.busyMinutes <= 120)) throw new Error('Invalid busy minutes');
@@ -50,6 +50,9 @@ export function validateConfig(config) {
     if (a.awayLabel !== undefined && (typeof a.awayLabel !== 'string' || !a.awayLabel.trim() || Array.from(a.awayLabel).length > 16)) throw new Error('Invalid away label');
     if (a.desk !== undefined && (!Number.isInteger(a.desk) || a.desk < 0 || a.desk > 10 || desks.has(a.desk))) throw new Error('Invalid desk'); if (a.desk !== undefined) desks.add(a.desk);
   }
+  // Who has left (["dots"]): only these ids are cut from saved state and old days. Never someone still on the roster.
+  if (config.retired !== undefined && !(Array.isArray(config.retired) && config.retired.length <= 32 && new Set(config.retired).size === config.retired.length
+    && config.retired.every(id => typeof id === 'string' && /^[a-z][a-z0-9_-]{0,31}$/.test(id) && !['constructor', 'prototype', '__proto__'].includes(id) && !ids.has(id)))) throw new Error('Invalid retired list');
   return config;
 }
 
@@ -117,16 +120,16 @@ export async function createOffice({ config, token, botKeys: botKeys_ = {}, stat
   }
   const log = (msg) => console.error(`${new Date().toISOString()} ${msg}`);
   const state = await loadState(stateFile, clock());
-  // Someone who left the roster (Dots, 2026-12) still sits in the saved state: cut only their entries, then check the
-  // rest as strictly as ever. Only the number goes to the log.
-  const retired = pruneRetiredState(state, config.roster);
+  // Someone who left the roster (Dots, 2026-12) still sits in the saved state: cut only the entries of ids listed in
+  // config.retired, then check the rest as strictly as ever. Any other unknown id still stops the office. Only the number goes to the log.
+  const retired = pruneRetiredState(state, config.roster, config.retired);
   if (retired) log(`state: pruned ${retired} entries for roles no longer on the roster`);
   // Apply the same strict public schemas to persisted extensions before any projection.
   Core.validateSceneFields({ roster: config.roster, scene: { ...Core.emptyScene(), gate: state.scene.gate }, stats: state.scene.stats });
   Core.validateHistory({ day: state.scene.stats.day, events: [], stats: { today: state.scene.stats.today }, ...(state.scene.timeline !== undefined ? { timeline: state.scene.timeline } : {}), ...(state.scene.timelineTruncated !== undefined ? { timelineTruncated: state.scene.timelineTruncated } : {}) }, config.roster);
   const historyDir = config.historyDir || path.join(path.dirname(stateFile), 'history');
   configureHistory(state.scene, historyDir);
-  const history = historyReader(historyDir, config.roster, log), audit = auditTail(config.makotoAudit);
+  const history = historyReader(historyDir, config.roster, log, config.retired || []), audit = auditTail(config.makotoAudit);
   state.scene.timelineNeedsSnapshot = true;
   // Restart never turns already-present ledger rows into a new issue.
   delete state.scene.radarSeen;
