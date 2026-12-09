@@ -64,12 +64,12 @@ namespace XJ
                 hitP = p;
             }
             if (!crossed) crossX = hitP.x;
-            aimErr = crossX - bowlPos.x;
-            aimHit = hitHead ? "head" : ((hitC == bowlCol || hitC == bowlSlab) ? "bowl" : (hitC == matCol ? "mat" : "floor"));
-            float spread = Rules.Spread(tl) + (cat == CatMode.Rub ? 0.6f : 0f);
+            aimErr = crossX - bowlPos.x; aimErrS = crossX - sBowlPos.x;
+            aimHit = hitHead ? "head" : ((hitC == bowlCol || hitC == bowlSlab) ? "bowl" : ((hitC == sBowlCol || hitC == sBowlSlab) ? "sbowl" : ((hitC == matCol || hitC == matSCol) ? "mat" : "floor")));
+            float spread = Rules.Spread(tl) + (cat == CatMode.Rub ? 0.6f : 0f) + (cat == CatMode.Paw ? Rules.PawSpread : 0f);
             aimR = 0.12f + spread * tFall;
             // 绿＝进碗，橙＝餐垫，红＝地板，紫＝砸到小橘头上（一闪一闪）
-            Color c = aimHit == "head" ? TexKit.Hex("#C77DFF") : (aimHit == "bowl" ? TexKit.Hex("#7BD88F") : (aimHit == "mat" ? TexKit.Hex("#FFC27A") : TexKit.Hex("#FF6B6B")));
+            Color c = aimHit == "head" ? TexKit.Hex("#C77DFF") : ((aimHit == "bowl" || aimHit == "sbowl") ? TexKit.Hex("#7BD88F") : (aimHit == "mat" ? TexKit.Hex("#FFC27A") : TexKit.Hex("#FF6B6B")));
             c.a = pouring ? 0.95f : 0.55f;
             if (aimHit == "head") c.a *= 0.65f + 0.35f * Mathf.Abs(Mathf.Sin(simT * 9f));
             aimMat.SetColor("_Color", c);
@@ -105,9 +105,11 @@ namespace XJ
             Vector3 look = bed ? BedroomOrigin + lookB : lookK;
             float halfW = bed ? halfWB : halfWK;
             // 赢了以后镜头往右带一点、稍微拉开：小橘在碗右边埋头吃，竖屏里整只猫（连尾巴）都留在画面里
-            if (!bed && (phase == Phase.Eating || phase == Phase.ToBed))
+            // 12-09 第三轮：三花来了以后同样带开（三花的碗在左后方、小橘守在自己碗右边，两只都要在画面里）
+            if (!bed && (phase == Phase.Eating || phase == Phase.ToBed || sAwake))
             {
-                float k = Smooth(phase == Phase.Eating ? phaseT / 0.9f : 1f);
+                float k = Smooth(phase == Phase.Eating && !sAwake ? phaseT / 0.9f : 1f);
+                if (sAwake) k = Smooth((simT - arriveT) / 1.0f);
                 pos += new Vector3(0.45f * k, 0f, 0f); look += new Vector3(0.45f * k, 0f, 0f);
                 halfW = Mathf.Lerp(halfW, Mathf.Max(halfW, 3.55f), k);
             }
@@ -130,11 +132,13 @@ namespace XJ
             arm.rotation = Quaternion.FromToRotation(Vector3.up, d);
             arm.localScale = new Vector3(0.62f, d.magnitude * 0.5f + 0.2f, 0.62f);
 
-            // 小橘：埋头的那张（闻碗、吃）和站着的那张，同一时刻只画一张
+            // 小橘：埋头的那张（闻碗、吃、抢三花的碗）、站起来扒袋子的那张、站着的那张，同一时刻只画一张
             bool catShown = phase != Phase.End && !(phase == Phase.ToBed && phaseT >= 0.45f);
-            bool headDown = !bed && (cat == CatMode.Sniff || (cat == CatMode.Eat && eatStage == 1));
-            xiaoju.gameObject.SetActive(catShown && !headDown);
+            bool headDown = !bed && (cat == CatMode.Sniff || (cat == CatMode.Eat && eatStage == 1) || cat == CatMode.Steal);
+            bool pawUp = !bed && cat == CatMode.Paw;
+            xiaoju.gameObject.SetActive(catShown && !headDown && !pawUp);
             xjEat.gameObject.SetActive(catShown && headDown);
+            xjPaw.gameObject.SetActive(catShown && pawUp);
             if (bed)
             {
                 float since = simT - headBiteT;
@@ -150,37 +154,54 @@ namespace XJ
             else
             {
                 float bob = 0f, roll = 0f; Vector3 lean = Vector3.zero;
-                bool walking = cat == CatMode.Approach || cat == CatMode.Return || (cat == CatMode.Eye && catT < eyeWalk) || (cat == CatMode.Eat && eatStage == 0);
-                if (cat == CatMode.Rub) roll = Mathf.Sin(catT * 2.2f * Mathf.PI * 2f) * 5f;
+                bool walking = cat == CatMode.Approach || cat == CatMode.Return || (cat == CatMode.Eye && catT < eyeWalk) || (cat == CatMode.Eat && (eatStage == 0 || eatStage == 3))
+                               || cat == CatMode.Home || cat == CatMode.Go || cat == CatMode.PawGo;
+                bool rubbing = cat == CatMode.Rub || (cat == CatMode.Eat && eatStage == 4);
+                if (rubbing) roll = Mathf.Sin(catT * 2.2f * Mathf.PI * 2f) * 5f;
                 if (walking) bob = Mathf.Abs(Mathf.Sin(catT * Mathf.PI * 4f)) * 0.06f;
-                // 闻碗的预兆：到了碗边盯着碗、身子往碗那边探、头往下压
+                // 闻碗的预兆：到了碗边盯着碗、身子往碗那边探、头往下压；眼红（盯着三花的碗）同样往左探
                 if (cat == CatMode.Eye && catT >= eyeWalk)
                 {
                     float k = Smooth((catT - eyeWalk) / Mathf.Max(0.1f, catDur - eyeWalk));
                     lean = new Vector3(-0.08f * k, -0.05f * k, 0f); roll = 7f * k;
                 }
+                if (cat == CatMode.Envy) { float k = Smooth(catT / 0.5f); lean = new Vector3(-0.12f * k, 0f, 0.05f * k); roll = 5f * k; }
+                if (cat == CatMode.Shoved) roll = (simT - headBiteT < 0.4f ? -8f : -3f);
+                if (cat == CatMode.Fight) roll = Mathf.Sin(simT * 31f) * 14f;
                 if (headDown)
                 {
                     // 埋头：只在咬一口时往下点一下（嚼），身子不走不晃
                     float since = simT - chewT;
-                    float chew = cat == CatMode.Eat && since < 0.22f ? Mathf.Sin(since / 0.22f * Mathf.PI) : 0f;
+                    float chew = (cat == CatMode.Eat || cat == CatMode.Steal) && since < 0.22f ? Mathf.Sin(since / 0.22f * Mathf.PI) : 0f;
                     xjEat.transform.position = catPos + new Vector3(0f, -0.035f * chew, 0f);
                     xjEat.flip = false; xjEat.roll = 0f;
                     xjEat.SetTint(TexKit.Hex("#FFF1DE"));
                     xjEat.Face(cam);
                 }
+                if (pawUp)
+                {
+                    // 站起来扒：前爪一下一下往上够，身子跟着颠
+                    float s2 = Mathf.Abs(Mathf.Sin(catT * Mathf.PI * 3.2f));
+                    xjPaw.transform.position = catPos + new Vector3(0f, 0.05f * s2, 0f);
+                    xjPaw.flip = false; xjPaw.roll = -4f + 7f * s2;
+                    xjPaw.SetTint(TexKit.Hex("#FFF1DE"));
+                    xjPaw.Face(cam);
+                }
                 // 站姿在碗边：往右让 StandOff，走过去的路上逐渐让开
                 float so = 0f;
                 if (cat == CatMode.Eye) so = catT < eyeWalk ? Smooth(catT / Mathf.Max(0.01f, eyeWalk)) : 1f;
-                else if (cat == CatMode.Eat) so = eatStage == 0 ? Smooth(walkDur > 0f ? catT / walkDur : 1f) : 1f;
+                else if (cat == CatMode.Eat) so = eatStage == 0 ? Smooth(walkDur > 0f ? catT / walkDur : 1f) : (eatStage <= 2 ? 1f : 0f);
                 else if (cat == CatMode.Return && lastSniff) so = 1f - Smooth(catDur > 0f ? catT / catDur : 1f);   // 闻完往回走：从让开的位置起步，前爪不踩进碗
+                else if (cat == CatMode.Wait || cat == CatMode.Envy) so = 1f;
+                else if (cat == CatMode.Home) so = Smooth(catDur > 0f ? catT / catDur : 1f);
+                else if (cat == CatMode.Go || cat == CatMode.PawGo) so = Vector3.Distance(wA, XStation()) < 0.1f ? 1f - Smooth(catDur > 0f ? catT / catDur : 1f) : 0f;
                 xiaoju.transform.position = catPos + StandOff * so + lean + new Vector3(0, bob, 0);
                 xiaoju.flip = catFaceRight; xiaoju.roll = catFaceRight ? -roll : roll;
                 Texture2D h = xjLook;
-                if (cat == CatMode.Rub || (cat == CatMode.Eat && eatStage == 2)) h = xjPurr;
-                else if (cat == CatMode.Eye) h = xjLook;
-                else if (simT - headBiteT < 0.5f) h = xjBite;
-                else if (meow > 75f) h = xjWarn;
+                if (rubbing || (cat == CatMode.Eat && eatStage == 2) || (Petting() && petWho == 1)) h = xjPurr;
+                else if (cat == CatMode.Eye || cat == CatMode.Envy) h = xjLook;
+                else if (simT - headBiteT < 0.5f || cat == CatMode.Fight) h = xjBite;
+                else if (meow > 75f || cat == CatMode.Shoved) h = xjWarn;
                 xiaoju.SetHead(h);
                 xiaoju.SetTint(TexKit.Hex("#FFF1DE"));
                 xjBlob.gameObject.SetActive(true);
@@ -188,20 +209,16 @@ namespace XJ
             }
             if (xiaoju.gameObject.activeSelf) xiaoju.Face(cam);
 
-            // 三花
-            if (phase == Phase.Fail) sanhua.SetHead(shBite);
-            else if (wake >= Rules.DrowsyAt && (phase == Phase.Kitchen)) sanhua.SetHead(shDrowsy);
-            else sanhua.SetHead(null);
-            sanhua.SetTint(TexKit.Hex("#B8C3F2"));
-            sanhua.roll = phase == Phase.Fail ? Mathf.Sin(Mathf.Min(1f, (simT - hissT) * 3f) * Mathf.PI) * 4f : 0f;
-            sanhua.Face(cam);
+            UpdateSanhuaView(bed);
 
             // 钟
             SetClock(ClockText());
 
-            // 刻度线：快满时变亮
+            // 刻度线：快满时变亮（两只碗各算各的）
             float fillK = Mathf.Clamp01(inBowl / (float)Mathf.Max(1, Rules.Target));
             fillMat.SetColor("_Emission", Color.Lerp(TexKit.Hex("#9C2F2A"), TexKit.Hex("#FF7A63"), fillK));
+            sFillMat.SetColor("_Emission", Color.Lerp(TexKit.Hex("#9C2F2A"), TexKit.Hex("#FF7A63"), Mathf.Clamp01(FracS())));
+            UpdatePetView();
 
             // 落地波纹：0.7 秒扩散变淡
             foreach (var r in rings)
@@ -218,7 +235,7 @@ namespace XJ
 
             UpdateAim();
 
-            if (sfx != null) sfx.SetPurr(phase == Phase.Eating ? 1f : 0f);
+            if (sfx != null) sfx.SetPurr(phase == Phase.Eating ? 1f : (Petting() && phase == Phase.Kitchen ? 0.8f : 0f));
             if (phase != Phase.Kitchen && sfx != null) sfx.SetRustle(0f);
         }
     }

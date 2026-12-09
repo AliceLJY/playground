@@ -5,7 +5,10 @@ using UnityEngine;
 namespace XJ
 {
     public enum Phase { Bedroom, ToKitchen, Kitchen, Eating, ToBed, End, Fail }
-    public enum CatMode { Idle, Approach, Rub, Return, Eat, Eye, Sniff }   // Eye：起身往碗边走、盯着碗（闻碗的预兆）；Sniff：头伸进碗里闻
+    public enum CatMode { Idle, Approach, Rub, Return, Eat, Eye, Sniff, Wait, Envy, Go, Steal, Shoved, Home, PawGo, Paw, Fight }
+    // Eye：起身往碗边走、盯着碗（闻碗的预兆）；Sniff：头伸进碗里闻。
+    // 12-09 第三轮（三花来了以后）：Wait 在自己碗边守着；Envy 盯着三花的碗；Go 过去抢；Steal 占着三花的碗吃；Shoved 被三花挤开、冲你叫；
+    // Home 走回自己碗边；PawGo / Paw 饿急了跑来站起来扒袋子；Fight 打起来（输）
 
     // 主循环：固定步长手动推进物理（step(ms) 能同步快进），规则、小橘与三花、输入、试玩钩子
     public partial class Game : MonoBehaviour
@@ -45,6 +48,8 @@ namespace XJ
         // 页面在 pointerdown 那一刻经 SendMessage 报来的按下点（屏幕像素，y 朝上）：Unity 每帧只读一次鼠标位置，
         // 手指按下后同一帧就移动的话，按下点会记成移动后的位置，往下拉的距离被吃掉一截（12-09 测到：拉 99 px 只算到一半）
         bool jsPress; Vector2 jsPressPos; float jsPressT;
+        // 12-09 第三轮：页面判定这次按下是点在猫身上（摸头），这一按不倒粮，直到松手
+        bool petHold; float petPressT;
         // 自动驾驶与机位
         public string autoMode = "";
         Autopilot ap;
@@ -155,6 +160,47 @@ namespace XJ
                     while (!(phase == Phase.End && phaseT >= 1.5f) && guard++ < 60 * 150) Tick(DT);
                     viewOk = phase == Phase.End;
                     break;
+                // ---- 12-09 第三轮 ----
+                case "arrive":   // 三花刚走到自己碗边（地上多了她的碗）
+                    ap = new Autopilot("good", seed); autoMode = "good";
+                    while (!(sAwake && (sh == ShMode.Wait || sh == ShMode.Envy) && SBowlReady()) && phase != Phase.Fail && phase != Phase.End && guard++ < 60 * 150) Tick(DT);
+                    viewOk = phase == Phase.Kitchen && sAwake && (sh == ShMode.Wait || sh == ShMode.Envy);
+                    break;
+                case "duo":      // 两只碗都在倒：小橘碗 ≥ 35、三花碗 ≥ 12，袋子正斜着
+                    ap = new Autopilot("good", seed); autoMode = "good";
+                    while (!(phase == Phase.Kitchen && sAwake && inBowl >= 35 && sIn >= 12 && tilt >= Rules.TiltStart + 20f) && phase != Phase.End && phase != Phase.Fail && guard++ < 60 * 150) Tick(DT);
+                    viewOk = phase == Phase.Kitchen && sAwake && sIn >= 12 && tilt >= Rules.TiltStart + 20f;
+                    break;
+                case "steal":    // 三花占着小橘的碗吃、小橘被挤开（「只倒小橘碗」的人设）
+                case "steal2":   // 小橘占着三花的碗吃、三花被挤开拍爪（「只倒三花碗」的人设）
+                    {
+                        // 只为拍到「正在抢」：这段临时让火气消得快（每秒 30），免得还没抢上就先打起来；拍完改回去
+                        float keep = Rules.FightDecay; Rules.FightDecay = 30f;
+                        bool s1 = view == "steal";
+                        ap = new Autopilot(s1 ? "xonly" : "sonly", seed); autoMode = s1 ? "xonly" : "sonly";
+                        while (!(s1 ? (sh == ShMode.Steal && shT >= 1.2f) : (cat == CatMode.Steal && catT >= 1.2f)) && phase != Phase.Fail && phase != Phase.End && guard++ < 60 * 150) Tick(DT);
+                        viewOk = phase == Phase.Kitchen && (s1 ? sh == ShMode.Steal : cat == CatMode.Steal);
+                        Rules.FightDecay = keep;
+                    }
+                    break;
+                case "paw":      // 小橘站起来扒袋子（「磨蹭」人设）
+                    ap = new Autopilot("slow", seed); autoMode = "slow";
+                    while (!(cat == CatMode.Paw && catT >= 0.8f) && phase != Phase.Fail && phase != Phase.End && guard++ < 60 * 150) Tick(DT);
+                    viewOk = phase == Phase.Kitchen && cat == CatMode.Paw;
+                    break;
+                case "pet":      // 摸小橘的头（扒袋子时摸一下）
+                    ap = new Autopilot("slow", seed); autoMode = "slow";
+                    while (!(cat == CatMode.Paw && catT >= 0.5f) && phase != Phase.Fail && phase != Phase.End && guard++ < 60 * 150) Tick(DT);
+                    ap = null; autoMode = "";
+                    Pet(1);
+                    for (int i = 0; i < 21; i++) Tick(DT);
+                    viewOk = phase == Phase.Kitchen && Petting() && petWho == 1;
+                    break;
+                case "fight":    // 打起来（输）
+                    ap = new Autopilot("xonly", seed); autoMode = "xonly";
+                    while (!(phase == Phase.Fail && phaseT >= 0.9f) && guard++ < 60 * 150) Tick(DT);   // 0.7 s 后失败卡才出来
+                    viewOk = phase == Phase.Fail && failCause != "";
+                    break;
             }
             ap = null; autoMode = "";
             frozen = true;
@@ -179,6 +225,11 @@ namespace XJ
                         { jsPress = true; jsPressPos = new Vector2(px, py); jsPressT = Time.unscaledTime; }
                     }
                     return;
+                case "pet":
+                    {
+                        int who; if (int.TryParse(arg, out who)) { petPressT = Time.unscaledTime; petHold = true; held = false; Pet(who); }
+                    }
+                    break;
                 case "retry":
                 case "again": EnterKitchen(); break;
                 case "reset": ResetAll(); break;
@@ -212,7 +263,8 @@ namespace XJ
             resultTime = 0; resultSpilled = 0; resultWon = false;
             sniffCount = 0; headHits = 0; eaten = 0; sniffLeadMin = -1f; eatStage = 0; chewT = -9f; lastBonkT = -9f;
             bedMeowT = 0.8f;
-            held = false; kbTilt = 0;
+            held = false; kbTilt = 0; petHold = false;
+            ResetDuo();
             SetPhase(Phase.Bedroom);
             if (sfx != null) sfx.StopLoops();
         }
@@ -243,7 +295,8 @@ namespace XJ
             nextRubT = simT + 5f + 2f * (float)rng.NextDouble();
             nextSniffT = simT + Rules.SniffFirst + 2f * (float)rng.NextDouble();
             sniffCount = 0; headHits = 0; eaten = 0; sniffLeadMin = -1f; eatStage = 0; chewT = -9f; lastBonkT = -9f; lastSniff = false;
-            resultWon = false; held = false; kbTilt = 0;
+            resultWon = false; held = false; kbTilt = 0; petHold = false;
+            ResetDuo();
             SetPhase(Phase.Kitchen);
             if (sfx != null) sfx.StopLoops();
         }
@@ -262,14 +315,9 @@ namespace XJ
 
         void SetWalk(Vector3 from, Vector3 to, float speed, float minDur, float maxDur)
         {
-            wA = from; wC = to; wB = (from + to) * 0.5f;
-            // 直线要从碗上穿过去就绕到碗后面
-            Vector3 a = from - bowlPos, d = to - from; a.y = 0; d.y = 0;
-            float t = d.sqrMagnitude > 1e-6f ? Mathf.Clamp01(-Vector3.Dot(a, d) / d.sqrMagnitude) : 0f;
-            Vector3 c = a + d * t;
-            if (c.magnitude < 1.25f) wB = bowlPos + new Vector3(0.6f, 0f, 1.45f);
-            wL1 = Vector3.Distance(wA, wB); wL = wL1 + Vector3.Distance(wB, wC);
-            walkDur = wL < 0.02f ? 0f : Mathf.Clamp(wL / speed, minDur, maxDur);
+            // 12-09 第三轮：绕碗的路点交给 MakeWalk（两只碗都绕）
+            var w = MakeWalk(from, to, speed, minDur, maxDur);
+            wA = w.a; wB = w.b; wC = w.c; wL1 = w.l1; wL = w.l; walkDur = w.dur;
         }
 
         Vector3 WalkAt(float k)
@@ -298,13 +346,14 @@ namespace XJ
 
         void Win()
         {
-            resultWon = true; resultTime = kitchenT; resultSpilled = spilled;
+            resultWon = true; resultTime = kitchenT; resultSpilled = spilled; winX = inBowl; winS = sIn;
             SetPhase(Phase.Eating);
-            bool there = cat == CatMode.Sniff || (cat == CatMode.Eye && catT >= eyeWalk);
-            cat = CatMode.Eat; catT = 0; eatStage = 0; eaten = 0;
+            bool there = cat == CatMode.Sniff || (cat == CatMode.Eye && catT >= eyeWalk) || cat == CatMode.Wait || cat == CatMode.Envy;
+            cat = CatMode.Eat; catT = 0; eatStage = 0; eaten = 0; petT = -99f;
             SetWalk(catPos, CatEatPos(), Rules.CatRun, there ? 0f : 0.4f, 1.0f);
-            if (there) walkDur = 0f;
+            if (there || Vector3.Distance(catPos, CatEatPos()) < 0.05f) walkDur = 0f;
             Say("喵！", 0.3f);
+            if (sAwake) StartShEat();
         }
 
         // 吃一口：碗里离嘴最近的那粒没了
@@ -326,14 +375,6 @@ namespace XJ
             return true;
         }
 
-        void Fail()
-        {
-            resultWon = false; resultTime = kitchenT; resultSpilled = spilled;
-            SetPhase(Phase.Fail);
-            hissT = simT;
-            trauma = Mathf.Min(1f, trauma + 0.7f);
-            if (sfx != null) { sfx.Hiss(); sfx.StopLoops(); }
-        }
 
         void Say(string text, float lvl) { catSay = text; catSayT = simT; catSayLvl = lvl; }
 
@@ -365,19 +406,23 @@ namespace XJ
                     break;
                 case Phase.Eating:
                     TickCat(dt);
+                    if (sAwake) TickSanhua(dt);
                     tiltTarget = 0; StepBag(dt);
-                    if ((eatStage == 2 && simT - eatEndT >= Rules.EatPurr) || phaseT > 14f) SetPhase(Phase.ToBed);
+                    // 12-09 第三轮：吃完小橘回来蹭你（蹭 1.8 s）、三花去舔小橘碗里剩的，再切回卧室
+                    if ((eatStage == 4 && simT - xjRubEndT >= 0f && (!sAwake || shEatStage >= 4)) || (!sAwake && eatStage == 2 && simT - eatEndT >= Rules.EatPurr) || phaseT > 16f) SetPhase(Phase.ToBed);
                     break;
                 case Phase.ToBed:
                     fade = phaseT < 0.45f ? phaseT / 0.45f : Mathf.Max(0f, 1f - (phaseT - 0.45f) / 0.45f);
                     if (phaseT >= 0.9f) { fade = 0; SetPhase(Phase.End); }
                     break;
                 case Phase.Fail:
+                    TickCat(dt); if (sAwake) TickSanhua(dt);
                     tiltTarget = 0; StepBag(dt);
                     break;
             }
             if (phase == Phase.Kitchen || phase == Phase.Eating || phase == Phase.Fail || (phase == Phase.ToBed && phaseT < 0.45f))
             {
+                SimBowls();   // 三花的碗放下来、打起来时碗打翻：碰撞体跟着动，算模拟的一部分（不能只在画面里做）
                 Physics.Simulate(dt);
                 PostPhysics();
             }
@@ -397,8 +442,10 @@ namespace XJ
             kitchenT += dt;
             // 输入 → 袋子
             if (auto) { bagXTarget = apHeld ? apBag : bagXTarget; tiltTarget = apHeld ? apTilt : 0f; }
+            if (Petting()) tiltTarget = 0f;   // 摸猫的时候手腾不出来，袋子立回去
             bagXTarget = Mathf.Clamp(bagXTarget, bowlPos.x - 1.6f, bowlPos.x + 3.2f);
             TickCat(dt);
+            if (sAwake) TickSanhua(dt);
             StepBag(dt);
 
             // 出粮
@@ -423,13 +470,20 @@ namespace XJ
                 meows++; headBiteT = simT;
                 Say(meow >= 85f ? "喵——！！" : (meow >= 55f ? "喵！" : "喵"), lvl);
                 float mn = Rules.MeowNoise(meow);
-                wake += mn; noiseMeow += mn;
+                // 三花醒着以后，小橘叫声按比例算进火气
+                if (!sAwake) { wake += mn; noiseMeow += mn; } else { fight += mn * Rules.FightNoise; noiseMeow += mn * Rules.FightNoise; }
                 trauma = Mathf.Min(1f, trauma + 0.1f + 0.4f * lvl * lvl);
                 if (sfx != null) sfx.Meow(lvl, false);
                 nextMeowT = simT + Rules.MeowInterval(meow) * (0.85f + 0.3f * (float)rng.NextDouble());
             }
-            wake = Mathf.Max(0f, wake - Rules.WakeDecay * dt);
-            if (wake >= Rules.WakeLimit) Fail();
+            if (!sAwake)
+            {
+                wake = Mathf.Max(0f, wake - Rules.WakeDecay * dt);
+                // 12-09 第三轮：三花被吵醒不再直接输，而是提早、带着火气进厨房
+                if (wake >= Rules.WakeLimit) Arrive(1);
+            }
+            else TickFight(dt);
+            if (tip != "" && simT - tipT > 4.5f) tip = "";
         }
 
         void StepBag(float dt)
@@ -441,11 +495,12 @@ namespace XJ
             tilt += Mathf.Clamp(tiltTarget - tilt, -maxStep * 1.6f, maxStep);
             tilt = Mathf.Clamp(tilt, 0f, Rules.TiltMax);
             // 被蹭：袋子抖
-            if (cat == CatMode.Rub && phase == Phase.Kitchen)
+            if ((cat == CatMode.Rub || cat == CatMode.Paw) && phase == Phase.Kitchen)
             {
-                float s = simT * 13f;
-                bagShake = new Vector3(Mathf.PerlinNoise(s, 0.3f) - 0.5f, (Mathf.PerlinNoise(0.7f, s) - 0.5f) * 0.6f, 0f) * (2f * Rules.ShakeAmp);
-                shakeTilt = (Mathf.PerlinNoise(s * 1.3f, 4.1f) - 0.5f) * 2f * Rules.ShakeTilt;
+                // 扒袋子（12-09 第三轮）抖得比蹭腿厉害
+                float s = simT * (cat == CatMode.Paw ? 16f : 13f), amp = cat == CatMode.Paw ? Rules.PawShake : 1f;
+                bagShake = new Vector3(Mathf.PerlinNoise(s, 0.3f) - 0.5f, (Mathf.PerlinNoise(0.7f, s) - 0.5f) * 0.6f, 0f) * (2f * Rules.ShakeAmp * amp);
+                shakeTilt = (Mathf.PerlinNoise(s * 1.3f, 4.1f) - 0.5f) * 2f * Rules.ShakeTilt * amp;
             }
             else { bagShake = Vector3.Lerp(bagShake, Vector3.zero, 1f - Mathf.Exp(-dt * 10f)); shakeTilt *= Mathf.Exp(-dt * 10f); }
         }
@@ -460,7 +515,8 @@ namespace XJ
                     if (phase == Phase.Kitchen)
                     {
                         bool rubDue = simT >= nextRubT, sniffDue = simT >= nextSniffT;
-                        if (sniffDue && (!rubDue || nextSniffT <= nextRubT)) StartSniff();
+                        if (PawDue()) StartPaw();   // 12-09 第三轮：饿急了先扒袋子
+                        else if (sniffDue && (!rubDue || nextSniffT <= nextRubT)) StartSniff();
                         else if (rubDue)
                         {
                             cat = CatMode.Approach; catT = 0; catFrom = catPos; catTo = CatRubPos(); catDur = Rules.RubApproach;
@@ -529,7 +585,7 @@ namespace XJ
                         catPos = WalkAt(k); catFaceRight = WalkRight(k);
                         if (catT >= walkDur) { eatStage = 1; catPos = CatEatPos(); catFaceRight = false; nextBiteT = simT + 0.2f; }
                     }
-                    else
+                    else if (eatStage <= 2)
                     {
                         catPos = CatEatPos(); catFaceRight = false;
                         if (eatStage == 1 && simT >= nextBiteT)
@@ -537,7 +593,26 @@ namespace XJ
                             if (eaten < Rules.EatCount && Bite()) nextBiteT = simT + Rules.EatEach;
                             else { eatStage = 2; eatEndT = simT; Say("呼噜呼噜", 0.3f); }
                         }
+                        // 12-09 第三轮：三花在的时候，小橘吃完打一会儿呼噜，走到你脚边蹭你
+                        if (sAwake && eatStage == 2 && simT - eatEndT >= 1.0f)
+                        {
+                            eatStage = 3; catT = 0; SetWalk(CatEatPos() + StandOff, CatRubPos(), 2.4f, 0.6f, 1.2f); catDur = walkDur;
+                        }
                     }
+                    if (eatStage == 3)
+                    {
+                        float k = catDur > 0f ? catT / catDur : 1f;
+                        catPos = WalkAt(k); catFaceRight = WalkRight(k);
+                        if (catT >= catDur) { eatStage = 4; catT = 0; xjRubEndT = simT + 1.8f; Say("蹭蹭～", 0.25f); }
+                    }
+                    else if (eatStage == 4)
+                    {
+                        catPos = CatRubPos() + new Vector3(Mathf.Sin(catT * 2.2f * Mathf.PI * 2f) * 0.18f, 0f, 0f);
+                        catFaceRight = Mathf.Cos(catT * 2.2f * Mathf.PI * 2f) > 0f;
+                    }
+                    break;
+                default:
+                    TickCatDuo(dt);
                     break;
             }
         }
@@ -545,12 +620,12 @@ namespace XJ
         static float Smooth(float t) { t = Mathf.Clamp01(t); return t * t * (3 - 2 * t); }
 
         // ---------------- 猫粮 ----------------
-        public Vector3 BagPivot() { return new Vector3(bagX, BagY, bowlPos.z) + bagShake; }
+        public Vector3 BagPivot() { return new Vector3(bagX, BagY, BagZ(bagX)) + bagShake; }
 
         public Vector3 MouthPoint(float bx, float tiltDeg)
         {
             Quaternion q = Quaternion.Euler(0, 0, tiltDeg);
-            return new Vector3(bx, BagY, bowlPos.z) + q * new Vector3(0, BagH * 0.5f, 0);
+            return new Vector3(bx, BagY, BagZ(bx)) + q * new Vector3(0, BagH * 0.5f, 0);
         }
 
         Vector3 MouthDir(float tiltDeg) { return Quaternion.Euler(0, 0, tiltDeg) * Vector3.up; }
@@ -587,7 +662,7 @@ namespace XJ
             Vector3 p = BagPivot() + q * new Vector3(0, BagH * 0.5f, 0) + dir * 0.12f
                         + side * ((float)rng.NextDouble() - 0.5f) * BagW * 0.55f
                         + Vector3.forward * ((float)rng.NextDouble() - 0.5f) * 0.3f;
-            float spread = Rules.Spread(tiltDeg) + (cat == CatMode.Rub ? 0.6f : 0f);
+            float spread = Rules.Spread(tiltDeg) + (cat == CatMode.Rub ? 0.6f : 0f) + (cat == CatMode.Paw ? Rules.PawSpread : 0f);
             Vector3 bagVel = new Vector3((bagX - bagXPrev) / DT, 0, 0) * 0.6f;
             float kk = Rules.Clamp01((tiltDeg - Rules.TiltStart) / (Rules.TiltMax - Rules.TiltStart));
             Vector3 v = dir * ExitSpeed(tiltDeg) * (0.85f - 0.15f * kk + (0.3f + 0.4f * kk) * (float)rng.NextDouble())
@@ -634,21 +709,28 @@ namespace XJ
             if (phase != Phase.Kitchen && phase != Phase.Eating && phase != Phase.Fail) return;
             float speed = c.relativeVelocity.magnitude;
             Collider other = c.collider;
-            if (other == floorCol || other == matCol)
+            if (other == floorCol || other == matCol || other == matSCol)
             {
-                bool mat = other == matCol;
+                bool mat = other == matCol || other == matSCol;
                 if (!k.spilled) { k.spilled = true; spilled++; }
                 k.onMat = mat;
                 if (k.hits < 3 && speed > 0.8f)
                 {
-                    if (phase == Phase.Kitchen) { float nz = Rules.ImpactNoise(speed, k.hits, mat); wake += nz; k.noise += nz; noiseSpill += nz; }
+                    if (phase == Phase.Kitchen)
+                    {
+                        float nz = Rules.ImpactNoise(speed, k.hits, mat);
+                        // 三花醒着以后落地声按比例算进火气（三花在睡时照旧吵她）
+                        if (sAwake) nz *= Rules.FightNoise;
+                        if (sAwake) fight += nz; else wake += nz;
+                        k.noise += nz; noiseSpill += nz;
+                    }
                     k.hits++;
                     Vector3 p = c.contactCount > 0 ? c.GetContact(0).point : k.transform.position;
                     SpawnRing(p, Mathf.Clamp01(speed / 10f) * (mat ? 0.45f : 1f));
                     if (sfx != null) sfx.FloorTick(speed, mat);
                 }
             }
-            else if (other == bowlCol || other == bowlSlab)
+            else if (other == bowlCol || other == bowlSlab || other == sBowlCol || other == sBowlSlab)
             {
                 if (!k.touchedBowl && speed > 1f && sfx != null) sfx.BowlTick(speed);
                 k.touchedBowl = true;
@@ -665,7 +747,8 @@ namespace XJ
 
         void PostPhysics()
         {
-            int n = 0;
+            int n = 0, ns = 0;
+            bool sReady = SBowlReady();
             float rim = bowlPos.y + BowlRimY + 0.15f;
             bool headInBowl = phase == Phase.Kitchen && cat == CatMode.Sniff;
             Vector3 hd = SniffHead();
@@ -704,18 +787,37 @@ namespace XJ
                 {
                     k.rb.position = bowlPos + new Vector3(dd.x * 0.6f, 0.32f, dd.z * 0.6f);
                     k.rb.linearVelocity = Vector3.zero;
-                    if (k.spilled) { k.spilled = false; spilled--; wake = Mathf.Max(0f, wake - k.noise); noiseSpill -= k.noise; }
+                    if (k.spilled) { k.spilled = false; spilled--; if (sAwake) fight = Mathf.Max(0f, fight - k.noise); else wake = Mathf.Max(0f, wake - k.noise); noiseSpill -= k.noise; }
                     k.noise = 0; k.hits = 0; rescued++;
                     p = k.rb.position;
+                }
+                // 三花的碗同样兜底
+                if (sReady)
+                {
+                    Vector3 ds = p - sBowlPos;
+                    if (ds.x * ds.x + ds.z * ds.z < (0.7f * SS) * (0.7f * SS) && ds.y < 0.1f && ds.y > -0.6f)
+                    {
+                        k.rb.position = sBowlPos + new Vector3(ds.x * 0.6f, 0.32f * SS, ds.z * 0.6f);
+                        k.rb.linearVelocity = Vector3.zero;
+                        if (k.spilled) { k.spilled = false; spilled--; fight = Mathf.Max(0f, fight - k.noise); noiseSpill -= k.noise; }
+                        k.noise = 0; k.hits = 0; rescued++;
+                        p = k.rb.position;
+                    }
                 }
                 if (!k.crossed && p.y < rim && k.rb.linearVelocity.y < 0f && !k.spilled)
                 {
                     k.crossed = true;
-                    landErr = Mathf.Lerp(landErr, p.x - bowlPos.x, 0.2f); landSamples++;
+                    // 落点偏差按它那一排的碗算（三花碗那一排在后面）
+                    float bx = (sAwake && p.z > (bowlPos.z + sBowlPos.z) * 0.5f) ? sBowlPos.x : bowlPos.x;
+                    landErr = Mathf.Lerp(landErr, p.x - bx, 0.2f); landSamples++;
                 }
-                if (!k.spilled && k.rb.linearVelocity.sqrMagnitude < 9f && InBowl(p)) n++;
+                if (!k.spilled && k.rb.linearVelocity.sqrMagnitude < 9f)
+                {
+                    if (InBowl(p)) n++;
+                    else if (sReady && InBowlS(p)) ns++;
+                }
             }
-            inBowl = n;
+            inBowl = n; sIn = ns;
             if (startled && cat == CatMode.Sniff)
             {
                 cat = CatMode.Return; catT = 0; lastSniff = true;
@@ -728,7 +830,10 @@ namespace XJ
                     meow = Rules.StepMeow(meow, 0f, n - bestInBowl, false);
                     bestInBowl = n; lastGainT = kitchenT;
                 }
-                if (n >= Rules.Target) Win();
+                if (ns > sBest) sBest = ns;
+                // 12-09 第三轮：小橘碗里到 ArriveAt 粒，三花闻着味来；两只碗都到线、没有猫在抢，才算倒完
+                if (!sAwake && (bestInBowl >= Rules.ArriveAt || n >= Rules.Target)) Arrive(0);
+                if (WinReady()) Win();
             }
         }
 
@@ -756,6 +861,14 @@ namespace XJ
         void ReadInput()
         {
             if (ap != null || frozen) return;
+            if (petHold)
+            {
+                // 这一按是摸猫：不倒粮，松手才结束
+                held = false;
+                if (!Input.GetMouseButton(0) && Time.unscaledTime - petPressT > 0.1f) petHold = false;
+                if (phase == Phase.Kitchen) tiltTarget = 0f;
+                return;
+            }
             if (Input.GetMouseButtonDown(0))
             {
                 held = true; pressBagX = bagXTarget;
@@ -814,6 +927,13 @@ namespace XJ
             public float catX, catZ; public bool headIn; public float feetMinR, feetCover;
             public int sniffs, headHits, eaten; public float sniffLeadMin;
             public float headX, headZ; public int eatStage; public bool sniffTip;
+            // 12-09 第三轮：三花与第二只碗、火气、抢、摸、扒袋子；两只猫在屏幕上的外框（视口坐标、y 朝下，页面点猫摸头用）
+            public bool sAwake, sReady; public int sIn, targetS, arriveIn, arriveWhy; public float fight, arriveT, aimErrS;
+            public string sh; public float shT; public int stealsSh, stealsXj, stolen, shoves, pets, petsXj, petsSh, paws, hisses, swipes;
+            public int petWho; public bool petting; public float catT, shakeTilt, calmXjLeft, calmShLeft;
+            public float[] xjBox = new float[4], shBox = new float[4];
+            public string failCause, tip; public int winX, winS, shEatStage;
+            public float shX, shZ; public bool shHeadIn; public float shFeetMinR;
         }
         State st = new State();
 
@@ -830,7 +950,7 @@ namespace XJ
             CatCard xc = ActiveCat();
             Vector3 a = cam.WorldToViewportPoint(xc.HeadWorld());
             st.xjx = a.x; st.xjy = a.z > 0 ? a.y : -1f;
-            Vector3 b = cam.WorldToViewportPoint(sanhua.HeadWorld());
+            Vector3 b = cam.WorldToViewportPoint(ActiveSh().HeadWorld());
             st.shx = b.x; st.shy = b.z > 0 ? b.y : -1f;
             Vector3 c = cam.WorldToViewportPoint(playerHead.position + Vector3.up * 0.9f);
             st.plx = c.x; st.ply = c.z > 0 ? c.y : -1f;
@@ -838,13 +958,13 @@ namespace XJ
             st.xjSay = showCatSay ? catSay : ""; st.xjLvl = catSayLvl;
             // 闻碗的整段都挂着字泡（中间叫一声会盖掉一秒，过了再换回来）
             if (!showCatSay && phase == Phase.Kitchen && (cat == CatMode.Eye || cat == CatMode.Sniff)) { st.xjSay = cat == CatMode.Eye ? "盯——" : "嗅嗅"; st.xjLvl = 0.2f; }
-            st.shSay = phase == Phase.Fail ? "哈——！" : ((phase == Phase.Kitchen || phase == Phase.Eating) ? (wake >= Rules.DrowsyAt ? "……？" : "Zzz") : "");
+            st.shSay = ShSayNow();
             st.hint = phase == Phase.Kitchen && kitchenT < 12f && bestInBowl < 6;
             st.resultTime = resultTime; st.resultSpilled = resultSpilled; st.resultWon = resultWon;
             st.clock = ClockText();
             st.screenW = Screen.width; st.screenH = Screen.height;
             st.xjAsp = xc.gameObject.activeInHierarchy ? xc.ScreenAspect(cam) : 0f; st.xjImg = xc.ImageAspect();
-            st.shAsp = sanhua.ScreenAspect(cam); st.shImg = sanhua.ImageAspect();
+            st.shAsp = ActiveSh().ScreenAspect(cam); st.shImg = ActiveSh().ImageAspect();
             st.xjTexW = xiaoju.baseTex.width; st.xjTexH = xiaoju.baseTex.height;
             float bx0 = 9, by0 = 9, bx1 = -9, by1 = -9;
             for (int i = 0; i < 24; i++)
@@ -866,6 +986,7 @@ namespace XJ
             st.sniffs = sniffCount; st.headHits = headHits; st.eaten = eaten; st.sniffLeadMin = sniffLeadMin;
             Vector3 hw = xc.HeadWorld() - bowlPos; st.headX = hw.x; st.headZ = hw.z; st.eatStage = eatStage;
             st.sniffTip = phase == Phase.Kitchen && sniffCount == 1 && (cat == CatMode.Eye || cat == CatMode.Sniff) && ap == null;
+            PublishDuo();
             string json = JsonUtility.ToJson(st);
             if (json == lastJson && frozen) return;
             lastJson = json;
@@ -873,7 +994,7 @@ namespace XJ
         }
 
         // 现在画着的是哪张小橘：埋头姿势（闻碗、吃）还是站姿
-        CatCard ActiveCat() { return xjEat != null && xjEat.gameObject.activeInHierarchy ? xjEat : xiaoju; }
+        CatCard ActiveCat() { if (xjPaw != null && xjPaw.gameObject.activeInHierarchy) return xjPaw; return xjEat != null && xjEat.gameObject.activeInHierarchy ? xjEat : xiaoju; }
 
         // 脚的两组（前爪、后爪）在图里的位置：每张卡片自己的 footU（站姿按 lumao 小橘量，埋头那张按 xj-eat 量）
         void MeasureFeet(out bool headIn, out float feetMinR, out float feetCover)

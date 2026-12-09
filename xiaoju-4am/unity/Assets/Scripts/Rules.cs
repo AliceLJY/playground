@@ -50,6 +50,23 @@ namespace XJ
         public static float EatEach = 0.28f, EatPurr = 1.4f; public static int EatCount = 14;
         public static float HandTilt = 95f, HandTiltSd = 18f, HandAimSd = 0.45f, HandIgnore = 0.4f, HandDelay = 0.35f;
 
+        // 12-09 第三轮（Alice：「人和猫互动偏少，或者猫咪之间互动也少，比如争抢猫粮」；下面全是 CC 提议、等她试玩确认）
+        // 三花：小橘碗里到 ArriveAt 粒就闻着味醒来；被吵醒（三花在睡条满）就提早来、带着火气来。来了以后地上多一只三花的碗（小一号）
+        public static int ArriveAt = 30, TargetS = 36;
+        public static float SBowlScale = 0.85f;
+        public static float AngerBase = 15f, AngerWake = 0.5f, AngerMax = 70f;   // 进厨房时的火气 = 15 ＋ 当时三花被吵的程度 × 0.5
+        // 火气（0–100，满了两只打起来、碗打翻，输）：没在抢时每秒消；有猫盯着别人的碗时每秒涨；一只占了另一只的碗时每秒涨得快；
+        // 三花醒着时落地声和小橘叫声按 FightNoise 算进火气；三花拍一爪加 FightSwipe
+        public static float FightDecay = 1.5f, FightEnvy = 3f, FightShove = 24f, FightNoise = 0.5f, FightSwipe = 5f;   // 火气消得慢：一局里几回小摩擦会攒起来
+        // 眼红：自己碗（按刻度算的比例）比对方少 EnvyGap 以上、对方碗里至少 EnvyMin 粒，就盯着对方的碗，EnvyWarn 秒后过去抢
+        public static float EnvyGap = 0.2f, EnvyWarn = 0.9f; public static int EnvyMin = 5;
+        public static float StealEach = 0.45f, StealMax = 4.5f;   // 抢着吃：每口间隔、最长赖多久
+        // 摸头：手指点在猫身上。摸一下 PetDur 秒（这期间手腾不出来、不倒粮），之后 CalmDur 秒不眼红、不扒袋子；小橘叫声降 PetMeow；
+        // 三花火气降 PetFight，但 PetAgain 秒内再摸她就哈你（火气加 PetHiss）——lumao 里三花「脾气大，摸几下就哈你」
+        public static float PetDur = 0.9f, CalmDur = 4.5f, PetMeow = 12f, PetFight = 10f, PetAgain = 4f, PetHiss = 12f;
+        // 扒袋子：小橘叫声到 PawAt（倒得太慢）就跑来站起来扒袋子，袋子抖得比蹭腿厉害；摸它一下就坐回去；叫声降到 PawStop 或扒满 PawMax 秒自己回去
+        public static float PawAt = 72f, PawStop = 45f, PawMax = 6f, PawShake = 1.8f, PawSpread = 0.9f;
+
         public static float Clamp01(float v) { return v < 0f ? 0f : (v > 1f ? 1f : v); }
         public static float Lerp(float a, float b, float t) { return a + (b - a) * Clamp01(t); }
 
@@ -153,6 +170,32 @@ namespace XJ
                 case "WakeLimit": WakeLimit = v; return true;
                 case "HungryAfter": HungryAfter = v; return true;
                 case "RubAngryAt": RubAngryAt = v; return true;
+                case "ArriveAt": ArriveAt = (int)v; return true;
+                case "TargetS": TargetS = (int)v; return true;
+                case "AngerBase": AngerBase = v; return true;
+                case "AngerWake": AngerWake = v; return true;
+                case "AngerMax": AngerMax = v; return true;
+                case "FightDecay": FightDecay = v; return true;
+                case "FightEnvy": FightEnvy = v; return true;
+                case "FightShove": FightShove = v; return true;
+                case "FightNoise": FightNoise = v; return true;
+                case "FightSwipe": FightSwipe = v; return true;
+                case "EnvyGap": EnvyGap = v; return true;
+                case "EnvyWarn": EnvyWarn = v; return true;
+                case "EnvyMin": EnvyMin = (int)v; return true;
+                case "StealEach": StealEach = v; return true;
+                case "StealMax": StealMax = v; return true;
+                case "PetDur": PetDur = v; return true;
+                case "CalmDur": CalmDur = v; return true;
+                case "PetMeow": PetMeow = v; return true;
+                case "PetFight": PetFight = v; return true;
+                case "PetAgain": PetAgain = v; return true;
+                case "PetHiss": PetHiss = v; return true;
+                case "PawAt": PawAt = v; return true;
+                case "PawStop": PawStop = v; return true;
+                case "PawMax": PawMax = v; return true;
+                case "PawShake": PawShake = v; return true;
+                case "PawSpread": PawSpread = v; return true;
             }
             return false;
         }

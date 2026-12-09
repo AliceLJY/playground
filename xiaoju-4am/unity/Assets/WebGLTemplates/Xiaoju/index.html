@@ -26,11 +26,15 @@
   #m-wake.hot .lab span { color: #ffb3b3; }
   #m-meow.hot .bar i { background: #ff6b3d; }
 
-  #bowl { position: absolute; left: 12px; bottom: max(12px, env(safe-area-inset-bottom)); width: 150px; background: rgba(12, 14, 34, 0.68); border-radius: 12px; padding: 7px 10px 8px; font-size: 13px; font-weight: 600; }
+  #bowl { position: absolute; left: 12px; bottom: max(12px, env(safe-area-inset-bottom)); width: 96px; background: rgba(12, 14, 34, 0.68); border-radius: 12px; padding: 7px 10px 8px; font-size: 13px; font-weight: 600; }
   #bowl .lab { display: flex; justify-content: space-between; align-items: baseline; line-height: 18px; }
   #bowl b { font-size: 17px; font-variant-numeric: tabular-nums; }
   #bowl .bar i { background: #e8504a; }
-  #bowl.full .bar i { background: #7bd88f; }
+  #bowl.full .bar i, #bowl .full i { background: #7bd88f; }
+  #bowl .row2 { margin-top: 5px; }
+  #bowl .row2 .bar i { background: #d9708f; }
+  #bowl b { font-size: 15px; }
+  #hint b.pet { color: #ffd08a; }
   #spill { position: absolute; right: 12px; bottom: max(12px, env(safe-area-inset-bottom)); background: rgba(12, 14, 34, 0.68); border-radius: 12px; padding: 7px 10px; font-size: 13px; font-weight: 600; line-height: 18px; font-variant-numeric: tabular-nums; }
 
   #hint { position: absolute; left: 50%; top: calc(max(10px, env(safe-area-inset-top)) + 62px); transform: translateX(-50%); width: min(88vw, 330px); background: rgba(12, 14, 34, 0.78); border-radius: 12px; padding: 9px 12px; font-size: 14px; line-height: 21px; }
@@ -71,12 +75,13 @@
       <div class="meter" id="m-meow"><div class="lab"><span>小橘在叫</span><b id="v-meow">0</b></div><div class="bar"><i id="i-meow"></i></div></div>
       <div class="meter" id="m-wake"><div class="lab"><span id="l-wake">三花在睡</span><b id="v-wake">0</b></div><div class="bar"><i id="i-wake"></i></div></div>
     </div>
-    <div id="bowl" hidden><div class="lab"><span>碗里</span><span><b id="v-bowl">0</b> / <span id="v-target">60</span></span></div><div class="bar"><i id="i-bowl"></i></div></div>
+    <div id="bowl" hidden><div class="lab"><span id="l-bowl">碗里</span><span><b id="v-bowl">0</b>/<span id="v-target">60</span></span></div><div class="bar" id="bar-x"><i id="i-bowl"></i></div>
+      <div class="row2" id="row-s" hidden><div class="lab"><span>三花</span><span><b id="v-sbowl">0</b>/<span id="v-starget">36</span></span></div><div class="bar" id="bar-s"><i id="i-sbowl"></i></div></div></div>
     <div id="spill" hidden>撒了 <span id="v-spill">0</span> 粒</div>
     <div class="bubble" id="b-xj" hidden></div>
     <div class="bubble night" id="b-sh" hidden></div>
     <div class="bubble night" id="b-me" hidden>Zzz</div>
-    <div id="hint" hidden><span id="hint-pour">拇指在下面<b>按住往下拉</b>就倒粮，<b>左右拖</b>让落点圈进碗（绿圈＝进碗）。落地声和小橘叫都会吵醒沙发上的三花。</span><span id="hint-sniff" hidden>小橘要把头伸进碗里闻——<b>先停手</b>。猫粮砸到它头上（圈变紫）它会吓得大叫。</span></div>
+    <div id="hint" hidden><span id="hint-pour">拇指在下面<b>按住往下拉</b>就倒粮，<b>左右拖</b>让落点圈进碗（绿圈＝进碗）。落地声和小橘叫都会吵醒沙发上的三花。</span><span id="hint-sniff" hidden>小橘要把头伸进碗里闻——<b>先停手</b>。猫粮砸到它头上（圈变紫）它会吓得大叫。</span><span id="hint-arrive" hidden>三花闻着味来了！地上多了她的碗（粉边），<b>两只碗都要倒到线</b>。哪只的碗少，它就去抢另一只的——<b class="pet">点猫摸摸</b>能让它消停一会儿。</span><span id="hint-paw" hidden>小橘饿急了，站起来扒袋子，袋子乱抖——<b class="pet">点它摸一下</b>它就坐回去。</span><span id="hint-steal" hidden>三花去抢小橘的碗了！<b class="pet">点三花摸摸</b>，或者赶紧往她的碗里倒。</span></div>
     <div id="pad" hidden>拇指放这里<br>按住往下拉</div>
     <div id="fade"></div>
     <section class="card" id="c-start" hidden>
@@ -86,7 +91,7 @@
       <button id="btn-wake" type="button">起床喂它</button>
     </section>
     <section class="card" id="c-fail" hidden>
-      <h2>三花被吵醒了</h2>
+      <h2 id="t-failtitle">两只猫打起来了</h2>
       <p id="t-fail">她冲你哈了一声。</p>
       <button id="btn-retry" type="button">再来一次</button>
     </section>
@@ -173,21 +178,34 @@
       $('v-meow').textContent = Math.round(s.meow);
       $('i-meow').style.width = pct(s.meow);
       $('m-meow').classList.toggle('hot', s.meow >= 75);
-      var w = Math.min(100, s.wake);
+      // 12-09 第三轮：三花来了以后，第二条从「三花在睡」变成「火气」（满了两只打起来）
+      var w = Math.min(100, s.sAwake ? s.fight : s.wake);
       $('v-wake').textContent = Math.round(w);
       $('i-wake').style.width = pct(w);
       var hot = ph === 'fail' || w >= 65;
       $('m-wake').classList.toggle('hot', hot);
-      $('l-wake').textContent = ph === 'fail' ? '三花醒了' : (hot ? '三花快醒了' : '三花在睡');
+      $('l-wake').textContent = s.sAwake ? (ph === 'fail' ? '打起来了' : (hot ? '要打起来了' : '火气')) : (hot ? '三花快醒了' : '三花在睡');
+      $('l-bowl').textContent = s.sAwake ? '小橘' : '碗里';
       $('v-bowl').textContent = s.inBowl;
       $('v-target').textContent = s.target;
       $('i-bowl').style.width = pct(s.inBowl / s.target * 100);
-      $('bowl').classList.toggle('full', s.inBowl >= s.target || ph === 'eating');   // 吃的时候计数往下走，条保持绿色
+      $('bar-x').classList.toggle('full', s.inBowl >= s.target);
+      $('bowl').classList.toggle('full', ph === 'eating');   // 吃的时候计数往下走，条保持绿色
+      show($('row-s'), !!s.sReady);
+      if (s.sReady) {
+        $('v-sbowl').textContent = s.sIn; $('v-starget').textContent = s.targetS;
+        $('i-sbowl').style.width = pct(s.sIn / s.targetS * 100);
+        $('bar-s').classList.toggle('full', s.sIn >= s.targetS);
+      }
       $('v-spill').textContent = (ph === 'kitchen') ? s.spilled : s.resultSpilled;   // 输赢那一刻定格，和结算卡对得上
     }
-    show($('hint'), !!s.hint || !!s.sniffTip);
-    show($('hint-pour'), !s.sniffTip);
-    show($('hint-sniff'), !!s.sniffTip);
+    var tip = ph === 'kitchen' ? (s.tip || '') : '';
+    show($('hint'), !!s.hint || !!s.sniffTip || !!tip);
+    show($('hint-pour'), !s.sniffTip && !tip);
+    show($('hint-sniff'), !!s.sniffTip && !tip);
+    show($('hint-arrive'), tip === 'arrive');
+    show($('hint-paw'), tip === 'paw');
+    show($('hint-steal'), tip === 'steal');
     show($('pad'), ph === 'kitchen');
 
     var bx = $('b-xj');
@@ -202,8 +220,10 @@
     var bs = $('b-sh');
     if (s.shSay && place(bs, s.shx, s.shy)) {
       bs.textContent = s.shSay;
-      bs.classList.toggle('angry', ph === 'fail');
-      bs.style.fontSize = ph === 'fail' ? '24px' : '15px';
+      var angry = ph === 'fail' || s.shSay.indexOf('哈') === 0;
+      bs.classList.toggle('angry', angry);
+      bs.classList.toggle('night', !s.sAwake || ph === 'fail');
+      bs.style.fontSize = ph === 'fail' ? '24px' : (angry ? '19px' : '15px');
       show(bs, true);
       keepIn(bs);
     } else show(bs, false);
@@ -215,13 +235,16 @@
     $('t-clock').textContent = '凌晨 ' + s.clock;
     show($('c-start'), ph === 'bedroom' && s.phaseT > 0.3 && !s.auto);
     show($('c-fail'), ph === 'fail' && s.phaseT > 0.7);
-    if (ph === 'fail') $('t-fail').textContent = (s.noiseSpill >= s.noiseMeow ? (s.headHits > 0 ? '猫粮砸到小橘头上，它吓得大叫一声，把她吵醒了，' : '猫粮落地太响，把她吵醒了，') : '小橘叫得太凶，把她吵醒了，') +
-      '冲你哈了一声。碗里 ' + s.inBowl + ' 粒，地上 ' + s.resultSpilled + ' 粒。';
+    if (ph === 'fail') {
+      var why = s.failCause === 'steal' ? '为了抢碗，三花和小橘扭打成一团，碗都打翻了。' :
+        (s.failCause === 'noise' ? '三花被吵醒，带着一肚子火气进厨房，没两下就和小橘打起来，碗都打翻了。' : '两只越闹越凶，打起来了，碗都打翻了。');
+      $('t-fail').textContent = why + '小橘碗里 ' + s.winX + '、三花碗里 ' + s.winS + '，地上 ' + s.resultSpilled + ' 粒。';
+    }
     show($('c-end'), ph === 'end' && s.phaseT > 0.4);
     if (ph === 'end') {
       $('t-endclock').textContent = '凌晨 ' + s.clock;
       $('t-end').textContent = '用了 ' + s.resultTime.toFixed(0) + ' 秒 · 撒了 ' + s.resultSpilled + ' 粒';
-      $('t-grade').textContent = '小橘吃上了，你回床上接着睡。' + grade(s.resultSpilled);
+      $('t-grade').textContent = (s.winS > 0 ? '两只都吃上了' + (s.pets > 0 ? '，摸了 ' + s.pets + ' 回头' : '') + '，你回床上接着睡。' : '小橘吃上了，你回床上接着睡。') + grade(s.resultSpilled);
     }
     show($('tag-auto'), !!s.auto);
     if (q.get('dbg') === '1') {
@@ -233,8 +256,25 @@
   }
 
   // 按下的那一刻把精确位置交给 Unity（换成它的屏幕像素、y 朝上），免得按下和拖动落在同一帧时起点记错
+  // 12-09 第三轮：按在猫身上（不在拇指区里）就是摸头，这一按不倒粮
+  function inBox(b, vx, vy) { return b && b[2] > b[0] && vx >= b[0] && vx <= b[2] && vy >= b[1] && vy <= b[3]; }
+  function petTarget(e) {
+    if (!state || state.phase !== 'kitchen') return 0;
+    var pad = $('pad');
+    if (pad && !pad.hidden) { var pr = pad.getBoundingClientRect(); if (e.clientX >= pr.left && e.clientX <= pr.right && e.clientY >= pr.top && e.clientY <= pr.bottom) return 0; }
+    var r = canvas.getBoundingClientRect(), vx = (e.clientX - r.left) / r.width, vy = (e.clientY - r.top) / r.height;
+    var a = inBox(state.xjBox, vx, vy), b = inBox(state.shBox, vx, vy);
+    if (a && b) {
+      var da = Math.hypot(vx - (state.xjBox[0] + state.xjBox[2]) / 2, vy - (state.xjBox[1] + state.xjBox[3]) / 2);
+      var db = Math.hypot(vx - (state.shBox[0] + state.shBox[2]) / 2, vy - (state.shBox[1] + state.shBox[3]) / 2);
+      return da <= db ? 1 : 2;
+    }
+    return a ? 1 : (b ? 2 : 0);
+  }
   canvas.addEventListener('pointerdown', function (e) {
     if (!inst) return;
+    var who = petTarget(e);
+    if (who) { inst.SendMessage('Game', 'Cmd', 'pet:' + who); return; }
     var r = canvas.getBoundingClientRect();
     var x = (e.clientX - r.left) * (canvas.width / r.width), y = (r.bottom - e.clientY) * (canvas.height / r.height);
     inst.SendMessage('Game', 'Cmd', 'press:' + x.toFixed(1) + ',' + y.toFixed(1));

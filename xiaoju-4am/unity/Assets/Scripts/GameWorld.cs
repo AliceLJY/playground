@@ -40,6 +40,12 @@ namespace XJ
         Camera cam;
         Sfx sfx;
         Collider floorCol, matCol, bowlCol, bowlSlab;
+        // 12-09 第三轮：三花的碗（小一号，三花来了才放下）、它下面的餐垫；两只碗的物体（打起来时打翻）
+        Collider sBowlCol, sBowlSlab, matSCol;
+        GameObject bowlGo, sBowlGo;
+        CatCard xjPaw, shStand, shEatCard, shSwipeCard;
+        Texture2D shsLook, shsWarn, shsBite, shsPurr, shsLick;
+        Transform petArm, petHand, shBlob; Material sFillMat; GameObject shSofaShadow;
         PhysicsMaterial bowlPhys, floorPhys, kibblePhys;
         public int rescued;
         List<Kibble> kibbles;
@@ -264,7 +270,7 @@ namespace XJ
             var bowlMesh = MeshKit.Lathe(BowlProf, cols, 40);
             var bowl = new GameObject("Bowl");
             bowl.transform.SetParent(root, false); bowl.transform.localPosition = bowlPos;
-            bowl.AddComponent<MeshFilter>().sharedMesh = bowlMesh;
+            bowl.AddComponent<MeshFilter>().sharedMesh = bowlMesh; bowlGo = bowl;
             bowl.AddComponent<MeshRenderer>().sharedMaterial = Toon(Color.white, null, 0.08f, 0.55f, true);
             var bmc = bowl.AddComponent<MeshCollider>(); bmc.sharedMesh = bowlMesh;
             bmc.sharedMaterial = new PhysicsMaterial("bowl") { bounciness = 0.3f, dynamicFriction = 0.35f, staticFriction = 0.45f, bounceCombine = PhysicsMaterialCombine.Average, frictionCombine = PhysicsMaterialCombine.Average };
@@ -282,6 +288,26 @@ namespace XJ
             var rmr = ring.AddComponent<MeshRenderer>(); rmr.sharedMaterial = fillMat; rmr.shadowCastingMode = UnityEngine.Rendering.ShadowCastingMode.Off;
             fillRing = ring.transform;
 
+            // 三花的碗：同一个车床网格缩到 SBowlScale，粉边（和小橘的蓝边分开），刻度线跟着缩；三花来了才放下（见 GameDuo）
+            var sCols = new Color[BowlProf.Length];
+            for (int i = 0; i < sCols.Length; i++) sCols[i] = i < BowlInnerCount ? inner : cream;
+            Color pink = TexKit.Hex("#D9708F"); sCols[11] = pink; sCols[12] = pink; sCols[13] = pink;
+            var sMesh = MeshKit.Lathe(BowlProf, sCols, 40);
+            sBowlGo = new GameObject("BowlSanhua");
+            sBowlGo.transform.SetParent(root, false); sBowlGo.transform.localPosition = sBowlPos; sBowlGo.transform.localScale = Vector3.one * Rules.SBowlScale;
+            sBowlGo.AddComponent<MeshFilter>().sharedMesh = sMesh;
+            sBowlGo.AddComponent<MeshRenderer>().sharedMaterial = Toon(Color.white, null, 0.08f, 0.55f, true);
+            var smc = sBowlGo.AddComponent<MeshCollider>(); smc.sharedMesh = sMesh; smc.sharedMaterial = bmc.sharedMaterial; sBowlCol = smc;
+            var sslab = new GameObject("BowlSanhuaBottom"); sslab.transform.SetParent(sBowlGo.transform, false);
+            var ssb = sslab.AddComponent<BoxCollider>(); ssb.center = new Vector3(0, 0.14f - 0.25f, 0); ssb.size = new Vector3(1.05f, 0.5f, 1.05f); ssb.sharedMaterial = bmc.sharedMaterial; sBowlSlab = ssb;
+            var sring = new GameObject("FillLineSanhua"); sring.transform.SetParent(sBowlGo.transform, false); sring.transform.localPosition = new Vector3(0, FillY, 0);
+            sring.AddComponent<MeshFilter>().sharedMesh = MeshKit.DashedRing(BowlInnerR(FillY) - 0.012f, 0.018f, 18, 3, 5);
+            sFillMat = Glow(TexKit.Hex("#E8504A"));
+            var srmr = sring.AddComponent<MeshRenderer>(); srmr.sharedMaterial = sFillMat; srmr.shadowCastingMode = UnityEngine.Rendering.ShadowCastingMode.Off;
+            sBowlGo.SetActive(false);
+            var matS = Box("MatSanhua", root, sBowlPos + new Vector3(0.05f, -0.025f, 0.05f), new Vector3(2.8f, 0.05f, 2.0f), 0.02f, Toon(TexKit.Hex("#5B8C87"), null, 0.05f), false);
+            var msc = matS.AddComponent<BoxCollider>(); msc.size = new Vector3(2.8f, 0.05f, 2.0f); msc.sharedMaterial = mc.sharedMaterial; matSCol = msc;
+
             // 人：两条睡裤腿、拖鞋、伸过来的胳膊和手
             var pj = Toon(Color.white, TexKit.Plaid(TexKit.Hex("#7C93C9"), TexKit.Hex("#A9B8E0"), TexKit.Hex("#5B6FA3"), 4), 0.12f);
             var skin = Toon(TexKit.Hex("#F0C4A0"), null, 0.15f);
@@ -297,6 +323,10 @@ namespace XJ
             Prim(PrimitiveType.Sphere, "PomR", root, lB + new Vector3(0, 0.45f, -0.85f), Vector3.one * 0.32f, Toon(Color.white, null, 0.2f));
             arm = Prim(PrimitiveType.Capsule, "Arm", root, Shoulder, new Vector3(0.62f, 2f, 0.62f), pj).transform;
             hand = Prim(PrimitiveType.Sphere, "Hand", root, Vector3.zero, new Vector3(0.5f, 0.44f, 0.48f), skin).transform;
+            // 摸猫的另一只手（12-09 第三轮）：平时藏着，摸的时候从上面伸下来
+            petArm = Prim(PrimitiveType.Capsule, "PetArm", root, Vector3.zero, new Vector3(0.58f, 2f, 0.58f), pj).transform;
+            petHand = Prim(PrimitiveType.Sphere, "PetHand", root, Vector3.zero, new Vector3(0.78f, 0.4f, 0.6f), skin).transform;
+            petArm.gameObject.SetActive(false); petHand.gameObject.SetActive(false);
 
             // 猫粮袋
             bagPivot = new GameObject("BagPivot").transform; bagPivot.SetParent(root, false);
@@ -416,9 +446,30 @@ namespace XJ
             sanhua = CatCard.Create("Sanhua", kitchenRoot.transform, catShader, L("sh-base"), L("sh-masks"), 2.9f, 0.76623f, new Vector2(0.13f, 1f - 0.30f));
             sanhua.transform.position = new Vector3(-2.45f, 1.86f, 6.15f);
             sanhua.flip = true;   // 头朝画面中间，字泡不出屏
+            // 12-09 第三轮：三花站姿（lumao 三花站姿图层，带换头）、埋头吃、拍爪哈气（后两张 Gemini 网页版照 lumao 三花站姿重画，art-r3/）；
+            // 小橘站起来扒袋子（Gemini 网页版照 lumao 小橘站姿重画，art-r3/）
+            // 换头层只带 warn / bite / purr：平时用底图自己的脸，舔爪用 purr（眯眼）——每张图约 0.24 MB（gzip 后），体积预算卡在 8 MB
+            shsLook = null; shsWarn = L("shs-warn"); shsBite = L("shs-bite"); shsPurr = L("shs-purr"); shsLick = shsPurr;
+            // lumao 三花站姿 data.json：floor 0.98828（从上往下量）、头约在 (0.15, 0.30)；前爪 u 0.20–0.32、后爪 0.65–0.86
+            shStand = CatCard.Create("SanhuaStand", kitchenRoot.transform, catShader, L("shs-base"), L("shs-masks"), 2.8f, 0.98828f, new Vector2(0.15f, 1f - 0.24f));
+            shStand.footU = new[] { 0.20f, 0.32f, 0.65f, 0.86f };
+            shStand.gameObject.SetActive(false);
+            // 埋头吃：抠图后 512×395，脚底 0.9899，头约在 (0.11, 0.20)，前爪 u 0.246–0.379、后爪 0.73–0.80
+            shEatCard = CatCard.Create("SanhuaEat", kitchenRoot.transform, catShader, L("sh-eat"), null, 3.1f, 0.9899f, new Vector2(0.11f, 0.20f));
+            shEatCard.footU = new[] { 0.246f, 0.379f, 0.73f, 0.80f };
+            shEatCard.gameObject.SetActive(false);
+            // 拍爪哈气：512×439，脚底 0.9909，头约在 (0.20, 0.72)，前爪 u 0.25–0.334、后爪 0.779–0.859
+            shSwipeCard = CatCard.Create("SanhuaSwipe", kitchenRoot.transform, catShader, L("sh-swipe"), null, 2.9f, 0.9909f, new Vector2(0.20f, 0.72f));
+            shSwipeCard.footU = new[] { 0.25f, 0.334f, 0.779f, 0.859f };
+            shSwipeCard.gameObject.SetActive(false);
+            // 扒袋子：355×512，脚底 0.9922，头约在 (0.42, 0.84)，两只后脚 u 0.538–0.637
+            xjPaw = CatCard.Create("XiaojuPaw", kitchenRoot.transform, catShader, L("xj-paw"), null, 2.4f, 0.9922f, new Vector2(0.42f, 0.84f));
+            xjPaw.footU = new[] { 0.538f, 0.585f, 0.59f, 0.637f };
+            xjPaw.gameObject.SetActive(false);
             var blob = FxMat(TexKit.Blob(), new Color(0, 0, 0, 0.45f));
             xjBlob = Flat("XiaojuShadow", kitchenRoot.transform, Vector3.zero, 2.4f, 0.9f, blob).transform;
-            Flat("SanhuaShadow", kitchenRoot.transform, new Vector3(-2.4f, 1.87f, 6.05f), 2.6f, 0.8f, blob);
+            shSofaShadow = Flat("SanhuaShadow", kitchenRoot.transform, new Vector3(-2.4f, 1.87f, 6.05f), 2.6f, 0.8f, blob);
+            shBlob = Flat("SanhuaFloorShadow", kitchenRoot.transform, Vector3.zero, 2.3f, 0.85f, blob).transform; shBlob.gameObject.SetActive(false);
         }
 
         // ---------------- 猫粮池 ----------------
@@ -465,7 +516,7 @@ namespace XJ
         public const int KibbleLayer = 8;
         Transform aimRing; MeshRenderer aimRingR; Material aimMat, aimDotMat;
         Transform[] aimDots; MeshRenderer[] aimDotR;
-        public bool aimShown; public float aimErr, aimR; public string aimHit = "";
+        public bool aimShown; public float aimErr, aimErrS, aimR; public string aimHit = "";
 
         void BuildAim()
         {

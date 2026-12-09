@@ -115,6 +115,7 @@ namespace XJ
         }
 
         public void Hiss() { Play(hiss, 1f, 0.97f + 0.06f * R()); }
+        public void HissSoft() { Play(hiss, 0.5f, 1.08f + 0.08f * R()); }   // 12-09 第三轮：三花拍爪、刚摸过又摸时的短哈
 
         public void FloorTick(float speed, bool onMat)
         {
