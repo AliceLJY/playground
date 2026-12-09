@@ -153,8 +153,8 @@
     el.style.left = c.toFixed(1) + 'px';
     el.style.setProperty('--ax', Math.max(-w / 2 + 12, Math.min(w / 2 - 12, cx - c)).toFixed(1) + 'px');
   }
-  function grade(n) {
-    if (n <= 2) return '几乎一粒没撒，三花睡得很香。';
+  function grade(n, two) {
+    if (n <= 2) return two ? '几乎一粒没撒，两只吃得很香。' : '几乎一粒没撒，三花睡得很香。';   // 12-09 第三轮：三花醒着吃饭，不能再说她睡得香
     if (n <= 10) return '撒了几粒，明早再扫。';
     return '地上一片猫粮，明早小心踩到。';
   }
@@ -244,7 +244,7 @@
     if (ph === 'end') {
       $('t-endclock').textContent = '凌晨 ' + s.clock;
       $('t-end').textContent = '用了 ' + s.resultTime.toFixed(0) + ' 秒 · 撒了 ' + s.resultSpilled + ' 粒';
-      $('t-grade').textContent = (s.winS > 0 ? '两只都吃上了' + (s.pets > 0 ? '，摸了 ' + s.pets + ' 回头' : '') + '，你回床上接着睡。' : '小橘吃上了，你回床上接着睡。') + grade(s.resultSpilled);
+      $('t-grade').textContent = (s.winS > 0 ? '两只都吃上了' + (s.pets > 0 ? '，摸了 ' + s.pets + ' 回头' : '') + '，你回床上接着睡。' : '小橘吃上了，你回床上接着睡。') + grade(s.resultSpilled, s.winS > 0);
     }
     show($('tag-auto'), !!s.auto);
     if (q.get('dbg') === '1') {
@@ -287,7 +287,7 @@
   var dpr = Math.min(window.devicePixelRatio || 1, q.get('q') === 'low' ? 1 : 2);
   var config = {
     arguments: [],
-    dataUrl: 'Build/db9cd6f94135dd4cbd681e9171422bf0.data',
+    dataUrl: 'Build/c9f5590f2038d073c9c07c812e6a2f6f.data',
     frameworkUrl: 'Build/9397f88d287b50f7278ba23e17f091d5.framework.js',
     codeUrl: 'Build/f4c5eff134cf1760acaa61180e70fbe6.wasm',
     streamingAssetsUrl: 'StreamingAssets',
