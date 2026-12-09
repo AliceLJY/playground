@@ -6,7 +6,7 @@ const report={checks:[],frames:[],errors:[],requests:[]};
 const check=(name,value)=>{report.checks.push({name,passed:!!value});console.log(value?'PASS':'FAIL',name);assert.ok(value,name);};
 (async()=>{let dir,office,browser;try{
  dir=await fs.mkdtemp(path.join(os.tmpdir(),'office-batch3-browser-'));await fs.mkdir(path.join(dir,'history'));
- const demo=JSON.parse(await fs.readFile(path.join(root,'demo-script.json'))),roster=demo.roster.map((a,i)=>({...a,id:['cc','codex','kimi','agy','etwin','grok','muse','doubao','dots','cobbler'][i],source:{type:'push'}}));
+ const demo=JSON.parse(await fs.readFile(path.join(root,'demo-script.json'))),roster=demo.roster.map((a,i)=>({...a,id:['cc','codex','kimi','agy','etwin','grok','muse','doubao','duet','cobbler'][i],source:{type:'push'}}));
  let now=T;const {createOffice}=await import('../server/office-server.mjs'),token=randomBytes(24).toString('hex');
  office=await createOffice({config:{roster,makotoAudit:null,radarLedgers:[],historyDir:path.join(dir,'history')},token,stateFile:path.join(dir,'state.json'),clock:()=>now,collector:async()=>({}),sceneCollector:async()=>({})});await office.poll();office.server.listen(0,'127.0.0.1');await once(office.server,'listening');const base=`http://127.0.0.1:${office.server.address().port}`;
  const post=(body)=>{now+=2001;return fetch(base+'/api/report',{method:'POST',headers:{authorization:'Bearer '+token,'content-type':'application/json'},body:JSON.stringify(body)});};
@@ -58,11 +58,16 @@ const check=(name,value)=>{report.checks.push({name,passed:!!value});console.log
  for(const wide of [false,true]){
   const p=await pageAt('?view=gate',wide),s=await shot(p,wide?'gate-red-landscape':'gate-red');console.log('gate view',wide,s.gate?.phase,s.elapsed);check('red view achieved '+wide,s.actualView==='gate'&&s.gate.ok===false&&s.gate.n===3);check('demo block total includes merged n '+wide,s.stats.gatesBlockedTotal===s.gate.n && s.stats.today.gatesBlocked===s.gate.n);check('red lamp pixels visible '+wide,await p.evaluate(()=>{const d=document.querySelector('#office').getContext('2d').getImageData(124*2,128*2,1,1).data;return d[0]===235&&d[1]===107&&d[2]===85;}));
   const rows=await p.evaluate(()=>{const ctx=document.querySelector('#office').getContext('2d'),draw=ctx.fillText,rows=[];ctx.fillText=function(t,x,y,...rest){if(/^(办公室累计|来过客人|开过会|今天：客人|安检门拦下)/.test(t)){const m=this.measureText(t);rows.push({text:t,top:y-m.actualBoundingBoxAscent,bottom:y+m.actualBoundingBoxDescent,width:m.width});}return draw.call(this,t,x,y,...rest);};try{window.__PLAYTEST__.step(0);}finally{ctx.fillText=draw;}return rows;});
-  check('all five board rows fit without overlap '+wide,rows.length===5 && rows.every((r,i)=>r.width<=260.1 && r.top>=430 && r.bottom<=478 && (!i || r.top>=rows[i-1].bottom-.25)));report.boardMetrics??=[];report.boardMetrics.push({wide,rows});
+  // The board's own rectangle per layout (the phone tower moved it to office-core T_TOTALS); rows must sit inside it, 16px side margin.
+  const B=C.layouts[wide?'landscape':'portrait'].totals||{x:24,y:426,w:276,h:52};
+  check('all five board rows fit without overlap '+wide,rows.length===5 && rows.every((r,i)=>r.width<=B.w-16+.1 && r.top>=B.y+4 && r.bottom<=B.y+B.h && (!i || r.top>=rows[i-1].bottom-.25)));report.boardMetrics??=[];report.boardMetrics.push({wide,rows});
   if(!wide){let g;for(let i=0;i<160;i++){g=await p.evaluate(()=>window.__PLAYTEST__.step(250));if(g.gate?.ok&&g.gate.phase==='signal')break;}check('green phase reached',g.gate?.ok&&g.gate.phase==='signal');await shot(p,'gate-green');check('green lamp pixels visible',await p.evaluate(()=>{const d=document.querySelector('#office').getContext('2d').getImageData(124*2,128*2,1,1).data;return d[0]===122&&d[1]===200&&d[2]===123;}));}
   await p.context().close();
  }
- const guest=await pageAt('',false,true);await open(guest);let visitBefore=report.requests.filter(r=>r.url.includes('/visit?')).length;await guest.clock.runFor(10010);check('guest visit heartbeat continues in replay',report.requests.filter(r=>r.url.includes('/visit?')).length>visitBefore);check('Pages uses guest history',report.requests.some(r=>r.url.includes(':8443/office/api/history/2026-11-02')));await guest.context().close();
+ const guest=await pageAt('',false,true);await open(guest);let visitBefore=report.requests.filter(r=>r.url.includes('/visit?')).length;await guest.clock.runFor(10010);
+ // The poll fires inside the 10 s window but its response (and the heartbeat after it) lands a moment later in real time.
+ for(let w=0;w<20&&report.requests.filter(r=>r.url.includes('/visit?')).length<=visitBefore;w++)await new Promise(r=>setTimeout(r,100));
+ check('guest visit heartbeat continues in replay',report.requests.filter(r=>r.url.includes('/visit?')).length>visitBefore);check('Pages uses guest history',report.requests.some(r=>r.url.includes(':8443/office/api/history/2026-11-02')));await guest.context().close();
  for(const query of ['?demo=1','?wall=1']){const p=await pageAt(query);check('no history in '+query,await p.locator('#history-tab').isHidden());await p.context().close();}
  // Empty history is a useful supported state, not a failed request.
  for(const day of ['2026-11-01','2026-11-02'])await fs.rename(path.join(dir,'history',day+'.json'),path.join(dir,day+'.json'));

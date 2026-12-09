@@ -9,6 +9,7 @@ import { STATUSES, iso, cleanText, cleanNotice, taskCategory, reduceMember, Rate
 import { collectScene, reduceScene, applyMeeting, applyCall, sceneView, migrateScene, noteVisitor, noteTreat, noteMeet, noteQuota, noteGate, configureHistory } from './scene.mjs';
 import { auditTail } from './makoto.mjs';
 import { historyReader } from './history.mjs';
+import { pruneRetiredState } from './retire.mjs';
 import Core from '../office-core.js';
 const MINUTE_MS = 60_000;
 
@@ -30,7 +31,16 @@ export function validateConfig(config) {
     if (!/^[a-z][a-z0-9_-]{0,31}$/.test(a.id) || ['constructor', 'prototype', '__proto__'].includes(a.id) || ids.has(a.id)) throw new Error('Invalid or duplicate role id');
     ids.add(a.id);
     if (typeof a.name !== 'string' || !a.name.trim() || a.name.length > 24 || typeof a.role !== 'string' || a.role.length > 32 || !/^#[0-9a-f]{6}$/i.test(a.color)) throw new Error('Invalid role presentation');
-    if (!['cc', 'codex', 'launchd', 'etwin', 'artifacts', 'statusfiles', 'push', 'courier'].includes(a.source?.type)) throw new Error('Invalid role source');
+    if (!['cc', 'codex', 'launchd', 'etwin', 'artifacts', 'statusfiles', 'push', 'courier', 'github'].includes(a.source?.type)) throw new Error('Invalid role source');
+    if (a.source.type === 'github') {
+      const g = a.source;
+      if (!/^[A-Za-z0-9](?:[A-Za-z0-9-]{0,37}[A-Za-z0-9])?$/.test(g.user || '')) throw new Error('Invalid GitHub user');
+      if (g.branchPrefix !== undefined && !/^[A-Za-z0-9._-]+\/[A-Za-z0-9._-]*$/.test(g.branchPrefix)) throw new Error('Invalid branch prefix');
+      if (g.command !== undefined && !(Array.isArray(g.command) && g.command.length >= 1 && g.command.length <= 8 && g.command.every(c => typeof c === 'string' && c && !/[\0\n]/.test(c)) && path.isAbsolute(g.command[0]))) throw new Error('Invalid GitHub command');
+      if (g.intervalMs !== undefined && !(Number.isInteger(g.intervalMs) && g.intervalMs >= 120_000 && g.intervalMs <= 3_600_000)) throw new Error('Invalid GitHub interval');
+      if (g.busyMinutes !== undefined && !(Number.isInteger(g.busyMinutes) && g.busyMinutes >= 3 && g.busyMinutes <= 120)) throw new Error('Invalid busy minutes');
+      if (g.waitLabel !== undefined && (typeof g.waitLabel !== 'string' || Array.from(g.waitLabel).length > 16)) throw new Error('Invalid wait label');
+    }
     if (a.source?.type === 'artifacts' && a.source.directories !== undefined && (!Array.isArray(a.source.directories) || !a.source.directories.length || a.source.directories.some(d => typeof d?.path !== 'string'))) throw new Error('Invalid directories');
     // Looks follow the person, not the desk: `look` (0–11, default the desk number) picks the hair, colours and accessory,
     // so two colleagues can swap desks without swapping faces.
@@ -40,6 +50,9 @@ export function validateConfig(config) {
     if (a.awayLabel !== undefined && (typeof a.awayLabel !== 'string' || !a.awayLabel.trim() || Array.from(a.awayLabel).length > 16)) throw new Error('Invalid away label');
     if (a.desk !== undefined && (!Number.isInteger(a.desk) || a.desk < 0 || a.desk > 10 || desks.has(a.desk))) throw new Error('Invalid desk'); if (a.desk !== undefined) desks.add(a.desk);
   }
+  // Who has left (["dots"]): only these ids are cut from saved state and old days. Never someone still on the roster.
+  if (config.retired !== undefined && !(Array.isArray(config.retired) && config.retired.length <= 32 && new Set(config.retired).size === config.retired.length
+    && config.retired.every(id => typeof id === 'string' && /^[a-z][a-z0-9_-]{0,31}$/.test(id) && !['constructor', 'prototype', '__proto__'].includes(id) && !ids.has(id)))) throw new Error('Invalid retired list');
   return config;
 }
 
@@ -105,13 +118,18 @@ export async function createOffice({ config, token, botKeys: botKeys_ = {}, stat
     if (typeof key !== 'string' || key.trim().length < 24) throw new Error(`Invalid bot key for ${id}`);
     botKeys.set(id, createHash('sha256').update(key.trim()).digest());
   }
+  const log = (msg) => console.error(`${new Date().toISOString()} ${msg}`);
   const state = await loadState(stateFile, clock());
+  // Someone who left the roster (Dots, 2026-12) still sits in the saved state: cut only the entries of ids listed in
+  // config.retired, then check the rest as strictly as ever. Any other unknown id still stops the office. Only the number goes to the log.
+  const retired = pruneRetiredState(state, config.roster, config.retired);
+  if (retired) log(`state: pruned ${retired} entries for roles no longer on the roster`);
   // Apply the same strict public schemas to persisted extensions before any projection.
   Core.validateSceneFields({ roster: config.roster, scene: { ...Core.emptyScene(), gate: state.scene.gate }, stats: state.scene.stats });
   Core.validateHistory({ day: state.scene.stats.day, events: [], stats: { today: state.scene.stats.today }, ...(state.scene.timeline !== undefined ? { timeline: state.scene.timeline } : {}), ...(state.scene.timelineTruncated !== undefined ? { timelineTruncated: state.scene.timelineTruncated } : {}) }, config.roster);
   const historyDir = config.historyDir || path.join(path.dirname(stateFile), 'history');
   configureHistory(state.scene, historyDir);
-  const history = historyReader(historyDir, config.roster), audit = auditTail(config.makotoAudit);
+  const history = historyReader(historyDir, config.roster, log, config.retired || []), audit = auditTail(config.makotoAudit);
   state.scene.timelineNeedsSnapshot = true;
   // Restart never turns already-present ledger rows into a new issue.
   delete state.scene.radarSeen;
@@ -193,7 +211,6 @@ export async function createOffice({ config, token, botKeys: botKeys_ = {}, stat
   const treatBy = new Map(); // visitor tag -> last treat time: one a minute each
 
   const COLLECT_TIMEOUT = 10_000, SUSPEND_AFTER_TIMEOUT = 30 * 60_000;
-  const log = (msg) => console.error(`${new Date().toISOString()} ${msg}`);
   const suspended = new Map(), gateBy = new Map();
   async function auditOnce(start = false) {
     let timer;
@@ -220,7 +237,7 @@ export async function createOffice({ config, token, botKeys: botKeys_ = {}, stat
         // since each hung read also pins one of libuv's few worker threads.
         if ((suspended.get(a.id) || 0) > clock()) return { error: true };
         let timer;
-        const started = clock(), work = collector(a.source, state.members[a.id] || {});
+        const started = clock(), work = collector(a.source, state.members[a.id] || {}, { now: started, log });
         try {
           return await Promise.race([
             work,

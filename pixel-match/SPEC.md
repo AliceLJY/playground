@@ -46,7 +46,7 @@
 | 2 | 5×6 | 140 s | + etwin-cc、Cobbler | 仍都在 300 以上 |
 | 3 | 6×6 | 160 s | + 豆包、无虑 | 无忧/无虑、Cobbler/豆包 |
 | 4 | 6×7 | 180 s | + Grok Bot、老板 | Codex/Grok Bot、老板/Cobbler |
-| 5 | 6×8 | 200 s | + CC、Kimi、Dots（13 位全员） | 老板/CC 109、CC/豆包 114、Agy/Dots 166 |
+| 5 | 6×8 | 200 s | + CC、Kimi、Duet（13 位全员；12-09 Duet 接了 Dots 的位置和外形） | 老板/CC 109、CC/豆包 114、Muse/Kimi 179 |
 
 每关开始前把这关的人排一排给玩家认一认（每人挥手），再点「开始」计时。
 

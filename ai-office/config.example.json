@@ -88,11 +88,13 @@
     },
     {
       "id": "helper",
-      "name": "Dots",
-      "role": "收发室 · 收纳 X 帖",
-      "color": "#9FA866",
+      "name": "Duet",
+      "role": "巡检 · 补测试与调研",
+      "color": "#B84A78",
       "source": {
-        "type": "push",
+        "type": "github",
+        "user": "AliceLJY",
+        "branchPrefix": "claude/",
         "waitLabel": "等派活"
       },
       "desk": 5,

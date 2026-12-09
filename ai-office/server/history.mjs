@@ -3,8 +3,9 @@ import { constants } from 'node:fs';
 import path from 'node:path';
 import Core from '../office-core.js';
 import { expand } from './collectors.mjs';
+import { pruneRetiredHistory } from './retire.mjs';
 
-export function historyReader(directory, roster) {
+export function historyReader(directory, roster, log = () => {}, retired = []) {
   const cache = new Map(), limit = 2 * 1024 * 1024;
   async function read(day) {
     let file;
@@ -22,7 +23,14 @@ export function historyReader(directory, roster) {
         size += bytesRead;
       }
       let value = null;
-      try { if (size <= limit) value = Core.validateHistory(JSON.parse(buffer.subarray(0, size).toString('utf8')), roster, day); } catch { /* fail closed, never return/log raw content */ }
+      try {
+        if (size <= limit) {
+          // A day from before someone left the roster still names them: cut those entries (count only in the log), then validate as strictly as ever.
+          const pruned = pruneRetiredHistory(JSON.parse(buffer.subarray(0, size).toString('utf8')), roster, retired, day);
+          value = Core.validateHistory(pruned.data, roster, day);
+          if (pruned.removed) log(`history ${day}: pruned ${pruned.removed} entries for roles no longer on the roster`);
+        }
+      } catch { /* fail closed, never return/log raw content */ }
       cache.set(day, { key, value });
       // Keep bad-file results too; bounded cache, older entries are revalidated if revisited.
       if (cache.size > 64) cache.delete(cache.keys().next().value);

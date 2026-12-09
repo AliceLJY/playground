@@ -20,7 +20,7 @@ test('departments: roster sits by department and desk 9 is gone from the room',(
   const desk=Object.fromEntries(script.roster.map(a=>[a.name,a.desk]));
   assert.deepEqual([desk.Codex,desk.Kimi,desk.Agy].sort(),[1,2,3],'engineering & review take the top row');
   assert.deepEqual([desk['Grok Bot'],desk.Muse].sort(),[6,8],'production room');
-  assert.deepEqual([desk.Cobbler,desk.Dots].sort(),[4,5],'mailroom');
+  assert.deepEqual([desk.Cobbler,desk.Duet].sort(),[4,5],'mailroom: Duet took Dots\' desk 5 (2026-12)');
   assert.equal(desk['etwin-cc'],7);for(const id of ['portrait','landscape']){const L=C.layouts[id],h=C.home(7,L);assert.ok(C.distance(h,L.bossDesk)<70,'etwin keeps the boss company');assert.equal(C.blocked(h.x,h.y,L),false);}
   assert.equal(desk.CC,0);assert.equal(desk['豆包'],10);
   assert.ok(!script.roster.some(a=>a.desk===9));
