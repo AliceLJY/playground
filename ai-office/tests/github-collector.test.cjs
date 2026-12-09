@@ -18,7 +18,7 @@ test('feed reading: claude/* create and push are work, a PR opened from one is a
   assert.equal(githubSignals([{type:'PushEvent',created_at:new Date(T).toISOString(),payload:{ref:'refs/heads/claude/a',commits:[]}}],'claude/',T).workAt,T);
 });
 
-test('asks at most once every two minutes, keeps the last answer in between, failures read unknown and log no content',async()=>{
+test('asks at most once every two minutes, keeps the last answer in between, failures are remembered and log no content',async()=>{
   const {githubActivity,GITHUB_TIMEOUT}=await import('../server/collectors.mjs'),body=await fs.readFile(fixture,'utf8');
   let calls=0,fail=false;const logs=[],seen=[];
   const run=async(file,args,options)=>{calls++;seen.push({file,args,options});if(fail)throw Object.assign(new Error('boom'),{stderr:'secret stderr'});return body;};
@@ -31,9 +31,9 @@ test('asks at most once every two minutes, keeps the last answer in between, fai
   // A shorter interval in the config cannot make it ask more often.
   await ask(memory,T+60e3,{intervalMs:1000});assert.equal(calls,1);
   r=await ask(memory,T+2*M);memory={...memory,...r.memory};assert.equal(calls,2);
-  fail=true;r=await ask(memory,T+4*M);memory={...memory,...r.memory};assert.equal(r.error,true);assert.equal(calls,3);
+  fail=true;r=await ask(memory,T+4*M);memory={...memory,...r.memory};assert.equal(r.error,undefined,'a miss 2 min after a good read keeps it');assert.equal(calls,3);
   // The failure is remembered too, so a broken gh is not hammered every ten seconds.
-  assert.equal((await ask(memory,T+5*M)).error,true);assert.equal(calls,3);
+  assert.equal((await ask(memory,T+5*M)).error,undefined);assert.equal(calls,3);
   fail=false;r=await ask(memory,T+6*M);memory={...memory,...r.memory};assert.equal(r.error,undefined);
   // Log: success or failure only, once per change, never the feed, a branch, a repository or stderr.
   assert.deepEqual(logs,['github collector: fetch ok','github collector: fetch failed','github collector: fetch ok']);
@@ -41,6 +41,28 @@ test('asks at most once every two minutes, keeps the last answer in between, fai
   const empty=await githubActivity(source(),{...memory,ghFetchedAt:T},{now:T+10*M,run:async()=>'[]'});assert.equal(empty.workAt,Date.parse('2026-12-08T05:55:00Z'));
   // Not JSON, or not a list, is a failure.
   for(const out of ['<html>','{"message":"Not Found"}']){const x=await githubActivity(source(),{},{now:T,run:async()=>out});assert.equal(x.error,true);}
+});
+
+test('a blip is not a lost signal: a failed ask within 10 min of the last good one keeps that answer, longer reads unknown',async()=>{
+  // 12-09 the feed timed out on about half the asks for an hour (api.github.com TLS handshakes, the same in a terminal);
+  // each miss turned the desk to 信号不明 for two minutes and back. A miss right after a good read now keeps that read.
+  const {githubActivity,GITHUB_GRACE}=await import('../server/collectors.mjs'),body=await fs.readFile(fixture,'utf8');
+  assert.equal(GITHUB_GRACE,10*M);
+  let fail=false;const logs=[];
+  const run=async()=>{if(fail)throw new Error('TLS handshake timeout');return body;};
+  const ask=(memory,now)=>githubActivity(source(),memory,{now,run,log:m=>logs.push(m)});
+  let memory={},r=await ask(memory,T);memory={...memory,...r.memory};const good=r.workAt;assert.ok(good>0);
+  fail=true;
+  for(const dt of [2,4,6,8,10]){r=await ask(memory,T+dt*M);memory={...memory,...r.memory};assert.equal(r.error,undefined,'kept at +'+dt+' min');assert.equal(r.workAt,good);}
+  // Still asked every two minutes while failing, and logged once.
+  assert.deepEqual(logs,['github collector: fetch ok','github collector: fetch failed']);
+  r=await ask(memory,T+12*M);memory={...memory,...r.memory};assert.equal(r.error,true,'past the grace it is unknown');
+  // Between asks the unknown stands; a good read brings the desk back and logs once.
+  assert.equal((await ask(memory,T+13*M)).error,true);
+  fail=false;r=await ask(memory,T+14*M);assert.equal(r.error,undefined);assert.equal(r.workAt,good);
+  assert.deepEqual(logs,['github collector: fetch ok','github collector: fetch failed','github collector: fetch ok']);
+  // Never a good read (start-up while the network is down): unknown at once, not a made-up idle.
+  assert.equal((await githubActivity(source(),{},{now:T,run:async()=>{throw new Error('down');}})).error,true);
 });
 
 test('a gh that hangs is asked once: the next ticks do not start another while it is still running',async()=>{

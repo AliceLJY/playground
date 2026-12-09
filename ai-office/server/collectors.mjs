@@ -195,6 +195,10 @@ export const GITHUB_DEFAULT_COMMAND = ['/opt/homebrew/bin/gh', 'api'];
 // Shorter than the office's own 10 s collector timeout, so a hung gh is killed and its failure (with the time it was
 // asked) still reaches the saved memory; at 10 s the office gave up first, threw the answer away and asked again next tick.
 export const GITHUB_TIMEOUT = 8_000;
+// A failed ask within this long of the last good one keeps that good answer: api.github.com drops a TLS handshake now
+// and then (12-09: about half the asks for an hour, the same from a terminal), and each miss used to turn the desk to
+// 信号不明 for two minutes. Only a feed that stays unreadable this long reads unknown; with no good read yet, at once.
+export const GITHUB_GRACE = 10 * 60_000;
 // One ask at a time per feed: if an ask is still running (the office stopped waiting for it), the next tick does not start another.
 const githubInFlight = new Set();
 export function githubSignals(events, prefix, now) {
@@ -228,11 +232,13 @@ export async function githubActivity(source, memory = {}, { now = Date.now(), ru
     const found = githubSignals(JSON.parse(out), prefix, now);
     // The feed only reaches back so far: an older sighting is kept rather than forgotten when it scrolls off.
     const next = { workAt: Math.max(found.workAt, cached.workAt), prAt: Math.max(found.prAt, cached.prAt) };
-    if (memory.ghError !== false) log('github collector: fetch ok');
-    return { ...next, memory: { ghFetchedAt: now, ghWorkAt: next.workAt, ghPrAt: next.prAt, ghError: false } };
+    if (memory.ghFailed !== false) log('github collector: fetch ok');
+    return { ...next, memory: { ghFetchedAt: now, ghOkAt: now, ghWorkAt: next.workAt, ghPrAt: next.prAt, ghError: false, ghFailed: false } };
   } catch {
-    if (memory.ghError !== true) log('github collector: fetch failed');
-    return { error: true, memory: { ghFetchedAt: now, ghError: true } };
+    if (memory.ghFailed !== true) log('github collector: fetch failed');
+    const recent = Number.isFinite(memory.ghOkAt) && now >= memory.ghOkAt && now - memory.ghOkAt <= GITHUB_GRACE;
+    const failed = { ghFetchedAt: now, ghError: !recent, ghFailed: true };
+    return recent ? { ...cached, memory: failed } : { error: true, memory: failed };
   } finally { githubInFlight.delete(key); }
 }
 
