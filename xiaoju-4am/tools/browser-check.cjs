@@ -18,6 +18,7 @@ const flag = (n) => { const i = args.indexOf(n); if (i < 0) return false; args.s
 const useChrome = flag('--chrome');
 const quick = flag('--quick');
 const onlySymptoms = flag('--symptoms');   // 只跑 A11、A12（试玩反馈修复前后对比用）
+const onlyR4 = flag('--r4');   // 12-09 第四轮：只跑 A22 起的第四轮检查（开屏脚、走路步态、打架分阶段、预兆）
 const out = args[0] || 'check-out';
 const base = args[1] || 'http://127.0.0.1:8981/index.html';
 fs.mkdirSync(out, { recursive: true });
@@ -273,6 +274,30 @@ async function humanTouchBatch(browser) {
   check('A12 真人触屏档：倒粮时拇指挡住碗的比例平均 ≤ 10%', mean('occluded') <= 0.1, { occluded: +mean('occluded').toFixed(3), each: rows.map((r) => r.occluded), press: rows[0] && rows[0].press });
   check('A12 跑完无页面报错', errors.length === 0, errors.slice(0, 3));
   await ctx.close();
+}
+
+// ---- 12-09 第四轮：A22 开屏小橘四只脚看得见、整只入画（Alice：「怎么开屏的猫咪脚脚就被埋在被子里啊」）----
+// 量法（Game.MeasureHero）：每只爪子脚底往上 3% 和 8% 图高两点，投到屏幕；从镜头连过去的线段不穿过床、被子、枕头、人头，
+// 点也不在被子里面，才算这只脚看得见。另核：脚在开场卡（#c-start）上沿之上；整只猫的外框在屏幕左右边以内
+async function heroCheck(browser) {
+  for (const [tag, vp] of Object.entries(PHONES)) {
+    const { ctx, page, errors } = await open(browser, vp, '?view=hero');
+    await waitVisible(page, '#c-start', 20000).catch(() => {});
+    await page.waitForTimeout(700);
+    const s = await snap(page);
+    const card = await page.evaluate(() => { const e = document.getElementById('c-start'); if (!e || e.closest('[hidden]')) return null; const r = e.getBoundingClientRect(); return { top: r.top / innerHeight }; });
+    await shot(page, `hero-feet-${tag}`);
+    const feet = [];
+    for (let i = 0; i < 4; i++) feet.push({ x: +s.heroFeet[i * 3].toFixed(3), y: +s.heroFeet[i * 3 + 1].toFixed(3), state: ['看得见', '被挡住', '陷进被子', '出画'][s.heroFeet[i * 3 + 2]] || s.heroFeet[i * 3 + 2] });
+    const aboveCard = card ? feet.every((f) => f.y < card.top - 0.01) : true;
+    const box = s.heroBox.map((v) => +v.toFixed(3));
+    report.runs['hero-' + tag] = { feet, box, cardTop: card && +card.top.toFixed(3), ok: s.heroFeetOk };
+    check(`A22 开屏小橘四只脚都看得见（不被被子、床、人头挡住，不陷进被子）（${tag}）`, s.heroFeetOk === 4, feet);
+    check(`A22 开屏小橘的脚在开场卡上沿以上（${tag}）`, aboveCard, { feet: feet.map((f) => f.y), cardTop: card && card.top });
+    check(`A22 开屏整只小橘在屏幕左右边以内、头顶不出画（${tag}）`, box[0] >= 0 && box[2] <= 1 && box[1] >= 0, { box });
+    check(`A22 开屏页面报错为 0（${tag}）`, errors.length === 0, errors.slice(0, 3));
+    await ctx.close();
+  }
 }
 
 async function aspectChecks(browser) {
@@ -581,6 +606,16 @@ async function autopilotBatch(browser) {
     ? await chromium.launch({ channel: 'chrome', headless: true, args: ['--enable-gpu', '--ignore-gpu-blocklist', '--use-angle=metal'] })
     : await chromium.launch();
   report.browserVersion = browser.version();
+  if (onlyR4) {
+    await heroCheck(browser);
+    await aspectChecks(browser);
+    if (typeof r4Checks === 'function') await r4Checks(browser);
+    await browser.close();
+    report.failed = failed;
+    fs.writeFileSync(path.join(out, 'report.json'), JSON.stringify(report, null, 1));
+    console.log(failed ? `\n${failed} 项没过` : '\n全部通过', `；只跑了第四轮检查，输出在 ${out}`);
+    process.exit(failed ? 1 : 0);
+  }
   if (onlySymptoms) {
     await duoChecks(browser);
     await eatCheck(browser);
@@ -703,6 +738,8 @@ async function autopilotBatch(browser) {
   await eatCheck(browser);
   await feetCheck(browser);
   await sniffAimCheck(browser);
+  await heroCheck(browser);
+  if (typeof r4Checks === 'function') await r4Checks(browser);
   await difficultyBatch(browser);
   await humanTouchBatch(browser);
 

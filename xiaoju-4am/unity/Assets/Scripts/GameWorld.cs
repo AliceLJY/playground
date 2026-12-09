@@ -385,7 +385,8 @@ namespace XJ
             Box("Nightstand", root, new Vector3(-6.9f, 1.2f, 0.9f), new Vector3(1.9f, 2.4f, 1.7f), 0.12f, Toon(TexKit.Hex("#5A3E30"), null, 0.08f));
             Box("Shelf", root, new Vector3(-5.25f, 4.66f, 0.6f), new Vector3(0.9f, 0.14f, 6.8f), 0.05f, wood);
             Quaternion clockRot = Quaternion.Euler(0, -34f, 0);
-            Vector3 clockPos = new Vector3(-5.2f, 5.08f, -0.4f);
+            // 12-09 第四轮：镜头往右带以后钟只剩半截，沿架子往里挪 2.3（画面上往右）
+            Vector3 clockPos = new Vector3(-5.2f, 5.08f, 1.9f);
             Box("Clock", root, clockPos, new Vector3(1.5f, 0.72f, 0.5f), 0.14f, Toon(TexKit.Hex("#22252F"), null, 0.15f, 0.4f), true, clockRot);
             var segOff = Glow(TexKit.Hex("#2A1410"));
             var segOn = Glow(TexKit.Hex("#FF6A3D") * 1.6f);
@@ -397,7 +398,7 @@ namespace XJ
             segOnMat = segOn; segOffMat = segOff;
 
             bedMoon = MakeLight("BedMoon", root, LightType.Directional, TexKit.Hex("#8FA6FF"), 0.7f, Vector3.zero, Quaternion.LookRotation(new Vector3(0.35f, -0.75f, -0.55f)), 0, true);
-            clockLight = MakeLight("ClockLight", root, LightType.Point, TexKit.Hex("#FF6A3D"), 1.3f, new Vector3(-4.7f, 5.1f, -1.0f), Quaternion.identity, 3.8f, false);
+            clockLight = MakeLight("ClockLight", root, LightType.Point, TexKit.Hex("#FF6A3D"), 1.3f, new Vector3(-4.7f, 5.1f, 1.3f), Quaternion.identity, 3.8f, false);
         }
 
         Material segOnMat, segOffMat;

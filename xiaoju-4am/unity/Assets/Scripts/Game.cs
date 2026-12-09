@@ -112,6 +112,7 @@ namespace XJ
             query.TryGetValue("view", out view); if (view == null) view = "";
             // 调机位用的调试参数：cam=x,y,z,lx,ly,lz（厨房）、bcam=（卧室）、hw= / bhw= 竖屏横向半宽
             CamParam("cam", ref camK, ref lookK); CamParam("bcam", ref camB, ref lookB);
+            { string bc; if (query.TryGetValue("bcat", out bc)) { var q3 = bc.Split(','); float x, y, z; if (q3.Length == 3 && float.TryParse(q3[0], NumberStyles.Float, CultureInfo.InvariantCulture, out x) && float.TryParse(q3[1], NumberStyles.Float, CultureInfo.InvariantCulture, out y) && float.TryParse(q3[2], NumberStyles.Float, CultureInfo.InvariantCulture, out z)) bedCatPos = new Vector3(x, y, z); } }
             string hw; if (query.TryGetValue("hw", out hw)) float.TryParse(hw, NumberStyles.Float, CultureInfo.InvariantCulture, out halfWK);
             if (query.TryGetValue("bhw", out hw)) float.TryParse(hw, NumberStyles.Float, CultureInfo.InvariantCulture, out halfWB);
             Physics.gravity = new Vector3(0, Rules.Gravity, 0);
@@ -934,6 +935,8 @@ namespace XJ
             public float[] xjBox = new float[4], shBox = new float[4];
             public string failCause, tip; public int winX, winS, shEatStage;
             public float shX, shZ; public bool shHeadIn; public float shFeetMinR;
+            // 12-09 第四轮：开屏小橘四只脚（每只 x、y、状态：0 看得见 1 被挡 2 陷进被子 3 出画）、整只猫的屏幕外框、看得见的脚数
+            public float[] heroFeet = new float[12], heroBox = new float[4]; public int heroFeetOk;
         }
         State st = new State();
 
@@ -987,6 +990,7 @@ namespace XJ
             Vector3 hw = xc.HeadWorld() - bowlPos; st.headX = hw.x; st.headZ = hw.z; st.eatStage = eatStage;
             st.sniffTip = phase == Phase.Kitchen && sniffCount == 1 && (cat == CatMode.Eye || cat == CatMode.Sniff) && ap == null;
             PublishDuo();
+            PublishR4();
             string json = JsonUtility.ToJson(st);
             if (json == lastJson && frozen) return;
             lastJson = json;

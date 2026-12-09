@@ -8,8 +8,9 @@ namespace XJ
         static readonly Vector3 BedCam = new Vector3(-2.2f, 9.4f, -5.8f), BedLook = new Vector3(-3.8f, 3.0f, 0.8f);
         // 12-08 试玩后把碗往画面上方挪（看点放低），碗下面留出拇指按住往下拉的地方，拇指不再盖住碗
         Vector3 camK = new Vector3(0.3f, 8.4f, -9.8f), lookK = new Vector3(0.1f, 0.6f, 2.4f);
-        Vector3 camB = BedCam, lookB = BedLook;
-        float halfWK = 2.6f, halfWB = 3.1f;
+        // 12-09 第四轮：小橘挪到被面上、整只入画，镜头往右带 1.7、拉宽（原来 BedCam / BedLook、半宽 3.1）；人脸朝向仍按 BedCam 算
+        Vector3 camB = new Vector3(-0.45f, 9.4f, -5.8f), lookB = new Vector3(-2.1f, 3.0f, 0.8f);
+        float halfWK = 2.6f, halfWB = 3.9f;
 
         bool InBedroom()
         {
@@ -143,11 +144,15 @@ namespace XJ
             {
                 float since = simT - headBiteT;
                 float step = since < 0.5f ? Mathf.Sin(since / 0.5f * Mathf.PI) : 0f;
-                xiaoju.transform.position = BedroomOrigin + new Vector3(-1.85f - 0.35f * step, 2.55f, 0.95f);
+                // 12-09 第四轮：原来站在 (-1.85, 2.55) 脚陷在被子和被子折边里、身子右半出画（Alice：「开屏的猫咪脚脚就被埋在被子里」）；
+                // 改成站在被子盖着的身子上（被面顶 y≈3.2），四只脚都在被面上、脸朝你
+                xiaoju.transform.position = BedroomOrigin + bedCatPos + new Vector3(-0.35f * step, 0f, 0f);
                 xiaoju.flip = false; xiaoju.roll = 0f;
                 xiaoju.SetHead(since < 0.55f ? xjBite : xjLook);
                 xiaoju.SetTint(TexKit.Hex("#C9D2FF"));
-                xjBlob.gameObject.SetActive(false);
+                // 12-09 第四轮：被面上加接触影（脚踩在被子上，不是悬着）
+                xjBlob.gameObject.SetActive(true);
+                xjBlob.position = xiaoju.transform.position + new Vector3(0.05f, 0.03f, 0.1f);
                 eyeOpenR.SetActive(meows >= 2 && phase == Phase.Bedroom);
                 eyeClosedR.SetActive(!eyeOpenR.activeSelf);
             }
