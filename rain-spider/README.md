@@ -1,49 +1,66 @@
 # Rain Spider
 
-A rainy night in a block of old Guangzhou arcade houses. You start under the arcade and walk the block: six places (the arcade, the street corner, a back alley, a courtyard, the foot of the stairs, a second-floor balcony), each one a wide still you can look around in. Somewhere in the fog there is a spider the width of the road. Find something to throw first: empty-handed at the corner it only shows itself and you back off. With a bag of slippers the street fight starts.
+A rainy night in a block of old Guangzhou arcade houses. You start under the arcade and the walkway will not end: you walk the same stretch again and again. Each stretch either looks exactly as it should, or one thing is off — the ceiling tube is red, a shutter is half up, there is a slipper on the floor that was not there, eight eyes catch the light under a shutter. Something off: turn back. Nothing off: walk on. Six right calls in a row and you come out on the street corner; one wrong call and you are back at the start, and the screen tells you what you missed (or that nothing had changed). Walk out without a single miss and the herbal-tea uncle slips you a bottle of red tincture: one more life.
 
-In the street fight, something is coming out of the fog: a huntsman spider the width of the road. Tap it and a slipper flies at it. Each hit pushes it back a little; twenty hits and it retreats into the fog. Let it reach you and it lunges, which costs one of your three lives.
+On the street corner, something is coming out of the fog: a huntsman spider the width of the road. Tap it and a slipper flies at it. Each hit pushes it back a little; twenty hits and it retreats into the fog. Let it reach you and it lunges, which costs a life.
 
-Act two moves to a second-floor balcony across the street. The spider crawls along the opposite eave, drops on a silk thread and swings while it lowers itself to your eye level. The slipper takes a moment to fly over and does not follow it, so you aim where the swing will be. Sixteen hits snap the thread and it falls back onto the street; your remaining lives carry over from act one.
+Act two moves to a second-floor balcony across the street. The spider crawls along the opposite eave, drops on a silk thread and swings while it lowers itself to your eye level. The slipper takes a moment to fly over and does not follow it, so you aim where the swing will be. Sixteen hits snap the thread and it falls back onto the street; your remaining lives carry over.
 
 **[Play online](https://aliceljy.github.io/playground/rain-spider/)**
 
-A sample, made to see whether a 2D web game built from AI-generated stills can keep the look of a film concept frame. A full game, both acts, takes about a minute. It plays on phones (portrait), unfolded foldables and desktop.
+A sample, made to see whether a 2D web game built from AI-generated stills can keep the look of a film concept frame. The arcade takes one to two minutes, the two fights about a minute. It plays on phones (portrait), unfolded foldables and desktop.
 
 ## Controls
 
-Exploring:
+The arcade:
 
-- Desktop: move the mouse (or A / D, ← / →) to look around; W or ↑ walks to the way you face, S or ↓ goes back; click the glowing things to pick them up and the ? marks to look closer (E also works).
-- Phone: drag a finger to look around; tap the arrows on the ground to walk; tap things to pick them up.
-- Three things lie around the block: the bag of slippers (needed for the street fight), a torch (thins the fog in the street fight) and a bottle of red tincture (one more life). A rustle from the spider's direction plays every few seconds and is written on screen too, so it works with the sound off. Once you know you need the slippers, a standing line at the bottom says where to go next until you get there. The small map at the bottom left shows where you have been.
+- Desktop: move the mouse (or A / D, ← / →) to look around; W or ↑ walks on, S or ↓ turns back.
+- Phone: drag a finger to look around; tap the arrow on the floor to walk on, or the "something's off, turn back" button at the bottom.
+- The lamps under the title count your right calls in a row. On a phone you see about a third of the stretch at a time, so some odd things only show if you look round.
 
 Fighting:
 
-
 - Tap or click where the spider is. A tap made while the arm is still recovering is kept and thrown as soon as it can be.
-- It sometimes skitters sideways; a slipper already in the air then misses, and the screen says 躲开了 ("dodged").
-- The 声音 ("sound") button at the upper right switches sound on and off.
-- 跳过探索，直接开打 ("skip exploring, straight to the fights") and 直接玩第二幕 ("play act two") on the title screen, and 只打第二幕 ("act two only") on the end screen, start straight on the balcony.
+- It sometimes skitters sideways; a slipper already in the air then misses, and the screen says "dodged".
+- The sound button at the upper right switches sound on and off.
+- "Skip the arcade, straight to the fights" and "play act two" on the title screen, and "act two only" on the end screen.
+
+## Spec (one page)
+
+- In one line: you learn what one stretch of arcade looks like, then catch what is off about it, again and again, until you are out; then you drive the thing that is behind it back into the fog. Main aesthetics: discovery (the arcade) and challenge (the fights). Where it is played: a phone, mostly with the sound off, one hand, about three minutes. It is an arc, not a loop: the check is whether a stranger gets out of the arcade on a first visit and can say what was off.
+- Why the arcade loop: the six-place walk before it (26118df) passed the playground fun check on clarity but failed on decisions: every exit was free and every pick-up was free, so "take everything" was always right and the places were scenery. Here every step is a call with information behind it, looking around is the main action, and knowing what a Guangzhou arcade looks like helps. The anomaly-hunt loop is a genre mechanic (walk on if nothing is off, turn back if something is, a wrong call resets); nothing else of any particular game is used.
+- Rules (`src/corridor.js`): six right calls in a row to get out; the first stretch, and the stretch after every reset, is plain; afterwards a stretch is odd half the time, never more than two plain or three odd in a row; the first odd ones are the plain-to-see kind (tier 1 at the first call, tier 2 up to the third, then any); no odd thing repeats within one walk-out and unseen ones come first; a clean walk-out adds a life, up to four.
+- Fifteen odd things in three tiers. Drawn in code over the still: the walkway mirrored, the ceiling tube red, a spider hanging at the far end, rain falling upward, a slipper on the floor, the street lamp turned cold blue, the yellow tactile strip turned red, the far end gone dark, threads across the gap between two pillars, eight eyes under a shutter. Cut from edited copies of the still: a shutter half up, the meter box open and stuffed with silk, an egg sac at a pillar's foot, a red sheet on a pillar, a palm-sized real huntsman on a pillar.
+- How the edited ones are kept honest: Gemini was asked to change one thing and keep the rest (the local-edit template from the prompt library), and `tools/make_patches.py` keeps only what really changed: the difference to the original is blurred, thresholded, limited to a box, and saved as a small RGBA patch the game draws over the untouched still. Outside the patch the picture is the original, so the player never sees a difference that is not the intended one.
+- Fights: unchanged from 26118df (`src/core.js`, `src/act2.js`).
+
+## Checks (all automated)
+
+1. Rules (`tests/corridor.test.cjs`, 300 seeds): the first stretch is always plain and a perfect eye gets out in exactly six calls with a fourth life; a wrong call resets to zero, the next stretch is plain, and the message names what was missed (or says nothing had changed); never more than two plain or three odd stretches in a row, and early odd ones are tier 1–2; all fifteen odd things turn up and none repeats within one walk-out; a player who spots tier 1/2/3 things 95/80/60% of the time and imagines one 6% of the time gets out in at least 90% of runs with a mean of 7–20 calls and makes mistakes in 30–95% of runs; walking straight on never gets out, nor does turning back every time.
+2. Fights (`tests/core.test.cjs`, `tests/act2.test.cjs`): as before — both sides of the difficulty, leading the swing pays, lives carry over.
+3. Browser (`tools/browser-check.cjs`, phone 390×844): the rule is on screen at the start; dragging turns the view; turning back on a plain stretch is wrong and says so; walking past an odd thing resets and names it; turning back at an odd thing counts; six right calls start the street fight; both fights; the end card counts misses in the arcade; again restarts the arcade; a clean keyboard-only walk brings four lives; for each of the fifteen odd things, the fixed view differs from the plain view near where it is, the five patches change nothing outside their box, and the rain really goes up; the skip-to-fights path, act two from the cover, cover buttons on a 390×664 phone, frame time, no page errors.
+4. The rule tests were calibrated against broken rules — first stretch odd, long plain runs allowed, the miss message without the name, no tier ramp, no clean-run bonus, almost every stretch odd, the reset stretch odd — and each turns at least one test red. The pixel check turns red when the patches are drawn 3% off.
+5. Not covered: a real phone in the hand, sound, and whether a stranger finds the tier-3 ones fair; those need a person.
 
 ## How it is built
 
-- Every picture is generated: five places to explore (made with the street plate as the reference), the bag, the torch and the bottle (one green-screen sheet split by `tools/prep_assets.py`), two street plates and two balcony plates (portrait and landscape each), the spider walking, lunging and hanging, and the slipper. The balcony plates were made with the street plate as the reference, so both acts look like the same street. The spider and slipper were made on a flat green screen and keyed by `tools/prep_assets.py`, which also grades the spider for night light.
-- The rules live in `src/explore.js` (the block: places, exits, the locked gate, items, encounters and the next step toward the goal), `src/core.js` (act one) and `src/act2.js` (act two), with no drawing code, so they run in Node. Act one: distance in metres, a pinhole camera, the body as an ellipse, sideways wander and skitters, lunge and recovery. Act two: a pendulum whose thread lengthens, a swing capped to the screen width, slippers that land where you tapped after 0.3 s.
-- Drawing uses a 2D canvas. The walk is the still cut into vertical strips whose outer strips (the legs) lift in turn. Rain, splashes, lamp glow and flicker, fog, lightning, the wet-road reflection and grain are drawn in code; sound is synthesised with WebAudio.
-- Tests: `node --test tests/*.test.cjs` plays whole acts with autopilots (idle, precise, leading, ordinary, sloppy) and checks both sides of the difficulty, and that leading the swing pays. `tools/browser-check.cjs` walks the whole story in a phone-sized browser (scare, items, locked gate, both fights, end card) and then the plain fights path.
-- Fixed views: exploring `?view=x-arcade`, `?view=x-corner`, `?view=x-alley`, `?view=x-yard`, `?view=x-stairs` (add `&look=0.3` to turn); fights `?view=far`, `?view=hero`, `?view=hit`, `?view=lunge`, `?view=won`; act two `?view=a2crawl`, `?view=a2hang`, `?view=a2hit`, `?view=a2lunge`, `?view=a2won`. Hooks: `window.__PLAYTEST__`, `window.__rainSpider`.
+- Every picture is generated: the arcade and street-corner stills, two street plates and two balcony plates (portrait and landscape each), the spider walking, lunging and hanging, the slipper, and five edited copies of the arcade still for the odd things. The spider and slipper were made on a flat green screen and keyed by `tools/prep_assets.py`, which also grades the spider for night light.
+- The rules live in `src/corridor.js` (the arcade loop), `src/core.js` (act one) and `src/act2.js` (act two), with no drawing code, so they run in Node.
+- Drawing uses a 2D canvas. Rain, splashes, lamp glow and flicker, fog, lightning, the wet-road reflection, grain and the code-drawn odd things are drawn in code; sound is synthesised with WebAudio.
+- Fixed views: the arcade `?view=c-first`, `?view=c-plain`, `?view=c-wrong`, and `?view=c-<odd>` for each odd thing (`mirror`, `redtube`, `shutter`, `hang`, `rainup`, `slipper`, `lampblue`, `meterbox`, `eggsac`, `redpaper`, `tactile`, `darkend`, `silk`, `eyes`, `smallspider`; it turns to face it, add `&look=0.5` to choose); fights `?view=far`, `?view=hero`, `?view=hit`, `?view=lunge`, `?view=won`; act two `?view=a2crawl`, `?view=a2hang`, `?view=a2hit`, `?view=a2lunge`, `?view=a2won`. Hooks: `window.__PLAYTEST__`, `window.__rainSpider`.
 
 ## Run locally
 
 ```bash
 python3 -m http.server 8765
 # open http://127.0.0.1:8765/rain-spider/
+node --test tests/*.test.cjs
+NODE_PATH="$(npm root -g)" node tools/browser-check.cjs http://127.0.0.1:8765/rain-spider/ /tmp/rain-spider-check
 ```
 
 ## Who it's for, AI assets
 
-- Who it's for: Anyone curious whether a phone game made from AI pictures can look like a film still; Guangzhou folks will recognise the arcade street and the slipper.
-- AI assets: The five places to explore, the street and balcony plates, the three spider poses, the slipper and the three things to find in `assets/` were generated with Gemini; rain, fog, lights, reflections, effects and sound are code; code written through human–AI collaboration.
+- Who it's for: Anyone curious whether a phone game made from AI pictures can look like a film still; Guangzhou folks will recognise the arcade and the slipper, and have an edge in spotting what is off.
+- AI assets: The arcade and street-corner stills, the street and balcony plates, the three spider poses, the slipper and the five edited arcade stills in `assets/` were generated with Gemini; rain, fog, lights, reflections, the code-drawn odd things, effects and sound are code; code written through human–AI collaboration.
 
 © AliceLJY (GitHub @AliceLJY). Terms are in the repository [`LICENSE`](../LICENSE).

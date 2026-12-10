@@ -98,30 +98,10 @@ for name, src, size, nt in [('plate-tall', 'plate-1.jpeg', (1080, 1920), None), 
         print(name, size)
 (OUT / 'meta.json').write_text(json.dumps(meta, indent=1))
 
-# exploring: one wide still per place, kept large so a phone can pan across it
-for n in ['arcade', 'corner', 'alley', 'yard', 'stairs']:
+# the arcade loop and the street corner: one wide still each, kept large so a phone can pan across it
+# (the alley, courtyard and stairs stills and the three pick-ups belonged to the six-place walk before the arcade loop, 26118df)
+for n in ['arcade', 'corner']:
     p = RAW / ('pano-%s-1.jpeg' % n)
     if p.exists():
         save_plate(p, 'pano-' + n, (2560, 1440), q=74)
         print('pano-' + n)
-
-# the three things to find were made on one green sheet: split it at the empty columns between them
-p = RAW / 'items-1.jpeg'
-if p.exists():
-    fg, a, bg = key_green(p, warm=False)
-    fg = grade(fg, 0.82, 1.05, (1.0, 0.97, 0.9))
-    cols = (a > 0.5).sum(axis=0) > 2
-    runs, start = [], None
-    for x, c in enumerate(list(cols) + [False]):
-        if c and start is None:
-            start = x
-        elif not c and start is not None:
-            runs.append((start, x))
-            start = None
-    runs = sorted(sorted(runs, key=lambda r: r[1] - r[0], reverse=True)[:3])
-    for name, (x0, x1) in zip(['item-bag', 'item-torch', 'item-tincture'], runs):
-        rgb, al = trim(fg[:, x0:x1], a[:, x0:x1])
-        w, h = save_rgba(rgb, al, name, 360 if name == 'item-bag' else 300)
-        meta[name] = dict(w=w, h=h)
-        print(name, w, h)
-    (OUT / 'meta.json').write_text(json.dumps(meta, indent=1))
