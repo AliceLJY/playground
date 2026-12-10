@@ -61,6 +61,27 @@ test('never more than two plain or three odd stretches in a row, and the first o
   }
 });
 
+// a phone held upright shows about a third of the still: from where you stand that is u 0.5 ± 0.165 (written out here, not read from the code)
+const IN_VIEW=a=>Math.abs(K.BY_ID[a].at[0]-0.5)<=0.14;
+
+test('the first three calls only bring odd things you can see on a phone without turning (the start must not need a look round)',()=>{
+  let seen=0;
+  for(const seed of SEEDS){
+    const s=K.create(seed);
+    for(let i=0;i<40&&!s.done;i++){const a=s.seg.anomaly;
+      if(a&&s.count<=3){seen++;assert.ok(IN_VIEW(a),a+' at count '+s.count+' is off to one side');}
+      K.decide(s,a?'back':'forward');}
+  }
+  assert.ok(seen>300,'sample has early odd stretches: '+seen);
+  assert.ok(K.ANOMALIES.some(a=>!IN_VIEW(a.id)),'some odd things do need a look round, later on');
+});
+
+test('a miss off to one side says which side and that you have to turn to see it',()=>{
+  const off=K.ANOMALIES.filter(a=>!IN_VIEW(a.id));
+  for(const a of off){const t=K.wrongText(a.id);assert.match(t,/转过头/,a.id);assert.match(t,a.at[0]<0.5?/左边/:/右边/,a.id);}
+  for(const a of K.ANOMALIES.filter(a=>IN_VIEW(a.id)))assert.doesNotMatch(K.wrongText(a.id),/转过头/,a.id);
+});
+
 test('every odd thing turns up, and within one walk-out none repeats',()=>{
   const seen=new Set();
   for(const seed of SEEDS){

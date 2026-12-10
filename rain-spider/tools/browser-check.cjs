@@ -32,11 +32,11 @@ const results=[];const check=(name,ok,info)=>{results.push({name,ok:!!ok,info});
   await p.evaluate(()=>{const c=document.getElementById('game');const ev=(t,x)=>c.dispatchEvent(new PointerEvent(t,{clientX:x,clientY:400,pointerType:'touch',bubbles:true}));ev('pointerdown',300);ev('pointermove',200);ev('pointermove',100);window.dispatchEvent(new PointerEvent('pointerup',{clientX:100,clientY:400,pointerType:'touch'}));});
   await p.waitForTimeout(100);const l1=(await snap()).look;
   check('3 dragging a finger across the screen turns the view',Math.abs(l1-l0)>0.02,{l0,l1});
-  s=await call('back','tap');said=await p.evaluate(()=>__rainSpider.screenText());
-  check('4 tapping turn-back on a plain stretch is wrong: still at the start, and the screen says nothing had changed',s.count===0&&s.mistakes===1&&/什么都没变/.test(said||''),{s,said});
+  s=await call('back','tap');said=await p.evaluate(()=>__rainSpider.screenText());let big=await p.evaluate(()=>__rainSpider.flash());
+  check('4 tapping turn-back on a plain stretch is wrong: still at the start, a big word says so, and the screen says nothing had changed',s.count===0&&s.mistakes===1&&/什么都没变/.test(said||'')&&/看走眼/.test(big||''),{s,said,big});
   await p.screenshot({path:out+'/3-wrong.png'});
-  s=await call('forward','tap');
-  check('5 tapping the arrow on a plain stretch counts one right call',s.count===1&&s.mistakes===1,s);
+  s=await call('forward','tap');big=await p.evaluate(()=>__rainSpider.flash());
+  check('5 tapping the arrow on a plain stretch counts one right call and shows the stretch number big',s.count===1&&s.mistakes===1&&big==='第 1 段',{s,big});
   // walk on: turn back at anything odd; the first odd one is walked past on purpose to see the reset
   let missed=null,shot=false,guard=0;
   while(guard++<40){s=await snap();if(s.mode!=='corridor')break;
@@ -90,6 +90,17 @@ const results=[];const check=(name,ok,info)=>{results.push({name,ok:!!ok,info});
       const ok=(a.id==='rainup'?up.dir===-1&&up.dy<0:near>=100)&&(!box||outside<40);okAll=okAll&&ok;rows.push({id:a.id,near,all,outside:box?outside:'-',up,ok});
     }
     check('13 each odd thing visibly changes the frame where it is; patches change nothing outside their box (phone, fixed views)',okAll,rows.filter(r=>!r.ok).length?rows.filter(r=>!r.ok):rows.map(r=>r.id+':'+(r.up?'dy'+r.up.dy:r.near)+(r.outside!=='-'?'/out'+r.outside:'')));
+    await v.close();}
+
+  // the start must not need a look round: on a phone, from where you stand, everything the first three calls can bring shows up
+  {const v=await b.newPage({viewport:{width:390,height:664},deviceScaleFactor:1});
+    const grab=async q=>{await v.goto(base+q);await v.waitForFunction(()=>window.__PLAYTEST__&&window.__PLAYTEST__.ready,null,{polling:100});await v.waitForTimeout(700);
+      return v.evaluate(()=>{const c=document.getElementById('game'),d=c.getContext('2d').getImageData(0,0,c.width,c.height).data;return {w:c.width,d:Array.from(d),bk:__rainSpider.backButton()};});};
+    const A=await grab('?view=c-plain&look=0.5');const early=await p.evaluate(()=>SpiderCorridor.ANOMALIES.filter(a=>a.tier<=2).map(a=>a.id));const rows=[];
+    for(const id of early){const B=await grab('?view=c-'+id+'&look=0.5');let n=0;
+      for(let y=70;y<A.bk.y0-4;y++)for(let x=0;x<A.w;x++){const i=(y*A.w+x)*4;if(Math.max(Math.abs(A.d[i]-B.d[i]),Math.abs(A.d[i+1]-B.d[i+1]),Math.abs(A.d[i+2]-B.d[i+2]))>40)n++;}
+      rows.push({id,n});}
+    check('13c on a phone without turning, every odd thing the first three calls can bring changes at least 150 px in view',rows.every(r=>r.n>=150),rows);
     await v.close();}
 
   // on a phone, a foldable and a desktop, every odd thing sits on screen, clear of the title band, the turn-back button and the arrow
