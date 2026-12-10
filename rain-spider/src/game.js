@@ -378,7 +378,8 @@ PLATES.roofTall={src:'assets/roof-tall.webp',w:1080,h:1920,pole:0.283,span:[0.07
 PLATES.roofWide={src:'assets/roof-wide.webp',w:1920,h:1080,pole:0.243,span:[0.09,0.91],glow:[0.43,0.42],street:[0.8,0.99],lamps:[[0.75,0.475,0.45,'warm',true]]};
 const CLOTHS=['vest','sheet','trousers','towel','shirt','jacket'];
 const GHOST=Q.get('ghost')!=='0';     // ?ghost=0 hides what shows through the cloth (for checks only)
-let st3=null,cloths=[],act2Stats=null,pend3=null,sil=null,decoyImg={};
+const LIFT=Q.get('lift')!=='0';       // ?lift=0 keeps its legs down mid-twitch (for checks only)
+let st3=null,cloths=[],act2Stats=null,pend3=null,shCan=null,shG=null;
 function layout3(){
   const plate=W/H>0.8?PLATES.roofWide:PLATES.roofTall,img=IMG[plate===PLATES.roofWide?'roofWide':'roofTall'];
   const s=Math.max(W/plate.w,H/plate.h),pw=plate.w*s,ph=plate.h*s;
@@ -412,14 +413,15 @@ function toAct3(){
   switching=true;act2Stats={t:st2.t,throws:st2.throws,hits:st2.hits};
   const card=$('actcard');card.querySelector('h1').textContent='第三幕 · 天台';card.querySelector('p').textContent='它还没走。它爬上了天台，躲在晾着的衫后面。';card.classList.remove('hidden');
   setTimeout(()=>{startAct3(st2.lives);},1300);
-  setTimeout(()=>{card.classList.add('hidden');switching=false;say3('衫后面透着光。哪件衫后面的影子不对，就往哪件扔。',4);},2700);
+  setTimeout(()=>{card.classList.add('hidden');switching=false;say3(RULE3,5.5);},2700);
 }
-function startFromAct3(){ensureAudio();explore=false;story=false;cor=null;rainDir=1;act1Stats=null;act2Stats=null;state=null;st2=null;started=true;startAct3();$('cover').classList.add('hidden');$('end').classList.add('hidden');}
+function startFromAct3(){ensureAudio();explore=false;story=false;cor=null;rainDir=1;act1Stats=null;act2Stats=null;state=null;st2=null;started=true;startAct3();say3(RULE3,5.5);$('cover').classList.add('hidden');$('end').classList.add('hidden');}
+const RULE3='衫后面透着光，影子个个都像长了腿。风一吹，整件衫连影子一起晃；哪件后面的腿自己动了一下，就往哪件扔。';
 let msg3=null;function say3(text,dur){msg3={text,t:0,dur:dur||3};}
 function sway(c,t,i){
-  // the still piece is the one it clings to in the last rounds: the wind does not move it
-  const still=st3&&st3.still===i&&st3.phase==='hide',gust=0.75+0.25*Math.sin(t*0.45);
-  return (still?0.04:1)*gust+c.kick*2.2;
+  // the wind moves every piece the same way, and what is behind it moves with it
+  const gust=0.75+0.25*Math.sin(t*0.45);
+  return gust+c.kick*2.2;
 }
 function drawAct3(t){
   if(!cloths.length)return;
@@ -440,17 +442,12 @@ function drawAct3(t){
     lctx.fillStyle=g;lctx.fillRect(c.x-c.sw/2,c.top,c.sw,c.ch);
     // what stands behind it shows through
     const sh=st3.phase==='hide'||st3.phase==='lunge'?st3.shadows[i]:null;
-    if(GHOST&&sh){const img=sh==='spider'?sil:decoyImg[sh],sw=c.cw*(sh==='spider'?1.3:0.75),shh=sw*img.height/img.width,mx=A*0.5*Math.sin(t*c.freq+c.phase+1.2);
-      lctx.globalAlpha=(sh==='spider'?0.5:0.46)*dim;lctx.drawImage(img,c.x-sw/2+mx,c.top+c.ch*(sh==='spider'?0.56:0.6)-shh/2,sw,shh);lctx.globalAlpha=1;}
+    if(GHOST&&sh){const img=shadowShape(sh,i),sw=c.cw*(sh==='spider'?1.15:1.05),mx=A*0.5*Math.sin(t*c.freq+c.phase+1.2);
+      lctx.globalAlpha=0.5*dim;lctx.imageSmoothingQuality='high';lctx.drawImage(img,c.x-sw/2+mx,c.top+c.ch*0.56-sw/2,sw,sw);lctx.globalAlpha=1;}
     if(c.flash>0){lctx.fillStyle='rgba(255,240,210,'+(c.flash*0.5).toFixed(3)+')';lctx.fillRect(c.x-c.sw/2,c.top,c.sw,c.ch);}
     lctx.restore();
   });
   ctx.drawImage(layer,0,0,W,H);
-  // the last rounds: a few leg tips under the hem of the still piece
-  if(GHOST&&st3.phase==='hide'&&st3.still>=0){const c=cloths[st3.still];if(c){ctx.save();ctx.strokeStyle='rgba(30,22,16,0.85)';ctx.lineCap='round';ctx.lineWidth=Math.max(1.2,c.cw*0.025);
-    for(let k=0;k<4;k++){const lx=c.x+c.cw*(-0.3+k*0.2),tw=Math.sin(t*5+k*1.9)*c.cw*0.012,y0=c.top+c.ch-2;
-      ctx.beginPath();ctx.moveTo(lx,y0);ctx.quadraticCurveTo(lx+(k<2?-1:1)*c.cw*0.05+tw,y0+c.ch*0.05,lx+(k<2?-1:1)*c.cw*0.07+tw,y0+c.ch*0.085);ctx.stroke();}
-    ctx.restore();}}
   // it bursts out of its piece at you
   if(st3.phase==='lunge'||st3.phase==='lost'){
     const c=cloths[st3.at]||cloths[0],L=IMG.lunge,lar=L.width/L.height,k=st3.phase==='lost'?1:smooth(0,0.3,st3.phaseT);
@@ -474,7 +471,9 @@ function handleEvents3(){
     else if(e.type==='miss'){if(c){c.kick=0.6;fx.falling.push({x:c.x,y:c.top+c.ch*0.55,vx:(vfxRand()*2-1)*40,vy:-60,rot:vfxRand()*6.283,len:c.cw*0.45,t:0});fx.words.push({text:'扑空',x:c.x,y:c.top+c.ch*0.4,t:0,size:20,col:'#d9cbb5'});}
       sound('thud');say3('不是这件。它被惊动了，换了一件躲。',2.4);}
     else if(e.type==='move'){sound('skitter');fx.bolt=Math.max(fx.bolt,0.25);}
-    else if(e.type==='lunge'){sound('hiss');if(c)c.kick=1.4;}
+    else if(e.type==='lunge'){sound('hiss');if(c)c.kick=1.4;
+      // say what was missed, like the arcade does: which piece, and how often its legs moved
+      say3('它躲在左边数第 '+(e.i+1)+' 件后面，腿自己动过 '+st3.twitches+' 下。风吹是整件一起晃，腿自己会动的才是它。',3.4);}
     else if(e.type==='bite'){fx.red=1;fx.shake=18;vibrate([40,30,60]);sound('bite');}
     else if(e.type==='won'){sound('win');}
     else if(e.type==='lost'){fx.red=1.2;}
@@ -498,30 +497,63 @@ function drawHud3(){
     ctx.fillStyle='rgba(10,8,6,0.72)';ctx.beginPath();ctx.roundRect(W/2-maxW/2-10,y0,maxW+20,bh,12);ctx.fill();ctx.fillStyle='rgba(255,236,206,0.96)';lines.forEach((l,i)=>ctx.fillText(l,W/2,y0+8+lh/2+i*lh));ctx.restore();}
   ctx.textBaseline='alphabetic';
 }
-function buildSilhouettes(){
-  // the spider as a soft black shape: the walking sprite filled black, shrunk and blown up again to blur it
-  const sp=IMG.spider,c=document.createElement('canvas');c.width=sp.width;c.height=sp.height;const g=c.getContext('2d');
-  g.drawImage(sp,0,0);g.globalCompositeOperation='source-in';g.fillStyle='#000';g.fillRect(0,0,c.width,c.height);
-  // blur by shrinking in two smooth steps and growing back, so the edge is soft rather than blocky
-  const shrink=(src,f)=>{const t=document.createElement('canvas');t.width=Math.max(1,Math.round(src.width/f));t.height=Math.max(1,Math.round(src.height/f));const tg=t.getContext('2d');tg.imageSmoothingQuality='high';tg.drawImage(src,0,0,t.width,t.height);return t;};
-  const blur=(src,f)=>{const a=shrink(shrink(src,Math.sqrt(f)),Math.sqrt(f));const o=document.createElement('canvas');o.width=src.width;o.height=src.height;const og=o.getContext('2d');og.imageSmoothingQuality='high';og.drawImage(shrink(a,0.5),0,0,o.width,o.height);return o;};
-  sil=blur(c,14);
-  // everyday things behind a sheet: a hanger, a potted plant, a bucket, a broom leaning on the pole stand
-  const shapes={
-    hanger:g=>{g.lineWidth=22;g.beginPath();g.arc(128,40,14,Math.PI,Math.PI*2.2);g.moveTo(128,54);g.lineTo(28,150);g.lineTo(228,150);g.closePath();g.stroke();},
-    pot:g=>{g.beginPath();g.moveTo(80,150);g.lineTo(176,150);g.lineTo(160,230);g.lineTo(96,230);g.closePath();g.fill();for(let k=0;k<7;k++){g.beginPath();g.ellipse(128+(k-3)*22,110-Math.abs(k-3)*8,16,48,(k-3)*0.3,0,6.283);g.fill();}},
-    bucket:g=>{g.beginPath();g.moveTo(70,110);g.lineTo(186,110);g.lineTo(170,230);g.lineTo(86,230);g.closePath();g.fill();g.lineWidth=8;g.beginPath();g.arc(128,110,58,Math.PI,0);g.stroke();},
-    broom:g=>{g.lineWidth=24;g.beginPath();g.moveTo(150,10);g.lineTo(118,170);g.stroke();g.beginPath();g.moveTo(118,160);g.lineTo(70,240);g.lineTo(170,240);g.closePath();g.fill();}
-  };
-  for(const [k,f] of Object.entries(shapes)){const d=document.createElement('canvas');d.width=256;d.height=256;const dg=d.getContext('2d');dg.fillStyle=dg.strokeStyle='#000';dg.lineCap='round';f(dg);decoyImg[k]=blur(d,10);}
+// What shows through the cloth is drawn small and blown up, so it comes out soft like a shadow on cloth. Every shape is
+// leggy: its own (legs spread, or pulled in once it curls up in the last rounds) and three things on a Guangzhou rooftop
+// that throw leg-like shadows: a spider plant (吊兰), a sock rack with its pegs (八爪晾袜架), a broken umbrella (破伞骨).
+// Shapes are drawn in a 100 x 100 box; a twitch lifts one of its eight legs and puts it down again.
+const SHRES=34;
+function shadowShape(kind,i){
+  if(!shCan){shCan=document.createElement('canvas');shCan.width=shCan.height=SHRES;shG=shCan.getContext('2d');}
+  const g=shG;g.setTransform(1,0,0,1,0,0);g.clearRect(0,0,SHRES,SHRES);g.setTransform(SHRES/100,0,0,SHRES/100,0,0);
+  g.fillStyle=g.strokeStyle='#000';g.lineCap=g.lineJoin='round';
+  if(kind==='spider'){
+    // legs spread wide in the first round, half drawn in once every piece has a shadow, pulled in at the end
+    const tell=A3.tell(st3),curled=tell==='curled',k=tell==='few'?1:tell==='all'?0.78:0.62,tw=LIFT&&st3.twitch&&st3.phase==='hide'?st3.twitch:null;
+    const lift=tw?Math.sin(Math.PI*clamp((st3.t-tw.t)/A3.CFG.twitchDur,0,1)):0;
+    g.beginPath();g.ellipse(50,curled?56:59,curled?12:11,curled?14:14,0,0,6.283);g.fill();
+    g.beginPath();g.ellipse(50,curled?43:42,curled?10:8.5,curled?9:8,0,0,6.283);g.fill();
+    const ang=[-58,-22,14,48],len=[44,48,46,40];g.lineWidth=curled?6.5:5;
+    for(let side=-1;side<=1;side+=2)for(let j=0;j<4;j++){
+      const up=tw&&tw.leg===(side<0?0:4)+j?lift:0,a=(ang[j]-up*30)*Math.PI/180,L=len[j]*k,bx=50+side*6,by=42+j*2.5;
+      g.beginPath();g.moveTo(bx,by);
+      g.lineTo(bx+side*Math.cos(a)*L*0.5,by+Math.sin(a)*L*0.5-11*k-up*6);
+      g.lineTo(bx+side*Math.cos(a)*L*(curled?0.8:1),by+Math.sin(a)*L+5+2*(1-k)-up*8);g.stroke();}
+  }else if(kind==='plant'){
+    // a spider plant in a hanging basket: cords up to the hook, long leaves arching out and drooping, two runners
+    g.lineWidth=2.5;g.beginPath();for(const x of [38,50,62]){g.moveTo(x,40);g.lineTo(50,10);}g.stroke();
+    g.beginPath();g.ellipse(50,42,13,8,0,0,Math.PI);g.closePath();g.fill();g.lineWidth=4.5;
+    for(let k=0;k<10;k++){const d=-1+2*k/9+(((k*37+i*11)%7)-3)*0.02,r=32+((k*13)%3)*6,droop=1-Math.abs(d);
+      g.beginPath();g.moveTo(50,40);g.quadraticCurveTo(50+d*r*0.6,28-droop*6,50+d*r,46+droop*22+((k*5)%3)*3);g.stroke();}
+    g.lineWidth=2.5;g.beginPath();g.moveTo(46,46);g.quadraticCurveTo(36,66,30,84);g.moveTo(55,46);g.quadraticCurveTo(64,70,70,90);g.stroke();
+    g.lineWidth=3.5;for(const [x,y] of [[30,84],[70,90]]){g.beginPath();g.moveTo(x-7,y-3);g.lineTo(x,y);g.lineTo(x+7,y-4);g.moveTo(x,y);g.lineTo(x+1,y+7);g.stroke();}
+  }else if(kind==='rack'){
+    // a round sock rack hung from the stand: hook, ring, pegs on short cords, a sock or two
+    g.lineWidth=4;g.beginPath();g.arc(50,10,5,Math.PI,Math.PI*2.4);g.moveTo(50,15);g.lineTo(50,30);g.stroke();
+    g.lineWidth=4.5;g.beginPath();g.ellipse(50,32,34,8,0,0,6.283);g.stroke();
+    for(let k=0;k<8;k++){const th=k/8*6.283+0.2,x=50+34*Math.cos(th),y=32+8*Math.sin(th),ex=50+(x-50)*1.18,ey=y+26+((k*5)%3)*4;
+      g.lineWidth=3.5;g.beginPath();g.moveTo(x,y);g.lineTo(ex,ey);g.stroke();g.fillRect(ex-3,ey,6,9);
+      if(k===2||k===5){g.beginPath();g.moveTo(ex-4,ey+8);g.lineTo(ex+4,ey+8);g.lineTo(ex+5,ey+28);g.lineTo(ex+13,ey+33);g.lineTo(ex+11,ey+39);g.lineTo(ex-4,ey+33);g.closePath();g.fill();}}
+  }else if(kind==='brolly'){
+    // a broken umbrella hung upside down by its handle: bare ribs splayed out, a few rags of cloth left on them
+    g.lineWidth=4.5;g.beginPath();g.arc(56,10,6,Math.PI,Math.PI*2.1);g.moveTo(50,10);g.lineTo(50,30);g.stroke();
+    const tips=[];
+    for(let k=0;k<8;k++){const a=(200+k*20+((k*7)%5-2)*3)*Math.PI/180,bent=k===2||k===6;
+      const mx=50+Math.cos(a)*22,my=30-Math.sin(a)*14,tx=50+Math.cos(a)*44,ty=30-Math.sin(a)*30+(bent?14:4);tips.push([tx,ty]);
+      g.lineWidth=4;g.beginPath();g.moveTo(50,30);g.quadraticCurveTo(mx,my,tx,ty);g.stroke();}
+    for(const k of [0,3,4]){const a=tips[k],b=tips[k+1];g.beginPath();g.moveTo(50,30);g.lineTo(a[0],a[1]);g.lineTo((a[0]+b[0])/2,(a[1]+b[1])/2-4);g.closePath();g.fill();}
+  }
+  return shCan;
 }
 function setupView3(name){
   startAct3(3,7);
   const run=(pred,maxT)=>{let n=0;while(!pred()&&n<maxT*60){A3.step(st3,1/60);handleEvents3();advanceFx(1/60);n++;}};
   const findTo=r=>{let guard=0;while(st3.round<r&&guard++<20){run(()=>st3.phase==='hide',5);A3.throwAt(st3,st3.at);run(()=>st3.phase!=='hide'||st3.round>=r,2);}run(()=>st3.phase==='hide',5);};
-  if(name==='a3shadow'){findTo(0);run(()=>st3.phaseT>1,3);}
-  else if(name==='a3legs'){findTo(2);run(()=>st3.phaseT>1,3);}
-  else if(name==='a3still'){findTo(4);run(()=>st3.phaseT>1,3);}
+  // the three stages, each frozen between two twitches; and a curled one frozen with a leg up mid-twitch
+  const calm=()=>run(()=>st3.phaseT>1&&!st3.twitch,3);
+  if(name==='a3few'){findTo(0);calm();}
+  else if(name==='a3all'){findTo(1);calm();}
+  else if(name==='a3curled'){findTo(3);calm();}
+  else if(name==='a3twitch'){findTo(3);run(()=>st3.twitch&&st3.t-st3.twitch.t>=A3.CFG.twitchDur/2,5);}
   else if(name==='a3hit'){findTo(0);run(()=>st3.phaseT>0.8,3);A3.throwAt(st3,st3.at);run(()=>st3.hits>0,1);run(()=>st3.phaseT>0.05,1);hitstop=0;}
   else if(name==='a3lunge'){findTo(0);run(()=>st3.phase==='lunge'&&st3.phaseT>0.3,10);}
   else if(name==='a3won'){findTo(5);A3.throwAt(st3,st3.at);run(()=>st3.phase==='won',2);}
@@ -834,7 +866,7 @@ function endGame(){
   const tot={t:0,throws:0,hits:0};for(const a of [a1,a2,a3])if(a){tot.t+=a.t;tot.throws+=a.throws;tot.hits+=a.hits;}
   const won=act===3&&st3.phase==='won',acc=tot.throws?Math.round(100*tot.hits/tot.throws):0;
   $('endTitle').textContent=won?'揪出来了':'被它扑倒了';
-  $('endLine').textContent=won?'它从天台边上跳了下去，一路逃进了雾里。这条街安全了。':act===3?'先看清哪件衫后面的影子不对，再扔。':act===2?'它荡过来之前，先算好它会荡到哪儿。':'下次趁它还在雾里，就先砸它。';
+  $('endLine').textContent=won?'它从天台边上跳了下去，一路逃进了雾里。这条街安全了。':act===3?'盯住影子：风吹是整件一起晃，腿自己动一下的才是它。':act===2?'它荡过来之前，先算好它会荡到哪儿。':'下次趁它还在雾里，就先砸它。';
   $('endStats').textContent='用时 '+tot.t.toFixed(1)+' 秒 · 扔了 '+tot.throws+' 只拖鞋 · 砸中 '+acc+'%'+(story&&cor?' · 廊下看走眼 '+cor.mistakes+' 次':'')+(act===3?' · 天台扑空 '+st3.misses+' 次':'');
   $('again2').hidden=act<2;$('again3').hidden=act!==3;
   setTimeout(()=>$('end').classList.remove('hidden'),won?400:500);
@@ -938,7 +970,7 @@ async function boot(){
   try{ODD=await (await fetch('assets/odd.json')).json();}catch(e){ODD={};}
   const extra=[['pano-arcade',ARCADE.src]].concat(Object.keys(ODD).map(n=>['odd-'+n,'assets/odd-'+n+'.webp']));
   const imgs=await Promise.all(extra.map(e=>load(e[1])));extra.forEach((e,i)=>{IMG[e[0]]=imgs[i];});
-  buildStatic();buildSilhouettes();layout();
+  buildStatic();layout();
   newGame(1);
   window.addEventListener('resize',layout);
   canvas.addEventListener('pointerdown',onPointer,{passive:false});

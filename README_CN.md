@@ -21,7 +21,7 @@
 | [药性配对](herb-match/) · [玩](https://aliceljy.github.io/playground/herb-match/) | 药材从药柜上落下，赶在落地前分进寒、凉、温、热四个药篓；分错了药签翻面讲为什么。只为认识四气，不是医疗建议 | 二维画布，代码画的扁平药材，合成音效，触屏与鼠标，竖屏横屏都行 |
 | [药研悬案局](https://github.com/AliceLJY/drug-mystery-desk) · [玩](https://aliceljy.github.io/drug-mystery-desk/) | 七宗临床试验悬案：读证物、连线索、击破证词，证据链完整才能结案。案件纯属虚构。独立仓作品，这里只放入口 | React 单文件版，进度存浏览器本地，手机电脑都行 |
 | [骑楼雨夜](qilou-rain/) · [玩](https://aliceljy.github.io/playground/qilou-rain/) | 雨夜的西关骑楼街，三个沙井盖被顶开，巨型蟑螂涌上来：第一人称，远的用杀虫喷雾，贴脸用凉拖，逐个盖回井盖后赶末班渡轮；爬的、飞的、带壳的三种蟑螂各有预警 | Three.js 纯代码第一人称，没有图片、模型和音频，霓虹倒影与雨，键鼠与触屏，单文件离线可玩 |
-| [巨虫围城 · 雨夜](rain-spider/) · [玩](https://aliceljy.github.io/playground/rain-spider/) | 雨夜的骑楼廊下走不完：同一段路一遍遍走，哪里不对就回头，没有就往前，连对六段到街口；再用拖鞋把雾里爬来的巨型白额高脚蛛砸回去，第二幕它吊着蛛丝荡下来，要算提前量；第三幕它躲在天台晾的衫后面，看哪件衫的影子不对 | 二维画布，画面全由 Gemini 出图（五处异常是局部改图后只剪下改动的那块），雨雾灯光、十处异常和声音是代码，触屏与键鼠 |
+| [巨虫围城 · 雨夜](rain-spider/) · [玩](https://aliceljy.github.io/playground/rain-spider/) | 雨夜的骑楼廊下走不完：同一段路一遍遍走，哪里不对就回头，没有就往前，连对六段到街口；再用拖鞋把雾里爬来的巨型白额高脚蛛砸回去，第二幕它吊着蛛丝荡下来，要算提前量；第三幕它躲在天台晾的衫后面，衫上透出的影子个个像长了腿，要盯出哪件后面的腿自己动了一下 | 二维画布，画面全由 Gemini 出图（五处异常是局部改图后只剪下改动的那块），雨雾灯光、十处异常和声音是代码，触屏与键鼠 |
 | [骑楼擂台](qilou-brawl/) · [玩](https://aliceljy.github.io/playground/qilou-brawl/) | 黄昏的西关骑楼街，粤剧武生从街口一路打上醒狮擂台：早茶阿婆、包租公、醒狮头，拳脚连段、翻滚格挡、锣鼓二阶段 | PINOC 一张图生成的高斯泼溅角色 + PlayCanvas，程序化街景与合成锣鼓，键鼠与触屏 |
 | [深夜杂货店](diorama-walk/) · [玩](https://aliceljy.github.io/playground/diorama-walk/) | 雨夜街角的一块微缩模型，放大就走进那家还亮着灯的老杂货店值夜班；有惊吓，照着《夜班须知》撑到出店 | Three.js 方块灰盒，程序合成的方位音效，键鼠与触屏，单文件离线可玩 |
 | [灯影守夜](shadow-gong/) · [玩](https://aliceljy.github.io/playground/shadow-gong/) | 散场后的皮影戏幕上举锣守灯：看兵器透光一亮就格挡，卡准了锣声一响、时间慢半拍，攒满架势再处决 | Three.js 2.5D，主角是 Google Flow 视频抠出的皮影精灵（?rig=1 换回代码版），程序化对手与合成音效，键鼠与触屏，单文件离线可玩 |

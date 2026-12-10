@@ -116,19 +116,23 @@ const results=[];const check=(name,ok,info)=>{results.push({name,ok:!!ok,info});
     check('13c on a phone without turning, every odd thing the first three calls can bring changes at least 150 px in view',rows.every(r=>r.n>=150),rows);
     await v.close();}
 
-  // the rooftop tells really show on a phone: what shows through the cloth, drawn vs hidden (?ghost=0), inside each piece
+  // the rooftop on a phone: every shadow looks leggy, and the one tell, a twitch of its legs, really shows.
+  // What shows through the cloth is compared drawn vs hidden (?ghost=0), and a twitch with its leg up vs down (?lift=0).
   {const v=await b.newPage({viewport:{width:390,height:664},deviceScaleFactor:1});
     const grab=async q=>{await v.goto(base+q);await v.waitForFunction(()=>window.__PLAYTEST__&&window.__PLAYTEST__.ready,null,{polling:100});await v.waitForTimeout(500);
-      return v.evaluate(()=>{const c=document.getElementById('game'),d=c.getContext('2d').getImageData(0,0,c.width,c.height).data;return {w:c.width,d:Array.from(d),cl:__rainSpider.cloths(),at:__rainSpider.st3.at,still:__rainSpider.st3.still};});};
+      return v.evaluate(()=>{const c=document.getElementById('game'),d=c.getContext('2d').getImageData(0,0,c.width,c.height).data;return {w:c.width,d:Array.from(d),cl:__rainSpider.cloths(),at:__rainSpider.st3.at,sh:__rainSpider.st3.shadows.slice()};});};
     const count=(A,B,x0,y0,x1,y1)=>{let n=0;for(let y=Math.max(0,Math.round(y0));y<Math.round(y1);y++)for(let x=Math.max(0,Math.round(x0));x<Math.min(A.w,Math.round(x1));x++){const i=(y*A.w+x)*4;if(Math.max(Math.abs(A.d[i]-B.d[i]),Math.abs(A.d[i+1]-B.d[i+1]),Math.abs(A.d[i+2]-B.d[i+2]))>25)n++;}return n;};
+    const per=(A,B)=>A.cl.map((c,i)=>({i,hide:i===A.at,sh:A.sh[i],inside:count(A,B,c.x-c.sw/2,c.top,c.x+c.sw/2,c.top+c.h*1.1)}));
     const rows={};
-    for(const view of ['a3shadow','a3legs','a3still']){const A=await grab('?view='+view),B=await grab('?view='+view+'&ghost=0');
-      rows[view]=A.cl.map((c,i)=>({i,hide:i===A.at,inside:count(A,B,c.x-c.sw/2,c.top,c.x+c.sw/2,c.top+c.h),below:count(A,B,c.x-c.sw/2,c.top+c.h,c.x+c.sw/2,c.top+c.h*1.15)}));}
-    const hid=v=>rows[v].find(r=>r.hide),others=v=>rows[v].filter(r=>!r.hide);
-    const ok=hid('a3shadow').inside>=300&&others('a3shadow').every(r=>r.inside<20)
-      &&hid('a3legs').inside>=200&&others('a3legs').filter(r=>r.inside>=200).length>=2
-      &&others('a3still').every(r=>r.inside<20)&&hid('a3still').inside<60&&hid('a3still').below>=25;
-    check('13d on a phone the rooftop tells show: its shadow alone in the first rounds, decoy shadows beside it later, then only leg tips under the hem',ok,rows);
+    for(const view of ['a3few','a3all','a3curled'])rows[view]=per(await grab('?view='+view),await grab('?view='+view+'&ghost=0'));
+    const hid=v=>rows[v].find(r=>r.hide),others=v=>rows[v].filter(r=>!r.hide),med=a=>a.slice().sort((x,y)=>x-y)[Math.floor(a.length/2)];
+    const fewDecoys=others('a3few').filter(r=>r.inside>=150).length,fewBlank=others('a3few').filter(r=>r.inside<20).length;
+    const ok=hid('a3few').inside>=200&&fewDecoys>=1&&fewDecoys<=2&&fewDecoys+fewBlank===others('a3few').length
+      &&rows.a3all.every(r=>r.inside>=150)
+      &&rows.a3curled.every(r=>r.inside>=120)&&hid('a3curled').inside<=1.5*med(others('a3curled').map(r=>r.inside))&&hid('a3curled').inside>=0.6*med(others('a3curled').map(r=>r.inside));
+    check('13d on a phone the rooftop shadows all look leggy: one or two beside it in the first round, one behind every piece later, and curled up its shadow is about the size of the others (not the biggest, not the smallest by far)',ok,rows);
+    const tw=per(await grab('?view=a3twitch'),await grab('?view=a3twitch&lift=0'));
+    check('13e on a phone a twitch shows: mid-twitch only its piece changes, by at least 60 px',tw.find(r=>r.hide).inside>=60&&tw.filter(r=>!r.hide).every(r=>r.inside<5),tw);
     await v.close();}
 
   // on a phone, a foldable and a desktop, every odd thing sits on screen, clear of the title band, the turn-back button and the arrow
