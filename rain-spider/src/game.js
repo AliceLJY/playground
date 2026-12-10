@@ -394,7 +394,7 @@ function lookRange(){const half=W/2/pano.pw;return half>=0.5?[0.5,0.5]:[half,1-h
 function clampLook(u){const r=lookRange();return clamp(u,r[0],r[1]);}
 function panoX(){return W/2-look*pano.pw;}
 function spot(u,v){return {x:panoX()+u*pano.pw,y:pano.oy+v*pano.ph};}
-function exitLabel(to){const locked=EX.exits(ex).find(e=>e.to===to).locked;return EX.NODES[to].name+(locked?' · 铁闸锁着':'');}
+function exitLabel(to){const locked=EX.exits(ex).find(e=>e.to===to).locked;return EX.NODES[to].name+(locked?' · 铁闸锁着':'')+(to==='alley'&&ex.flags.scared&&!ex.items.bag?' · 鞋摊':'');}
 function hotspots(){
   const pn=PANOS[ex.node],out=[];
   for(const [to,uv] of Object.entries(pn.exits)){const p=spot(uv[0],uv[1]);out.push({kind:'exit',id:to,x:p.x,y:p.y,label:exitLabel(to)});}
@@ -471,7 +471,7 @@ function stepExplore(dt){
   // a sound from the direction to go, written on screen too so it works with the sound off
   hintT-=dt;
   if(hintT<=0&&!trans&&!switching){
-    hintT=9+vfxRand()*5;const hop=EX.nextHop(ex);
+    hintT=9+vfxRand()*5;const hop=EX.goal(ex)==='alley'?null:EX.nextHop(ex);
     if(hop&&PANOS[ex.node].exits[hop]){
       const p=spot(...PANOS[ex.node].exits[hop]),dx=clamp((p.x-W/2)/(W/2),-1,1);
       sound('skitter',null,dx);
@@ -556,8 +556,9 @@ function drawExploreHud(){
   for(const [a,list] of Object.entries(EX.EXITS))for(const e of list){if(a>e.to)continue;const p=pt(a),q=pt(e.to);ctx.beginPath();ctx.moveTo(p[0],p[1]);ctx.lineTo(q[0],q[1]);ctx.stroke();}
   for(const n of Object.keys(MAP)){const p=pt(n),cur=n===ex.node,seen=ex.visited.includes(n);ctx.fillStyle=cur?'#ffb25a':seen?'rgba(255,230,190,0.8)':'rgba(255,230,190,0.25)';ctx.beginPath();ctx.arc(p[0],p[1],cur?5:3.5,0,6.283);ctx.fill();}
   // message and first-time hint
-  const line=msg?msg.text:(firstHint>0?(W>H?'移动鼠标看四周 · 点箭头或按 W 前进 · S 后退 · 点亮光处捡东西':'手指拖动看四周 · 点地上的箭头往前走'):null);
-  if(line){const a=msg?clamp(Math.min(msg.t*4,(msg.dur-msg.t)*2),0,1):0.8;ctx.save();ctx.globalAlpha=a;ctx.font='15px -apple-system,"PingFang SC","Noto Sans SC",sans-serif';
+  const gd=EX.guide(ex);
+  const line=msg?msg.text:gd?gd:(firstHint>0?(W>H?'移动鼠标看四周 · 点箭头或按 W 前进 · S 后退 · 点亮光处捡东西':'手指拖动看四周 · 点地上的箭头往前走'):null);
+  if(line){const a=msg?clamp(Math.min(msg.t*4,(msg.dur-msg.t)*2),0,1):gd?0.92:0.8;ctx.save();ctx.globalAlpha=a;ctx.font='15px -apple-system,"PingFang SC","Noto Sans SC",sans-serif';
     const maxW=Math.min(W-40,520),lines=wrap(line,maxW);const lh=22,bh=lines.length*lh+16,y0=my-14-bh;
     ctx.fillStyle='rgba(10,8,6,0.72)';ctx.beginPath();ctx.roundRect(W/2-maxW/2-10,y0,maxW+20,bh,12);ctx.fill();
     ctx.fillStyle='rgba(255,236,206,0.96)';ctx.textAlign='center';lines.forEach((l,i)=>ctx.fillText(l,W/2,y0+8+lh/2+i*lh));ctx.restore();}
@@ -786,7 +787,7 @@ window.__PLAYTEST__={ready:false,
   setSeed:n=>{newGame(n);},
   step:ms=>{const n=Math.round(ms/1000*60);for(let i=0;i<n;i++){if(act===2){A2.step(st2,1/60);handleEvents2();}else{C.step(state,1/60);handleEvents();}}return window.__PLAYTEST__.snapshot();}
 };
-window.__rainSpider={get ex(){return ex;},get explore(){return explore;},hotspots:()=>explore&&ex?hotspots().map(h=>({kind:h.kind,id:h.id,x:Math.round(h.x),y:Math.round(h.y),h:h.h?Math.round(h.h):0})):[],
+window.__rainSpider={screenText:()=>explore&&ex?(msg?msg.text:EX.guide(ex)||null):null,get ex(){return ex;},get explore(){return explore;},hotspots:()=>explore&&ex?hotspots().map(h=>({kind:h.kind,id:h.id,x:Math.round(h.x),y:Math.round(h.y),h:h.h?Math.round(h.h):0})):[],
   lookAt:u=>{mouseLook=false;look=clampLook(u);return look;},
   face:id=>{const pn=PANOS[ex.node],uv=pn.exits[id]||pn.items[id]||pn.clues[id];if(uv){mouseLook=false;keyLook=0;look=clampLook(uv[0]);}return look;},get state(){return state;},get st2(){return st2;},get act(){return act;},get switching(){return switching;},get view(){return view;},get plate(){return P;},get stage(){return stage;},
   spiderScreen:()=>{if(act===2){const b=A2.body(st2),c=toScreen(b.bx,b.by);return {bx:c.x,by:c.y,rx:b.rx*stage.h,ry:b.ry*stage.h,tilt:b.tilt};}return C.spiderScreen(state);},throwOrigin};

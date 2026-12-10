@@ -98,11 +98,23 @@ function objective(s){
   if(s.flags.act2Won)return '这条街安全了';
   if(s.flags.act1Won)return '上二楼阳台';
   if(s.items.bag)return '带着拖鞋去街口';
-  return s.flags.scared?'找点能扔的东西':'四处看看，雾里有东西';
+  return s.flags.scared?'去横巷鞋摊找拖鞋':'四处看看，雾里有东西';
+}
+// a standing instruction for wherever the player is, once they know what they need; stays on screen until done
+const GUIDE={
+  needBag:{corner:'手里没东西可扔。回骑楼廊下，再往里走到横巷，鞋摊那儿有拖鞋。',arcade:'横巷在廊子里头，往前走，鞋摊在那儿。',alley:'鞋摊就在这儿，找找那袋拖鞋。',yard:'鞋摊在横巷，退回去就是。',stairs:'鞋摊在横巷：回骑楼廊下，往里走。'},
+  haveBag:{arcade:'拖鞋到手了。街口在左手边，出了廊子就是。',alley:'拖鞋到手了，回骑楼廊下，去街口。',yard:'拖鞋到手了，回横巷，再去街口。',stairs:'拖鞋到手了，回骑楼廊下，去街口。'},
+  upstairs:{corner:'回骑楼廊下，去楼梯口，上二楼阳台。',arcade:'去楼梯口，上二楼阳台。',alley:'回骑楼廊下，去楼梯口。',yard:'回横巷，再到骑楼廊下去楼梯口。',stairs:'铁闸开了，往上走，上二楼阳台。'}
+};
+function guide(s){
+  if(s.flags.act2Won)return null;
+  if(s.flags.act1Won)return GUIDE.upstairs[s.node]||null;
+  if(s.items.bag)return GUIDE.haveBag[s.node]||null;
+  return s.flags.scared?GUIDE.needBag[s.node]||null:null;
 }
 
 function drainEvents(s){const e=s.events;s.events=[];return e;}
 function snapshot(s){return {node:s.node,lives:s.lives,items:Object.keys(s.items).sort(),flags:Object.assign({},s.flags),visited:s.visited.slice(),moves:s.moves};}
 
-return {NODES,EXITS,ITEMS,CLUES,MAX_LIVES,create,exits,go,itemsHere,cluesHere,pickup,readClue,winDuel,loseDuel,goal,nextHop,objective,drainEvents,snapshot};
+return {NODES,EXITS,ITEMS,CLUES,MAX_LIVES,create,exits,go,itemsHere,cluesHere,pickup,readClue,winDuel,loseDuel,goal,nextHop,objective,guide,drainEvents,snapshot};
 });

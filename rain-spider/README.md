@@ -16,7 +16,7 @@ Exploring:
 
 - Desktop: move the mouse (or A / D, ← / →) to look around; W or ↑ walks to the way you face, S or ↓ goes back; click the glowing things to pick them up and the ? marks to look closer (E also works).
 - Phone: drag a finger to look around; tap the arrows on the ground to walk; tap things to pick them up.
-- Three things lie around the block: the bag of slippers (needed for the street fight), a torch (thins the fog in the street fight) and a bottle of red tincture (one more life). A rustle from the way to go plays every few seconds and is written on screen too, so it works with the sound off. The small map at the bottom left shows where you have been.
+- Three things lie around the block: the bag of slippers (needed for the street fight), a torch (thins the fog in the street fight) and a bottle of red tincture (one more life). A rustle from the spider's direction plays every few seconds and is written on screen too, so it works with the sound off. Once you know you need the slippers, a standing line at the bottom says where to go next until you get there. The small map at the bottom left shows where you have been.
 
 Fighting:
 

@@ -64,3 +64,18 @@ test('every place has something to look at (a clue or an item), so no stop is em
     assert.ok(E.cluesHere(s).length+E.itemsHere(s).length>0,n+' is empty');
   }
 });
+
+test('once you know you need the slippers, every place says where to go, until the story is done',()=>{
+  const want={needBag:/横巷|鞋摊/,haveBag:/街口/,upstairs:/阳台|楼梯/};
+  const s=E.create();E.go(s,'corner');
+  for(const n of ['corner','arcade','alley','yard','stairs']){s.node=n;assert.match(E.guide(s)||'',want.needBag,n+' without the bag');}
+  s.items.bag=true;
+  for(const n of ['arcade','alley','yard','stairs']){s.node=n;assert.match(E.guide(s)||'',want.haveBag,n+' with the bag');}
+  E.winDuel(s,1,3);
+  for(const n of ['corner','arcade','alley','yard','stairs']){s.node=n;assert.match(E.guide(s)||'',want.upstairs,n+' after the street fight');}
+  E.winDuel(s,2,3);assert.equal(E.guide(s),null);
+});
+
+test('before the scare there is no standing instruction (the player is free to look around)',()=>{
+  const s=E.create();assert.equal(E.guide(s),null);E.go(s,'alley');assert.equal(E.guide(s),null);
+});
