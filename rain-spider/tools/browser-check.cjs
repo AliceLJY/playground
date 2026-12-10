@@ -59,10 +59,23 @@ const results=[];const check=(name,ok,info)=>{results.push({name,ok:!!ok,info});
   const tapLead=async()=>{const a=await p.evaluate(()=>__rainSpider.spiderScreen());await p.waitForTimeout(80);const c=await p.evaluate(()=>__rainSpider.spiderScreen());
     const k=0.36/0.08;await p.touchscreen.tap(Math.max(2,Math.min(387,c.bx+(c.bx-a.bx)*k)),Math.max(60,c.by+(c.by-a.by)*k));};
   for(let i=0;i<140;i++){const q=await snap();if(q.over||q.phase==='won'||q.phase==='lost')break;await tapLead();await p.waitForTimeout(380);}
+  const livesAfter2=(await snap()).lives;
+  await p.waitForFunction(()=>{const s=__PLAYTEST__.snapshot();return s&&s.act===3&&!__rainSpider.switching;},null,{polling:100,timeout:9000}).catch(()=>{});
+  s=await snap();
+  check('10 the thread snaps and the rooftop act starts with the lives carried over',s.act===3&&s.lives===livesAfter2&&s.finds===0,{s,livesAfter2});
+  // the rooftop: one wrong piece on purpose, then the right one each round, with real taps on the laundry
+  const tapCloth=async i=>{const c=(await p.evaluate(()=>__rainSpider.cloths()))[i];await p.touchscreen.tap(c.x,c.top+c.h*0.5);};
+  await p.waitForFunction(()=>__PLAYTEST__.snapshot().phase==='hide',null,{polling:50,timeout:5000});
+  await p.waitForTimeout(600);await p.screenshot({path:out+'/6-roof.png'});
+  s=await snap();const at0=s.at;await tapCloth((s.at+1)%s.n);await p.waitForTimeout(450);
+  s=await snap();let said3=await p.evaluate(()=>__rainSpider.msg3());
+  check('10b a wrong piece of laundry is a miss: the clock drops, it moves to another piece, the screen says so',s.misses===1&&s.at!==at0&&/换了一件/.test(said3||''),{s,said3});
+  for(let i=0;i<60;i++){const q=await snap();if(q.act!==3||q.over||q.phase==='won'||q.phase==='lost')break;
+    if(q.phase==='hide'&&q.flying===0){await tapCloth(q.at);await p.waitForTimeout(500);}else await p.waitForTimeout(150);}
   await p.waitForFunction(()=>getComputedStyle(document.getElementById('end')).opacity==='1',null,{polling:100,timeout:9000}).catch(()=>{});
   const endText=await p.evaluate(()=>document.getElementById('end').innerText);
-  await p.screenshot({path:out+'/6-end.png'});
-  check('10 the thread snaps and the end card counts the misses in the arcade',/蛛丝断了/.test(endText)&&/廊下看走眼 2 次/.test(endText),{endText});
+  await p.screenshot({path:out+'/7-end.png'});
+  check('10c six finds on the rooftop win, and the end card counts the misses in the arcade and on the roof',/揪出来了/.test(endText)&&/廊下看走眼 2 次/.test(endText)&&/天台扑空 1 次/.test(endText),{endText});
   await p.tap('#again');await p.waitForTimeout(1200);s=await snap();
   check('11 again starts the arcade over: first stretch, no mistakes, three lives',s.mode==='corridor'&&s.count===0&&s.mistakes===0&&s.lives===3,s);
   // a clean walk: keyboard only, never a wrong call, earns the red tincture
@@ -103,6 +116,21 @@ const results=[];const check=(name,ok,info)=>{results.push({name,ok:!!ok,info});
     check('13c on a phone without turning, every odd thing the first three calls can bring changes at least 150 px in view',rows.every(r=>r.n>=150),rows);
     await v.close();}
 
+  // the rooftop tells really show on a phone: what shows through the cloth, drawn vs hidden (?ghost=0), inside each piece
+  {const v=await b.newPage({viewport:{width:390,height:664},deviceScaleFactor:1});
+    const grab=async q=>{await v.goto(base+q);await v.waitForFunction(()=>window.__PLAYTEST__&&window.__PLAYTEST__.ready,null,{polling:100});await v.waitForTimeout(500);
+      return v.evaluate(()=>{const c=document.getElementById('game'),d=c.getContext('2d').getImageData(0,0,c.width,c.height).data;return {w:c.width,d:Array.from(d),cl:__rainSpider.cloths(),at:__rainSpider.st3.at,still:__rainSpider.st3.still};});};
+    const count=(A,B,x0,y0,x1,y1)=>{let n=0;for(let y=Math.max(0,Math.round(y0));y<Math.round(y1);y++)for(let x=Math.max(0,Math.round(x0));x<Math.min(A.w,Math.round(x1));x++){const i=(y*A.w+x)*4;if(Math.max(Math.abs(A.d[i]-B.d[i]),Math.abs(A.d[i+1]-B.d[i+1]),Math.abs(A.d[i+2]-B.d[i+2]))>25)n++;}return n;};
+    const rows={};
+    for(const view of ['a3shadow','a3legs','a3still']){const A=await grab('?view='+view),B=await grab('?view='+view+'&ghost=0');
+      rows[view]=A.cl.map((c,i)=>({i,hide:i===A.at,inside:count(A,B,c.x-c.sw/2,c.top,c.x+c.sw/2,c.top+c.h),below:count(A,B,c.x-c.sw/2,c.top+c.h,c.x+c.sw/2,c.top+c.h*1.15)}));}
+    const hid=v=>rows[v].find(r=>r.hide),others=v=>rows[v].filter(r=>!r.hide);
+    const ok=hid('a3shadow').inside>=300&&others('a3shadow').every(r=>r.inside<20)
+      &&hid('a3legs').inside>=200&&others('a3legs').filter(r=>r.inside>=200).length>=2
+      &&others('a3still').every(r=>r.inside<20)&&hid('a3still').inside<60&&hid('a3still').below>=25;
+    check('13d on a phone the rooftop tells show: its shadow alone in the first rounds, decoy shadows beside it later, then only leg tips under the hem',ok,rows);
+    await v.close();}
+
   // on a phone, a foldable and a desktop, every odd thing sits on screen, clear of the title band, the turn-back button and the arrow
   {const bad=[];
     for(const vp of [{width:390,height:664},{width:800,height:870},{width:1440,height:900}]){
@@ -133,11 +161,13 @@ const results=[];const check=(name,ok,info)=>{results.push({name,ok:!!ok,info});
   check('17 on the plain path, winning act one shows the act-two card',/第二幕/.test(card),{card});
   await p.goto(base);await ready();await p.tap('#start2');await p.waitForTimeout(500);s=await snap();
   check('18 the cover link starts straight into act two',s&&s.act===2&&!s.over,s);
+  await p.goto(base);await ready();await p.tap('#start3');await p.waitForTimeout(500);s=await snap();
+  check('18b the cover link starts straight into act three on the rooftop, four pieces on a phone',s&&s.act===3&&!s.over&&(await p.evaluate(()=>__rainSpider.st3.maxCloths))===4,s);
   const ft=await p.evaluate(()=>new Promise(res=>{const ts=[];let n=0;function f(t){ts.push(t);if(++n<120)requestAnimationFrame(f);else{const d=ts.slice(1).map((x,i)=>x-ts[i]).sort((a,b)=>a-b);res({median:d[d.length>>1],p95:d[Math.floor(d.length*0.95)]});}}requestAnimationFrame(f);}));
   check('19 frame time median under 20 ms on this machine (headless, no GPU)',ft.median<20,ft);
   const q=await b.newPage({viewport:{width:390,height:664},deviceScaleFactor:1,hasTouch:true,isMobile:true});
   await q.goto(base);await q.waitForFunction(()=>window.__PLAYTEST__&&window.__PLAYTEST__.ready,null,{polling:100,timeout:30000});
-  const vis=await q.evaluate(()=>['start','skip','start2'].map(id=>{const r=document.getElementById(id).getBoundingClientRect(),c=document.elementFromPoint(r.left+r.width/2,r.top+r.height/2);
+  const vis=await q.evaluate(()=>['start','skip','start2','start3'].map(id=>{const r=document.getElementById(id).getBoundingClientRect(),c=document.elementFromPoint(r.left+r.width/2,r.top+r.height/2);
     return {id,inside:r.top>=0&&r.bottom<=innerHeight&&r.left>=0&&r.right<=innerWidth,onTop:c&&c.id===id,h:Math.round(r.height)};}));
   check('20 on a 390x664 phone all cover buttons are fully visible, on top and at least 44 px tall',vis.every(v=>v.inside&&v.onTop&&v.h>=44),vis);
   await q.close();
