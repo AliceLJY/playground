@@ -62,8 +62,11 @@ def save_rgba(rgb, a, name, width, q=82):
     return width, h
 
 
-def save_plate(path, name, size, q=78):
+def save_plate(path, name, size, q=78, night=None):
     im = Image.open(path).convert('RGB').resize(size, Image.LANCZOS)
+    if night:
+        a = grade(np.asarray(im).astype(np.float32) / 255, **night)
+        im = Image.fromarray((a * 255 + 0.5).astype(np.uint8))
     png = OUT / (name + '.png')
     im.save(png)
     subprocess.run(['cwebp', '-quiet', '-q', str(q), str(png), '-o', str(OUT / (name + '.webp'))], check=True)
@@ -72,7 +75,7 @@ def save_plate(path, name, size, q=78):
 
 meta = {}
 night = dict(exposure=0.72, gamma=1.22, tint=(1.10, 0.95, 0.74), top=1.12, bottom=0.62, sat=0.85)
-for name, src, width in [('spider', 'spider-1.jpeg', 1400), ('spider-lunge', 'spider-lunge-1.jpeg', 1400), ('slipper', 'slipper-1.jpeg', 320)]:
+for name, src, width in [('spider', 'spider-1.jpeg', 1400), ('spider-lunge', 'spider-lunge-1.jpeg', 1400), ('spider-hang', 'spider-hang-1.jpeg', 1100), ('slipper', 'slipper-1.jpeg', 320)]:
     p = RAW / src
     if not p.exists():
         print('skip', src)
@@ -85,9 +88,12 @@ for name, src, width in [('spider', 'spider-1.jpeg', 1400), ('spider-lunge', 'sp
     rows = np.where((a > 0.5).sum(axis=1) > 2)[0]
     meta[name] = dict(w=w, h=h, feet=round(float(rows.max() + 1) / a.shape[0], 4), bg=[round(float(x), 3) for x in bg])
     print(name, w, h, meta[name])
-for name, src, size in [('plate-tall', 'plate-1.jpeg', (1080, 1920)), ('plate-wide', 'plate-wide-1.jpeg', (1920, 1080))]:
+# act two plates came out a little brighter and cooler than act one: pull them into the same night
+balcony_night = dict(exposure=0.86, gamma=1.12, tint=(1.04, 0.98, 0.88))
+for name, src, size, nt in [('plate-tall', 'plate-1.jpeg', (1080, 1920), None), ('plate-wide', 'plate-wide-1.jpeg', (1920, 1080), None),
+                            ('balcony-tall', 'balcony-1.jpeg', (1080, 1920), balcony_night), ('balcony-wide', 'balcony-wide-1.jpeg', (1920, 1080), balcony_night)]:
     p = RAW / src
     if p.exists():
-        save_plate(p, name, size)
+        save_plate(p, name, size, night=nt)
         print(name, size)
 (OUT / 'meta.json').write_text(json.dumps(meta, indent=1))
