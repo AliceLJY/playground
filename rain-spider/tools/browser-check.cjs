@@ -70,12 +70,23 @@ const results=[];const check=(name,ok,info)=>{results.push({name,ok:!!ok,info});
   s=await snap();const at0=s.at;await tapCloth((s.at+1)%s.n);await p.waitForTimeout(450);
   s=await snap();let said3=await p.evaluate(()=>__rainSpider.msg3());
   check('10b a wrong piece of laundry is a miss: the clock drops, it moves to another piece, the screen says so',s.misses===1&&s.at!==at0&&/换了一件/.test(said3||''),{s,said3});
-  for(let i=0;i<60;i++){const q=await snap();if(q.act!==3||q.over||q.phase==='won'||q.phase==='lost')break;
-    if(q.phase==='hide'&&q.flying===0){await tapCloth(q.at);await p.waitForTimeout(500);}else await p.waitForTimeout(150);}
+  // each find sends it out across the roof: tap it wherever it pops up; on the first dash also tap the sky once
+  let whiff=null;
+  for(let i=0;i<900;i++){const q=await snap();if(q.act!==3||q.over||q.phase==='won'||q.phase==='lost')break;
+    if(q.phase==='hide'&&q.flying===0){await tapCloth(q.at);await p.waitForTimeout(500);}
+    else if(q.phase==='dash'){
+      const ps=await p.evaluate(()=>__rainSpider.popScreen());
+      // the first time it shows, tap the sky on the far side instead: that must be a whiff, not a swat
+      if(!whiff&&ps&&ps.showing>=0){const b0=await snap();await p.touchscreen.tap(ps.x<195?360:30,150);await p.waitForTimeout(30);const b1=await snap();whiff={before:b0,after:b1,pop:ps};continue;}
+      if(ps&&ps.showing>=0){await p.touchscreen.tap(ps.x,ps.y);await p.waitForTimeout(40);}else await p.waitForTimeout(25);}
+    else await p.waitForTimeout(120);}
+  const roof=await p.evaluate(()=>({swings:__rainSpider.st3.swings,swatHits:__rainSpider.st3.swatHits,escapes:__rainSpider.st3.escapes,phase:__rainSpider.st3.phase,need:SpiderAct3.CFG.dash.need}));
+  check('10d after each find it pops up elsewhere on the roof: a tap on the sky is a whiff, tapping it where it shows counts, and every dash is swatted through to win',
+    whiff&&whiff.after.swings===whiff.before.swings+1&&whiff.after.dash&&whiff.after.dash.got===whiff.before.dash.got&&roof.phase==='won'&&roof.swatHits===roof.need.reduce((a,b)=>a+b,0),{whiff,roof});
   await p.waitForFunction(()=>getComputedStyle(document.getElementById('end')).opacity==='1',null,{polling:100,timeout:9000}).catch(()=>{});
   const endText=await p.evaluate(()=>document.getElementById('end').innerText);
   await p.screenshot({path:out+'/7-end.png'});
-  check('10c six finds on the rooftop win, and the end card counts the misses in the arcade and on the roof',/揪出来了/.test(endText)&&/廊下看走眼 2 次/.test(endText)&&/天台扑空 1 次/.test(endText),{endText});
+  check('10c six finds on the rooftop win, and the end card counts the misses in the arcade and on the roof',/揪出来了/.test(endText)&&/廊下看走眼 2 次/.test(endText)&&/天台扑空 1 次/.test(endText)&&/漏拍 \d+ 次/.test(endText),{endText});
   await p.tap('#again');await p.waitForTimeout(1200);s=await snap();
   check('11 again starts the arcade over: first stretch, no mistakes, three lives',s.mode==='corridor'&&s.count===0&&s.mistakes===0&&s.lives===3,s);
   // a clean walk: keyboard only, never a wrong call, earns the red tincture
@@ -134,6 +145,21 @@ const results=[];const check=(name,ok,info)=>{results.push({name,ok:!!ok,info});
     const tw=per(await grab('?view=a3twitch'),await grab('?view=a3twitch&lift=0'));
     check('13e on a phone a twitch shows: mid-twitch only its piece changes, by at least 60 px',tw.find(r=>r.hide).inside>=60&&tw.filter(r=>!r.hide).every(r=>r.inside<5),tw);
     await v.close();}
+
+  // the dash on a phone and a desktop: every place it can pop up is on screen, below the top bar, big enough to hit, and the
+  // pop-up really is drawn there (?pop=0 leaves it out); on a phone the laundry does not hang over any of them
+  {const rows=[];let ok=true;
+    for(const [vw,vh,name] of [[390,844,'phone'],[1280,800,'desktop']]){
+      const v=await b.newPage({viewport:{width:vw,height:vh},deviceScaleFactor:1});
+      const grab=async q=>{await v.goto(base+q);await v.waitForFunction(()=>window.__PLAYTEST__&&window.__PLAYTEST__.ready,null,{polling:100});await v.waitForTimeout(400);
+        return v.evaluate(()=>{const c=document.getElementById('game'),d=c.getContext('2d').getImageData(0,0,c.width,c.height).data;return {w:c.width,h:c.height,d:Array.from(d),tg:__rainSpider.popTargets(),cl:__rainSpider.cloths()};});};
+      for(let i=0;i<6;i++){const A=await grab('?view=a3pop'+i),B=await grab('?view=a3pop'+i+'&pop=0'),t=A.tg[i];let n=0;
+        for(let y=Math.max(0,t.y-t.r);y<Math.min(A.h,t.y+t.r);y++)for(let x=Math.max(0,t.x-t.r);x<Math.min(A.w,t.x+t.r);x++){if(Math.hypot(x-t.x,y-t.y)>t.r)continue;const k=(y*A.w+x)*4;if(Math.max(Math.abs(A.d[k]-B.d[k]),Math.abs(A.d[k+1]-B.d[k+1]),Math.abs(A.d[k+2]-B.d[k+2]))>30)n++;}
+        const covered=A.cl.some(c=>t.x>c.x-c.w/2&&t.x<c.x+c.w/2&&t.y>c.top&&t.y<c.top+c.h);
+        const r={view:name,i,kind:t.kind,x:t.x,y:t.y,r:t.r,drawn:n,covered,ok:t.x>=0&&t.x<=vw&&t.y>=70&&t.y<=vh&&t.r>=42&&n>=600&&(name!=='phone'||!covered)};
+        ok=ok&&r.ok;rows.push(r);}
+      await v.close();}
+    check('13f in the dash, every place it pops up is on screen below the top bar, at least 42 px to hit, really drawn, and on a phone clear of the laundry (phone, desktop)',ok,rows.filter(r=>!r.ok).length?rows.filter(r=>!r.ok):rows.map(r=>r.view[0]+r.i+':'+r.drawn));}
 
   // on a phone, a foldable and a desktop, every odd thing sits on screen, clear of the title band, the turn-back button and the arrow
   {const bad=[];

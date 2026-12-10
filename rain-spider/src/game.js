@@ -374,12 +374,20 @@ function startFromAct2(){ensureAudio();explore=false;story=false;cor=null;rainDi
 // with what stands behind it showing through as a soft shadow. Rules in act3.js.
 const A3=window.SpiderAct3;
 // pole = front laundry pole height, span = its usable stretch between the stands, glow = the backlight centre, street = the wet roof band (for splashes)
-PLATES.roofTall={src:'assets/roof-tall.webp',w:1080,h:1920,pole:0.283,span:[0.07,0.93],glow:[0.55,0.5],street:[0.74,0.98],lamps:[[0.613,0.592,0.45,'warm',true]]};
-PLATES.roofWide={src:'assets/roof-wide.webp',w:1920,h:1080,pole:0.243,span:[0.09,0.91],glow:[0.43,0.42],street:[0.8,0.99],lamps:[[0.75,0.475,0.45,'warm',true]]};
+// spots = where it pops up in the dash after a find, measured on the plates: over the parapet ('wall': x, top of the
+// wall, rising from behind it), out from behind the bucket or the pots ('right'/'left': the edge it comes round, where
+// its feet are), up from under your feet ('floor': from the bottom of the screen); w = its width, a fraction of the plate
+PLATES.roofTall={src:'assets/roof-tall.webp',w:1080,h:1920,pole:0.283,span:[0.07,0.93],glow:[0.55,0.5],street:[0.74,0.98],lamps:[[0.613,0.592,0.45,'warm',true]],
+  spots:[{kind:'wall',x:0.33,y:0.657,w:0.42,name:'女儿墙上'},{kind:'wall',x:0.56,y:0.657,w:0.42,name:'女儿墙上'},{kind:'right',x:0.68,y:0.728,w:0.36,name:'水桶后面'},
+    {kind:'left',x:0.815,y:0.80,w:0.38,name:'花盆边上'},{kind:'floor',x:0.34,w:0.62,name:'脚边'},{kind:'floor',x:0.70,w:0.62,name:'脚边'}]};
+PLATES.roofWide={src:'assets/roof-wide.webp',w:1920,h:1080,pole:0.243,span:[0.09,0.91],glow:[0.43,0.42],street:[0.8,0.99],lamps:[[0.75,0.475,0.45,'warm',true]],
+  spots:[{kind:'wall',x:0.36,y:0.70,w:0.17,name:'女儿墙上'},{kind:'wall',x:0.58,y:0.70,w:0.17,name:'女儿墙上'},{kind:'right',x:0.262,y:0.775,w:0.15,name:'水桶后面'},
+    {kind:'left',x:0.77,y:0.79,w:0.16,name:'花盆边上'},{kind:'floor',x:0.33,w:0.3,name:'脚边'},{kind:'floor',x:0.66,w:0.3,name:'脚边'}]};
 const CLOTHS=['vest','sheet','trousers','towel','shirt','jacket'];
 const GHOST=Q.get('ghost')!=='0';     // ?ghost=0 hides what shows through the cloth (for checks only)
 const LIFT=Q.get('lift')!=='0';       // ?lift=0 keeps its legs down mid-twitch (for checks only)
-let st3=null,cloths=[],act2Stats=null,pend3=null,shCan=null,shG=null;
+const POP=Q.get('pop')!=='0';         // ?pop=0 leaves out the pop-up in the dash (for checks only)
+let st3=null,cloths=[],act2Stats=null,pend3=null,shCan=null,shG=null,gone3=[],slaps3=[],lastLunge3=null;
 function layout3(){
   const plate=W/H>0.8?PLATES.roofWide:PLATES.roofTall,img=IMG[plate===PLATES.roofWide?'roofWide':'roofTall'];
   const s=Math.max(W/plate.w,H/plate.h),pw=plate.w*s,ph=plate.h*s;
@@ -399,12 +407,43 @@ function placeCloths(fresh){
   cloths.forEach((c,i)=>{const img=IMG['cloth-'+c.name],ar=img.height/img.width;let cw=sw*0.9,ch=cw*ar;const cap=H*(W>H?0.5:0.4);if(ch>cap){ch=cap;cw=ch/ar;}
     Object.assign(c,{img,x:x0+sw*(i+0.5),top,cw,ch,sw});});
 }
+// where a pop-up is on screen; k = how far out it is (0 hidden .. 1 out). tx, ty, r = the tap target over what shows
+function popGeom(i,k){
+  const sp=P.plate.spots[i],img=IMG.spider,w=sp.w*P.pw,h=w*img.height/img.width;let cx,feet,clip=[0,0,W,H];
+  if(sp.kind==='wall'){const wy=P.oy+sp.y*P.ph;cx=P.ox+sp.x*P.pw;feet=wy+h*(1-0.75*k);clip=[0,0,W,wy];}
+  else if(sp.kind==='floor'){cx=P.ox+sp.x*P.pw;feet=H+h*(1-0.7*k);}
+  else{const ex=P.ox+sp.x*P.pw,dir=sp.kind==='right'?1:-1;feet=P.oy+sp.y*P.ph;cx=ex+dir*(-0.5*w+k*0.68*w);clip=dir>0?[ex,0,W,H]:[0,0,ex,H];}
+  const vx0=Math.max(cx-w/2,clip[0],0),vx1=Math.min(cx+w/2,clip[2],W),vy0=Math.max(feet-h,clip[1],0),vy1=Math.min(feet,clip[3],H);
+  return {cx,feet,w,h,clip,tx:clamp(cx,vx0+12,vx1-12),ty:clamp(feet-h*0.55,vy0+10,vy1-10),r:Math.max(42,w*0.28)};
+}
+const popK=(a,up)=>smooth(0,0.1,a)*(1-smooth(up-0.02,up+0.1,a));
+function popNow(){const d=st3&&st3.phase==='dash'?st3.dash:null;if(!d||!d.pop)return null;const a=st3.t-d.pop.t0;return {spot:d.pop.spot,k:popK(a,d.pop.up),a};}
+function drawPop(i,k,flash,dim){
+  if(k<=0.01)return;const g=popGeom(i,k),img=IMG.spider;
+  lctx.setTransform(DPR,0,0,DPR,0,0);lctx.clearRect(0,0,W,H);
+  // a little scuttle while it is out
+  const jig=Math.sin(st3.t*38+i)*g.w*0.006;lctx.drawImage(img,g.cx-g.w/2+jig,g.feet-g.h,g.w,g.h);
+  // the city glow catches it from behind: a warm light over the top of it, so it reads against the dark at a glance
+  lctx.globalCompositeOperation='source-atop';
+  const rim=lctx.createLinearGradient(0,g.feet-g.h,0,g.feet);rim.addColorStop(0,'rgba(255,200,140,0.34)');rim.addColorStop(0.6,'rgba(255,190,120,0.08)');rim.addColorStop(1,'rgba(0,0,0,0)');
+  lctx.fillStyle=rim;lctx.fillRect(g.cx-g.w,g.feet-g.h*1.2,g.w*2,g.h*1.4);
+  if(flash>0){lctx.fillStyle='rgba(255,236,200,'+(flash*0.55).toFixed(3)+')';lctx.fillRect(g.cx-g.w,g.feet-g.h*1.2,g.w*2,g.h*1.4);}
+  lctx.globalCompositeOperation='source-over';
+  ctx.save();ctx.beginPath();ctx.rect(g.clip[0],g.clip[1],g.clip[2]-g.clip[0],g.clip[3]-g.clip[1]);ctx.clip();ctx.drawImage(layer,0,0,W,H);ctx.restore();
+}
+function swat3(x,y){
+  const p=popNow();let spot=-1;
+  if(p){const g=popGeom(p.spot,Math.max(p.k,0.6));if(Math.hypot(x-g.tx,y-g.ty)<=g.r)spot=p.spot;}
+  const res=A3.swat(st3,spot);if(res===null)return;
+  slaps3.push({x:spot>=0?popGeom(spot,1).tx:x,y:spot>=0?popGeom(spot,1).ty:y,t:0,hit:res});
+  if(!res){fx.words.push({text:'拍空',x,y:y-30,t:0,size:16,col:'#d9cbb5'});sound('thud');}
+}
 function clothAt(x,y){
   for(let i=0;i<cloths.length;i++){const c=cloths[i];if(x>=c.x-c.sw/2&&x<c.x+c.sw/2&&y>=c.top-30&&y<=c.top+c.ch+50)return i;}
   return -1;
 }
 function startAct3(lives,seed){
-  act=3;pend3=null;hitstop=0;fx.landed=[];fx.falling=[];fx.bits=[];fx.words=[];cloths=[];
+  act=3;pend3=null;hitstop=0;fx.landed=[];fx.falling=[];fx.bits=[];fx.words=[];cloths=[];gone3=[];slaps3=[];lastLunge3=null;
   // an upright phone fits four pieces across at a readable size; wider screens get the full count
   st3=A3.create(seed==null?(Date.now()&0xffff)^0x3c3c:seed,{lives:lives==null?CFG.lives:lives,maxCloths:W<H?4:5});
   layout();
@@ -416,7 +455,7 @@ function toAct3(){
   setTimeout(()=>{card.classList.add('hidden');switching=false;say3(RULE3,5.5);},2700);
 }
 function startFromAct3(){ensureAudio();explore=false;story=false;cor=null;rainDir=1;act1Stats=null;act2Stats=null;state=null;st2=null;started=true;startAct3();say3(RULE3,5.5);$('cover').classList.add('hidden');$('end').classList.add('hidden');}
-const RULE3='衫后面透着光，影子个个都像长了腿。风一吹，整件衫连影子一起晃；哪件后面的腿自己动了一下，就往哪件扔。';
+const RULE3='衫后面透着光，影子个个都像长了腿。风一吹，整件衫连影子一起晃；哪件后面的腿自己动了一下，就往哪件扔。扔中了它会窜出去，在天台别处冒头，手要快。';
 let msg3=null;function say3(text,dur){msg3={text,t:0,dur:dur||3};}
 function sway(c,t,i){
   // the wind moves every piece the same way, and what is behind it moves with it
@@ -428,6 +467,10 @@ function drawAct3(t){
   const gl=P.plate.glow,gx=P.ox+gl[0]*P.pw,gy=P.oy+gl[1]*P.ph;
   // the light flickers while it changes place
   const dim=st3.phase==='move'?0.35+0.3*Math.abs(Math.sin(st3.phaseT*17)):1;
+  // the dash: it pops up somewhere on the roof, behind the laundry (which hangs nearer); what got away or was hit drops
+  // back out of sight
+  const pn=popNow();if(pn&&POP)drawPop(pn.spot,pn.k,0);
+  for(const g of gone3)drawPop(g.spot,g.hit?1-smooth(0,0.16,g.t):1-smooth(0,0.1,g.t),g.hit?1-g.t*5:0);
   lctx.setTransform(DPR,0,0,DPR,0,0);lctx.clearRect(0,0,W,H);
   cloths.forEach((c,i)=>{
     const R=20,iw=c.img.width,ih=c.img.height,A=c.cw*0.11*sway(c,t,i);
@@ -441,17 +484,20 @@ function drawAct3(t){
     const g=lctx.createRadialGradient(gx,gy,0,gx,gy,Math.max(W,H)*0.55);g.addColorStop(0,'rgba(255,200,130,'+(0.24*dim).toFixed(3)+')');g.addColorStop(1,'rgba(255,180,100,0)');
     lctx.fillStyle=g;lctx.fillRect(c.x-c.sw/2,c.top,c.sw,c.ch);
     // what stands behind it shows through
-    const sh=st3.phase==='hide'||st3.phase==='lunge'?st3.shadows[i]:null;
+    const sh=st3.phase==='hide'||st3.phase==='lunge'&&st3.lungeFrom<0?st3.shadows[i]:null;
     if(GHOST&&sh){const img=shadowShape(sh,i),sw=c.cw*(sh==='spider'?1.15:1.05),mx=A*0.5*Math.sin(t*c.freq+c.phase+1.2);
       lctx.globalAlpha=0.5*dim;lctx.imageSmoothingQuality='high';lctx.drawImage(img,c.x-sw/2+mx,c.top+c.ch*0.56-sw/2,sw,sw);lctx.globalAlpha=1;}
     if(c.flash>0){lctx.fillStyle='rgba(255,240,210,'+(c.flash*0.5).toFixed(3)+')';lctx.fillRect(c.x-c.sw/2,c.top,c.sw,c.ch);}
     lctx.restore();
   });
   ctx.drawImage(layer,0,0,W,H);
-  // it bursts out of its piece at you
+  // a swat: the slipper comes down where you tapped
+  for(const sl of slaps3){const k=clamp(sl.t/0.1,0,1),len=Math.min(W,H)*0.24;drawSlipper(sl.x+len*0.3*(1-k),sl.y-len*0.5*(1-k),len,-0.9+0.9*k,clamp(1.4-sl.t*3,0,1),false);}
+  // it bursts out at you: from its piece of laundry, or from where it last popped up on the roof
   if(st3.phase==='lunge'||st3.phase==='lost'){
-    const c=cloths[st3.at]||cloths[0],L=IMG.lunge,lar=L.width/L.height,k=st3.phase==='lost'?1:smooth(0,0.3,st3.phaseT);
-    const th=Math.min(H*0.92,W*1.9/lar),tw=th*lar,ttop=H*0.34-0.40*th,w0=c.cw*1.2,h0=w0/lar,cx=c.x+(W/2-c.x)*k,top=(c.top+c.ch*0.3)+(ttop-(c.top+c.ch*0.3))*k;
+    const L=IMG.lunge,lar=L.width/L.height,k=st3.phase==='lost'?1:smooth(0,0.3,st3.phaseT),from=lastLunge3;
+    let x0,y0,w0;if(from&&from.spot>=0){const g=popGeom(from.spot,1);x0=g.tx;y0=g.ty-g.h*0.3;w0=g.w*0.9;}else{const c=cloths[st3.at]||cloths[0];x0=c.x;y0=c.top+c.ch*0.3;w0=c.cw*1.2;}
+    const th=Math.min(H*0.92,W*1.9/lar),tw=th*lar,ttop=H*0.34-0.40*th,h0=w0/lar,cx=x0+(W/2-x0)*k,top=y0+(ttop-y0)*k;
     ctx.drawImage(L,cx-(w0+(tw-w0)*k)/2,top,w0+(tw-w0)*k,h0+(th-h0)*k);
   }
 }
@@ -465,31 +511,40 @@ function handleEvents3(){
   for(const e of A3.drainEvents(st3)){
     const c=e.i!=null?cloths[e.i]:null;
     if(e.type==='hide'){if(!e.moved)placeCloths(true);}
+    else if(e.type==='dash'){msg3=null;fx.words.push({text:e.last?'最后一下，快拍！':'快拍！',x:W/2,y:H*0.36,t:0,size:34,col:'#ffd9a0'});sound('skitter');}
+    else if(e.type==='pop'){const g=popGeom(e.spot,1);burst(g.tx,Math.min(g.ty+g.h*0.25,H-6),0.5,6,'rgba(200,190,170,0.8)');sound('skitter');}
+    else if(e.type==='escape'){gone3.push({spot:e.spot,t:0,hit:false});}
+    else if(e.type==='swat'){gone3.push({spot:e.spot,t:0,hit:true});hitstop=0.05;fx.shake=Math.max(fx.shake,5);const g=popGeom(e.spot,1);
+      burst(g.tx,g.ty,0.9,14,'rgba(230,220,200,0.9)');fx.words.push({text:'啪！ '+e.got+'/'+e.need,x:g.tx,y:g.ty-30,t:0,size:24,col:'#ffe6b8'});sound('slap');vibrate(18);}
+    else if(e.type==='back'){say3('拍回去了！还差 '+(A3.CFG.finds-st3.finds)+' 次。灯一闪，它又躲进衫后面了。',2.4);}
     else if(e.type==='throw'){sound('whoosh');const sl=st3.slippers.find(s=>s.id===e.id);if(sl)sl.o=throwOrigin();}
     else if(e.type==='hit'){hitstop=0.065;fx.shake=Math.max(fx.shake,6);if(c){c.kick=1;c.flash=1;burst(c.x,c.top+c.ch*0.55,1,18,'rgba(230,220,200,0.9)');fx.words.push({text:'啪！',x:c.x,y:c.top+c.ch*0.4,t:0,size:26,col:'#ffe6b8'});}
-      sound('slap');vibrate(18);if(st3.finds<A3.CFG.finds)say3('揪中了！还差 '+(A3.CFG.finds-st3.finds)+' 次。灯一闪，它又换地方了。',2.2);}
+      sound('slap');vibrate(18);}
     else if(e.type==='miss'){if(c){c.kick=0.6;fx.falling.push({x:c.x,y:c.top+c.ch*0.55,vx:(vfxRand()*2-1)*40,vy:-60,rot:vfxRand()*6.283,len:c.cw*0.45,t:0});fx.words.push({text:'扑空',x:c.x,y:c.top+c.ch*0.4,t:0,size:20,col:'#d9cbb5'});}
       sound('thud');say3('不是这件。它被惊动了，换了一件躲。',2.4);}
     else if(e.type==='move'){sound('skitter');fx.bolt=Math.max(fx.bolt,0.25);}
-    else if(e.type==='lunge'){sound('hiss');if(c)c.kick=1.4;
-      // say what was missed, like the arcade does: which piece, and how often its legs moved
-      say3('它躲在左边数第 '+(e.i+1)+' 件后面，腿自己动过 '+st3.twitches+' 下。风吹是整件一起晃，腿自己会动的才是它。',3.4);}
+    else if(e.type==='lunge'){sound('hiss');lastLunge3={spot:e.from==='dash'?e.spot:-1};
+      // say what was missed, like the arcade does: which piece and how often its legs moved, or where it came from
+      if(e.from==='dash'){const sp=P.plate.spots[e.spot];say3('慢了半拍，它从'+(sp?sp.name:'天台上')+'扑了过来。冒头就拍，别等它站稳。',3);}
+      else{if(c)c.kick=1.4;say3('它躲在左边数第 '+(e.i+1)+' 件后面，腿自己动过 '+st3.twitches+' 下。风吹是整件一起晃，腿自己会动的才是它。',3.4);}}
     else if(e.type==='bite'){fx.red=1;fx.shake=18;vibrate([40,30,60]);sound('bite');}
     else if(e.type==='won'){sound('win');}
     else if(e.type==='lost'){fx.red=1.2;}
   }
   for(const c of cloths){c.kick=Math.max(0,c.kick-0.02);c.flash=Math.max(0,c.flash-0.05);}
+  if(!frozen){for(const g of gone3)g.t+=1/60;gone3=gone3.filter(g=>g.t<0.2);for(const sl of slaps3)sl.t+=1/60;slaps3=slaps3.filter(sl=>sl.t<0.5);}
 }
 function drawHud3(){
   const top=safeTop+16;
   ctx.textAlign='left';ctx.textBaseline='middle';ctx.font='16px -apple-system,sans-serif';
   for(let i=0;i<Math.max(CFG.lives,st3.lives);i++){ctx.fillStyle=i<st3.lives?'rgba(255,92,72,0.95)':'rgba(255,255,255,0.18)';ctx.fillText('♥',14+i*20,top+4);}
   // the clock for this round: a bar that empties; it turns red in the last second and a half
-  const bw=Math.min(W*0.46,240),bx=(W-bw)/2,r=Math.min(st3.round,A3.CFG.finds-1),full=A3.CFG.window[r],k=st3.phase==='hide'?clamp(st3.clock/full,0,1):st3.phase==='move'?1:0;
+  const bw=Math.min(W*0.46,240),bx=(W-bw)/2,r=Math.min(st3.round,A3.CFG.finds-1),full=A3.CFG.window[r],d=st3.phase==='dash'?st3.dash:null;
+  const k=d?clamp(d.clock/d.full,0,1):st3.phase==='hide'?clamp(st3.clock/full,0,1):st3.phase==='move'?1:0,low=d?d.clock<1.2:st3.clock<1.5&&st3.phase==='hide';
   ctx.fillStyle='rgba(0,0,0,0.45)';ctx.fillRect(bx,top,bw,8);
-  ctx.fillStyle=st3.clock<1.5&&st3.phase==='hide'?'rgba(255,80,60,0.95)':'rgba(255,190,110,0.9)';ctx.fillRect(bx,top,bw*k,8);
+  ctx.fillStyle=low?'rgba(255,80,60,0.95)':'rgba(255,190,110,0.9)';ctx.fillRect(bx,top,bw*k,8);
   ctx.strokeStyle='rgba(255,220,170,0.35)';ctx.lineWidth=1;ctx.strokeRect(bx+0.5,top+0.5,bw-1,7);
-  ctx.textAlign='center';ctx.font='12px -apple-system,"PingFang SC","Noto Sans SC",sans-serif';ctx.fillStyle='rgba(240,222,196,0.7)';ctx.fillText('第三幕 · 天台 · 找出它躲在哪件衫后面',W/2,top+22);
+  ctx.textAlign='center';ctx.font='12px -apple-system,"PingFang SC","Noto Sans SC",sans-serif';ctx.fillStyle='rgba(240,222,196,0.7)';ctx.fillText(d?(d.got===0&&st3.finds===1?'它窜出去了：在天台哪里冒头就拍哪里 · ':'它在天台乱窜 · 冒头就拍 · ')+'拍中 '+d.got+'/'+d.need:'第三幕 · 天台 · 找出它躲在哪件衫后面',W/2,top+22);
   const n=A3.CFG.finds,gap=22,x0=W/2-(n-1)*gap/2,y=top+42;
   for(let i=0;i<n;i++){const on=i<st3.finds;ctx.beginPath();ctx.arc(x0+i*gap,y,on?6:5,0,6.283);ctx.fillStyle=on?'rgba(255,178,90,0.95)':'rgba(255,230,190,0.14)';ctx.fill();ctx.strokeStyle='rgba(255,220,170,0.45)';ctx.stroke();}
   if(msg3){const a=clamp(Math.min(msg3.t*4,(msg3.dur-msg3.t)*2),0,1);ctx.save();ctx.globalAlpha=a;ctx.font='15px -apple-system,"PingFang SC","Noto Sans SC",sans-serif';
@@ -547,13 +602,17 @@ function shadowShape(kind,i){
 function setupView3(name){
   startAct3(3,7);
   const run=(pred,maxT)=>{let n=0;while(!pred()&&n<maxT*60){A3.step(st3,1/60);handleEvents3();advanceFx(1/60);n++;}};
-  const findTo=r=>{let guard=0;while(st3.round<r&&guard++<20){run(()=>st3.phase==='hide',5);A3.throwAt(st3,st3.at);run(()=>st3.phase!=='hide'||st3.round>=r,2);}run(()=>st3.phase==='hide',5);};
+  // to get to round r: find it, then swat it through the dash each time
+  const swatThrough=()=>{let n=0;while(st3.phase==='dash'&&n++<60*30){A3.step(st3,1/60);handleEvents3();const sh=A3.showing(st3);if(sh>=0&&st3.cool<=0)A3.swat(st3,sh);}};
+  const findTo=r=>{let guard=0;while(st3.round<r&&guard++<20){run(()=>st3.phase==='hide',5);A3.throwAt(st3,st3.at);run(()=>st3.phase!=='hide',2);swatThrough();}run(()=>st3.phase==='hide',5);};
   // the three stages, each frozen between two twitches; and a curled one frozen with a leg up mid-twitch
   const calm=()=>run(()=>st3.phaseT>1&&!st3.twitch,3);
   if(name==='a3few'){findTo(0);calm();}
   else if(name==='a3all'){findTo(1);calm();}
   else if(name==='a3curled'){findTo(3);calm();}
   else if(name==='a3twitch'){findTo(3);run(()=>st3.twitch&&st3.t-st3.twitch.t>=A3.CFG.twitchDur/2,5);}
+  // a pop-up at each spot, fully out: a3pop0 .. a3pop5
+  else if(/^a3pop\d$/.test(name)){findTo(0);A3.throwAt(st3,st3.at);run(()=>st3.phase==='dash',3);st3.dash.pop={spot:+name.slice(5),t0:st3.t-0.4,up:9};st3.dash.nextPop=1e9;}
   else if(name==='a3hit'){findTo(0);run(()=>st3.phaseT>0.8,3);A3.throwAt(st3,st3.at);run(()=>st3.hits>0,1);run(()=>st3.phaseT>0.05,1);hitstop=0;}
   else if(name==='a3lunge'){findTo(0);run(()=>st3.phase==='lunge'&&st3.phaseT>0.3,10);}
   else if(name==='a3won'){findTo(5);A3.throwAt(st3,st3.at);run(()=>st3.phase==='won',2);}
@@ -862,12 +921,12 @@ function start(){
   ensureAudio();explore=false;story=false;cor=null;rainDir=1;act=1;st2=null;act1Stats=null;switching=false;layout();newGame();started=true;$('cover').classList.add('hidden');$('end').classList.add('hidden');
 }
 function endGame(){
-  const a1=act>=2?act1Stats:(state?{t:state.t,throws:state.throws,hits:state.hits}:null),a2=act===3?act2Stats:act===2?{t:st2.t,throws:st2.throws,hits:st2.hits}:null,a3=act===3?{t:st3.t,throws:st3.throws,hits:st3.hits}:null;
+  const a1=act>=2?act1Stats:(state?{t:state.t,throws:state.throws,hits:state.hits}:null),a2=act===3?act2Stats:act===2?{t:st2.t,throws:st2.throws,hits:st2.hits}:null,a3=act===3?{t:st3.t,throws:st3.throws+st3.swings,hits:st3.hits+st3.swatHits}:null;
   const tot={t:0,throws:0,hits:0};for(const a of [a1,a2,a3])if(a){tot.t+=a.t;tot.throws+=a.throws;tot.hits+=a.hits;}
   const won=act===3&&st3.phase==='won',acc=tot.throws?Math.round(100*tot.hits/tot.throws):0;
   $('endTitle').textContent=won?'揪出来了':'被它扑倒了';
-  $('endLine').textContent=won?'它从天台边上跳了下去，一路逃进了雾里。这条街安全了。':act===3?'盯住影子：风吹是整件一起晃，腿自己动一下的才是它。':act===2?'它荡过来之前，先算好它会荡到哪儿。':'下次趁它还在雾里，就先砸它。';
-  $('endStats').textContent='用时 '+tot.t.toFixed(1)+' 秒 · 扔了 '+tot.throws+' 只拖鞋 · 砸中 '+acc+'%'+(story&&cor?' · 廊下看走眼 '+cor.mistakes+' 次':'')+(act===3?' · 天台扑空 '+st3.misses+' 次':'');
+  $('endLine').textContent=won?'它从天台边上跳了下去，一路逃进了雾里。这条街安全了。':act===3?(lastLunge3&&lastLunge3.spot>=0?'它窜出来的时候手要快：一冒头就拍，别等它站稳。':'盯住影子：风吹是整件一起晃，腿自己动一下的才是它。'):act===2?'它荡过来之前，先算好它会荡到哪儿。':'下次趁它还在雾里，就先砸它。';
+  $('endStats').textContent='用时 '+tot.t.toFixed(1)+' 秒 · 扔了 '+tot.throws+' 只拖鞋 · 砸中 '+acc+'%'+(story&&cor?' · 廊下看走眼 '+cor.mistakes+' 次':'')+(act===3?' · 天台扑空 '+st3.misses+' 次 · 漏拍 '+st3.escapes+' 次':'');
   $('again2').hidden=act<2;$('again3').hidden=act!==3;
   setTimeout(()=>$('end').classList.remove('hidden'),won?400:500);
 }
@@ -876,7 +935,7 @@ function onPointer(ev){
   if(!started||switching)return;
   const r=canvas.getBoundingClientRect(),o=throwOrigin();
   const x=ev.clientX-r.left,y=ev.clientY-r.top;
-  if(act===3){if(!st3||st3.over)return;ev.preventDefault();const i=clothAt(x,y);if(i<0)return;if(!A3.throwAt(st3,i))pend3=i;else pend3=null;return;}
+  if(act===3){if(!st3||st3.over)return;ev.preventDefault();if(st3.phase==='dash'){swat3(x,y);return;}const i=clothAt(x,y);if(i<0)return;if(!A3.throwAt(st3,i))pend3=i;else pend3=null;return;}
   if(act===2){if(!st2||st2.over)return;ev.preventDefault();const q=toStage(x,y);if(!A2.throwAt(st2,q.x,q.y))pending={x,y};else pending=null;return;}
   if(!state||state.over)return;
   ev.preventDefault();
@@ -997,7 +1056,7 @@ window.__PLAYTEST__={ready:false,
   step:ms=>{const n=Math.round(ms/1000*60);for(let i=0;i<n;i++){if(act===3){A3.step(st3,1/60);handleEvents3();}else if(act===2){A2.step(st2,1/60);handleEvents2();}else{C.step(state,1/60);handleEvents();}}return window.__PLAYTEST__.snapshot();}
 };
 window.__rainSpider={screenText:()=>explore&&cor?corridorLine():null,get cor(){return cor;},get explore(){return explore;},
-  hotspots:()=>explore&&cor?hotspots().map(h=>({kind:h.kind,id:h.id,x:Math.round(h.x),y:Math.round(h.y)})):[],backButton:()=>backBtn,forwardPill:()=>fwdPill,msg3:()=>msg3&&msg3.text,flash:()=>flash&&flash.text,
+  hotspots:()=>explore&&cor?hotspots().map(h=>({kind:h.kind,id:h.id,x:Math.round(h.x),y:Math.round(h.y)})):[],backButton:()=>backBtn,forwardPill:()=>fwdPill,msg3:()=>msg3&&msg3.text,popScreen:()=>{const p=popNow();if(!p)return null;const g=popGeom(p.spot,1);return {spot:p.spot,x:Math.round(g.tx),y:Math.round(g.ty),r:Math.round(g.r),showing:A3.showing(st3)};},popTargets:()=>P.plate.spots.map((sp,i)=>{const g=popGeom(i,1);return {i,kind:sp.kind,x:Math.round(g.tx),y:Math.round(g.ty),r:Math.round(g.r),w:Math.round(g.w)};}),flash:()=>flash&&flash.text,
   rainMotion:()=>{const y0=fx.rain.map(d=>d.y);stepRain(0.02);const dy=fx.rain.reduce((a,d,i)=>a+(d.y-y0[i]),0)/fx.rain.length;return {dir:rainDir,dy:Math.round(dy*100)/100};},pool,odd:()=>ODD,
   lookAt:u=>{mouseLook=false;look=clampLook(u);return look;},
   faceOdd:id=>{const a=K.BY_ID[id];if(a){mouseLook=false;keyLook=0;look=clampLook(a.at[0]);}return look;},get state(){return state;},get st2(){return st2;},get st3(){return st3;},cloths:()=>cloths.map(c=>({name:c.name,x:Math.round(c.x),top:Math.round(c.top),w:Math.round(c.cw),h:Math.round(c.ch),sw:Math.round(c.sw)})),get act(){return act;},get switching(){return switching;},get view(){return view;},get plate(){return P;},get stage(){return stage;},
