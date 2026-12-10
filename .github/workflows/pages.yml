@@ -156,6 +156,7 @@ jobs:
         run: |
           node --check src/core.js
           node --check src/act2.js
+          node --check src/explore.js
           node --check src/game.js
           node --test tests/*.test.cjs
 
