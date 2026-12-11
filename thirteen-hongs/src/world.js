@@ -70,7 +70,8 @@ function canvasTex(w, h, draw) {
 const FLAG_DRAW = {
   dk(g, w, h) { g.fillStyle = '#c8102e'; g.fillRect(0, 0, w, h); g.fillStyle = '#fff'; g.fillRect(w * 0.3, 0, w * 0.12, h); g.fillRect(0, h * 0.42, w, h * 0.16); },
   es(g, w, h) { g.fillStyle = '#c1272d'; g.fillRect(0, 0, w, h); g.fillStyle = '#f2c230'; g.fillRect(0, h * 0.25, w, h * 0.5); },
-  us(g, w, h) { for (let i = 0; i < 13; i++) { g.fillStyle = i % 2 ? '#f4f1e8' : '#b22234'; g.fillRect(0, i * h / 13, w, h / 13 + 1); } g.fillStyle = '#2b3a67'; g.fillRect(0, 0, w * 0.42, h * 7 / 13); g.fillStyle = '#f4f1e8'; for (let i = 0; i < 15; i++) g.fillRect(w * 0.05 + (i % 5) * w * 0.075, h * 0.07 + Math.floor(i / 5) * h * 0.15, 3, 3); },
+  // 1795–1818 年的美国旗是十五星十五条（1794 年旗法），1805 年前后挂的是这一面；星按五排三颗错开排
+  us(g, w, h) { for (let i = 0; i < 15; i++) { g.fillStyle = i % 2 ? '#f4f1e8' : '#b22234'; g.fillRect(0, i * h / 15, w, h / 15 + 1); } g.fillStyle = '#2b3a67'; g.fillRect(0, 0, w * 0.42, h * 8 / 15); g.fillStyle = '#f4f1e8'; for (let i = 0; i < 15; i++) { const r = Math.floor(i / 3); g.fillRect(w * 0.055 + (i % 3) * w * 0.125 + (r % 2) * w * 0.06, h * 0.04 + r * h * 0.098, 3, 3); } },
   se(g, w, h) { g.fillStyle = '#2a5d9f'; g.fillRect(0, 0, w, h); g.fillStyle = '#f2c230'; g.fillRect(w * 0.3, 0, w * 0.12, h); g.fillRect(0, h * 0.42, w, h * 0.16); },
   gb(g, w, h) { g.fillStyle = '#243a73'; g.fillRect(0, 0, w, h); const d = (c, lw) => { g.strokeStyle = c; g.lineWidth = lw; g.beginPath(); g.moveTo(0, 0); g.lineTo(w, h); g.moveTo(w, 0); g.lineTo(0, h); g.stroke(); }; d('#f4f1e8', h * 0.2); d('#c8102e', h * 0.07); g.fillStyle = '#f4f1e8'; g.fillRect(w * 0.4, 0, w * 0.2, h); g.fillRect(0, h * 0.35, w, h * 0.3); g.fillStyle = '#c8102e'; g.fillRect(w * 0.44, 0, w * 0.12, h); g.fillRect(0, h * 0.41, w, h * 0.18); },
   nl(g, w, h) { ['#ae1c28', '#f4f1e8', '#21468b'].forEach((c, i) => { g.fillStyle = c; g.fillRect(0, i * h / 3, w, h / 3 + 1); }); },
