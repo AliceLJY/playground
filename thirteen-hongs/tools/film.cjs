@@ -23,9 +23,9 @@ const SHOTS = [
   { name: 'sedan', dur: 6.5, sub: '跟着一顶轿子走一段' },
   { name: 'faces', dur: 6.5, skip: 6, sub: '近看：脸和衣服是开场时现画的' },
   { name: 'handover', dur: 9, skip: 8.5, sub: '茶箱落艇：一箱箱递上去' },
-  { name: 'lane', dur: 7, skip: 5, sub: '走进靖远街' },
-  { name: 'night', dur: 10.5, tod: [[0.6, 'dusk'], [5.0, 'night']], sub: '天色从黄昏到入夜', link: [6.6, '浏览器打开就能走进去\naliceljy.github.io/playground'] },
-];
+  { name: 'night', dur: 9.5, tod: [[0.4, 'dusk'], [4.4, 'night']], sub: '天色从黄昏到入夜' },
+  { name: 'lanenight', dur: 9.5, skip: 5, sub: '入夜的靖远街，灯笼亮了', link: [5.4, '浏览器打开就能走进去\naliceljy.github.io/playground'] },
+];   // 2026-12-11 质感那一轮：白天的巷子换成入夜的巷子放在最后，灯笼的光是这一轮最出效果的画面
 for (const s of SHOTS) { s.dur0 = s.dur; s.dur = Math.round(s.dur / PACE * FPS) / FPS; if (s.tod) s.tod = s.tod.map(([at, k]) => [at / PACE, k]); if (s.link) s.link = [s.link[0] / PACE, s.link[1]]; }
 function installFilm() {   // 在页面里执行一次
   const H = window.__hong, C = H.C, ease = u => u * u * (3 - 2 * u), mix = (a, b, k) => a.map((v, i) => v + (b[i] - v) * k);
@@ -49,6 +49,7 @@ function installFilm() {   // 在页面里执行一次
     handover(u) { const k = ease(u); return { p: mix([34.9, 2.0, 8.2], [36.0, 1.7, 10.2], k), l: [41.5, 0.95, 15.4], fov: 40 }; },
     lane(u, t) { const x = C.LANES[0].cx, z = -63.5 - t * 2.3, sway = Math.sin(t * 0.9) * 2.6; if (!C.walkable(x, z, 0.3)) state.blocked = (state.blocked || 0) + 1; return { p: [x, 1.62 + Math.sin(t * 8.4) * 0.02, z], l: [x + sway, 1.75, z - 9], fov: 64 }; },
     night(u) { const k = ease(u); return { p: mix([-38, 3.6, 24], [-74, 15, 74], k), l: mix([-22, 6, -55], [-34, 7, -46], k), fov: 47 }; },
+    lanenight(u, t) { return window.__film.lane(u, t * 0.8); },   // 同一条走进巷子的路，入夜走得慢一点
     state,
   };
   // 字幕层：只用页面时间算透明度，不用 CSS 过渡

@@ -1,7 +1,7 @@
 // 人物：成形的躯干、会弯的手肘和膝盖、画出来的脸和衣服（skins.js 的两张图集）。全体共用二十来个 InstancedMesh。
 import * as THREE from 'three';
 import { agentWorld, GAIT, PHASE_PER_M, POSE_RATE, footAt, legIK, gaitY } from './core.js';
-import { atlasMat } from './gfx.js';
+import { atlasMat, rim } from './gfx.js';
 import { faceAtlas, clothAtlas } from './skins.js';
 
 const _root = new THREE.Matrix4(), _loc = new THREE.Matrix4(), _out = new THREE.Matrix4();
@@ -35,7 +35,7 @@ const NEAR2 = 24 * 24;   // 离镜头 24 米内用细的头
 
 export function createPeople(scene, sim, opts = {}) {
   const N = sim.agents.length, lite = !!opts.lite;   // lite：手机档，少几圈面
-  const mat = new THREE.MeshLambertMaterial();
+  const mat = rim(new THREE.MeshLambertMaterial());
   const faces = faceAtlas(lite ? 256 : 512), cloth = clothAtlas(lite ? 256 : 512);
   const matFace = atlasMat(faces.tex, faces.mask, faces.cols, faces.rows), matCloth = atlasMat(cloth.tex, cloth.mask, cloth.cols, cloth.rows);
   const seg = new THREE.CapsuleGeometry(0.5, 1, lite ? 1 : 2, lite ? 5 : 6).translate(0, -0.5, 0);             // 肢段：上关节在原点、下关节在 -1，两头是圆的，接缝被球面盖住
@@ -47,7 +47,7 @@ export function createPeople(scene, sim, opts = {}) {
   };
   // 用图集的部件：不用实例色，每个实例带「选哪一格」和「染什么色」
   const mkAtlas = (geo, m, share) => {
-    const im = new THREE.InstancedMesh(geo, m, N); im.frustumCulled = false; im.castShadow = !!opts.shadows;
+    const im = new THREE.InstancedMesh(geo, m, N); im.frustumCulled = false; im.castShadow = !!opts.shadows; im.receiveShadow = !!opts.shadows;
     const cell = share ? share.cell : new THREE.InstancedBufferAttribute(new Float32Array(N * 2), 2), tint = share ? share.tint : new THREE.InstancedBufferAttribute(new Float32Array(N * 3).fill(1), 3);
     geo.setAttribute('aCell', cell); geo.setAttribute('aTint', tint); im.cell = cell; im.tint = tint;
     for (let i = 0; i < N; i++) im.setMatrixAt(i, ZERO);
@@ -56,7 +56,7 @@ export function createPeople(scene, sim, opts = {}) {
   const skin = (im, i, cx, cy, c, k = 1) => { im.cell.setXY(i, cx, cy); _c.set(c).multiplyScalar(k); im.tint.setXYZ(i, _c.r, _c.g, _c.b); };
   const box = new THREE.BoxGeometry(1, 1, 1);
   const mk = (geo, n = N, m = mat, shadow = true) => {
-    const im = new THREE.InstancedMesh(geo, m, n); im.frustumCulled = false; im.castShadow = shadow && !!opts.shadows;
+    const im = new THREE.InstancedMesh(geo, m, n); im.frustumCulled = false; im.castShadow = shadow && !!opts.shadows; im.receiveShadow = shadow && !!opts.shadows;   // 走进房子的影子里人也暗下来
     for (let i = 0; i < n; i++) { im.setMatrixAt(i, ZERO); im.setColorAt(i, _c.set('#fff')); }
     scene.add(im); return im;
   };

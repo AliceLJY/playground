@@ -13,15 +13,15 @@ const coarse = matchMedia('(pointer:coarse)').matches;
 const renderer = G.createRenderer(canvas, coarse);
 
 const scene = new THREE.Scene();
-const FOG = new THREE.Color('#d6d0bc');
+const FOG = new THREE.Color('#e0d5ba');
 const HAZE = 0.0015;   // 薄雾：指数平方，两三百米外开始发淡，对岸半隐
 scene.fog = new THREE.FogExp2(FOG, HAZE);
 const camera = new THREE.PerspectiveCamera(55, 1, 0.25, 5000);
 camera.rotation.order = 'YXZ';
 
-const SUN = new THREE.Vector3(-0.52, 0.62, 0.59).normalize();
-const hemi = new THREE.HemisphereLight('#e6eef2', '#b3a17c', 1.3); scene.add(hemi);
-const sun = new THREE.DirectionalLight('#fff0d2', 2.75);
+const SUN = new THREE.Vector3(-0.72, 0.37, 0.59).normalize();   // 日光方向，随天色转：黄昏压到西边低处，入夜换成东南的月光
+const hemi = new THREE.HemisphereLight('#c6d5ea', '#c4a878', 1.75); scene.add(hemi);
+const sun = new THREE.DirectionalLight('#ffdcab', 4.5);
 sun.position.copy(SUN).multiplyScalar(300).add(new THREE.Vector3(0, 0, -40)); sun.target.position.set(0, 0, -40);
 sun.castShadow = true; sun.shadow.mapSize.set(coarse ? 2048 : 4096, coarse ? 2048 : 4096);
 Object.assign(sun.shadow.camera, { left: -215, right: 215, top: 130, bottom: -130, near: 10, far: 700 }); sun.shadow.bias = -0.0006; sun.shadow.normalBias = 0.25;
@@ -31,6 +31,7 @@ scene.add(sun, sun.target);
 // 天穹
 const sky = G.makeSky(SUN, FOG);
 scene.add(sky);
+const post = G.createPost(renderer, { ao: !coarse, levels: coarse ? 3 : 5, off: Q.has('nopost') });
 
 // 江水
 const water = G.makeWater(SUN, FOG, C.WATER_Y, HAZE); scene.add(water.mesh);
@@ -49,23 +50,40 @@ const labels = [...C.FACTORIES.map(f => ({ cn: f.cn, x: f.cx, y: f.storeys * 4.7
 for (const l of labels) { l.el = document.createElement('div'); l.el.textContent = l.cn; if (l.lane) l.el.className = 'lane'; $('labels').appendChild(l.el); }
 
 // ---- 天色：午后 / 黄昏 / 入夜 ----
+// 光的量按「画进中间画布、再做色调映射」来定：日光比天光强四倍上下，亮处可以超过 1。sd 是光的方向，ex 曝光，bl 泛光，lo/hi 暗部与亮部的偏色
 const TOD = {
-  day: { cn: '午后', hs: '#e6eef2', hg: '#b3a17c', hi: 1.3, sc: '#fff0d2', si: 2.75, fog: '#d6d0bc', zen: '#86a9c2', deep: '#77845f', wsky: '#cdd6d2', glow: 0 },
-  dusk: { cn: '黄昏', hs: '#e9c7a6', hg: '#7d6a58', hi: 1.0, sc: '#ffb070', si: 1.7, fog: '#dcb48e', zen: '#6f7fa8', deep: '#6b6a58', wsky: '#e8c6a2', glow: 0.75 },
-  night: { cn: '入夜', hs: '#5f7096', hg: '#2c2c36', hi: 0.62, sc: '#93aadb', si: 0.55, fog: '#27304a', zen: '#0d1322', deep: '#131b26', wsky: '#3b4c6a', glow: 1 },
+  day: { cn: '午后', hs: '#c6d5ea', hg: '#c4a878', hi: 1.75, sc: '#ffdcab', si: 4.5, sd: [-0.72, 0.37, 0.59], fog: '#e0d5ba', zen: '#4f82b8', deep: '#6a6c4c', wsky: '#cdd6d2', glow: 0, ex: 1.36, bl: 0.55, lo: [0.95, 0.99, 1.06], hi2: [1.05, 1.0, 0.93], star: 0, cs: 0.3 },
+  dusk: { cn: '黄昏', hs: '#9aa6d6', hg: '#7a6452', hi: 1.1, sc: '#ffa25c', si: 3.6, sd: [-0.82, 0.2, 0.44], fog: '#e6b88e', zen: '#3f5c94', deep: '#56584f', wsky: '#e8c6a2', glow: 0.7, ex: 1.5, bl: 0.8, lo: [0.92, 0.96, 1.1], hi2: [1.06, 1.0, 0.91], star: 0, cs: 0.22 },
+  night: { cn: '入夜', hs: '#4a5f9a', hg: '#1a1b24', hi: 0.72, sc: '#9db4e6', si: 0.8, sd: [-0.45, 0.55, 0.7], fog: '#131a2e', zen: '#050916', deep: '#0b121c', wsky: '#26344e', glow: 1, ex: 1.7, bl: 1.1, lo: [0.9, 0.96, 1.12], hi2: [1.08, 1.0, 0.9], star: 1, cs: 0 },
 };
-const todNow = { key: 'day', hi: 1.3, si: 2.75, glow: 0, zen: new THREE.Color('#86a9c2'), deep: new THREE.Color('#77845f'), wsky: new THREE.Color('#cdd6d2') };
-const _tc = new THREE.Color();
+const todNow = { key: 'day', cs: 0.3, hi: 1.75, si: 4.5, glow: 0, ex: 1.36, bl: 0.5, star: 0, lo: [0.95, 0.99, 1.06], hi2: [1.05, 1.0, 0.93], zen: new THREE.Color('#4f82b8'), deep: new THREE.Color('#5d6f52'), wsky: new THREE.Color('#cdd6d2') };
+const _tc = new THREE.Color(), _sd = new THREE.Vector3();
 function setTod(key) { todNow.key = key; $('tod').textContent = TOD[key].cn; $('tod').classList.toggle('on', key !== 'day'); }
 function updateTod(dt, snap) {
   const P = TOD[todNow.key], k = snap ? 1 : 1 - Math.exp(-dt * 1.6);
   hemi.color.lerp(_tc.set(P.hs), k); hemi.groundColor.lerp(_tc.set(P.hg), k); sun.color.lerp(_tc.set(P.sc), k);
   todNow.hi += (P.hi - todNow.hi) * k; todNow.si += (P.si - todNow.si) * k; todNow.glow += (P.glow - todNow.glow) * k;
   hemi.intensity = todNow.hi; sun.intensity = todNow.si;
+  todNow.ex += (P.ex - todNow.ex) * k; todNow.bl += (P.bl - todNow.bl) * k; todNow.star += (P.star - todNow.star) * k; todNow.cs += (P.cs - todNow.cs) * k; G.cloudU.k.value = todNow.cs;
+  _sd.set(P.sd[0], P.sd[1], P.sd[2]).normalize();
+  if (SUN.distanceToSquared(_sd) > 1e-7) { SUN.lerp(_sd, k).normalize(); sun.position.copy(SUN).multiplyScalar(300).add(sun.target.position); sun.shadow.needsUpdate = true; }   // 光转了方向，影子要重算（手机上平时只算一次）
+  for (let i = 0; i < 3; i++) { todNow.lo[i] += (P.lo[i] - todNow.lo[i]) * k; todNow.hi2[i] += (P.hi2[i] - todNow.hi2[i]) * k; }
+  post.P.exposure = todNow.ex; post.P.bloomK = todNow.bl; post.P.low.fromArray(todNow.lo); post.P.high.fromArray(todNow.hi2); renderer.toneMappingExposure = todNow.ex * 0.6;
   FOG.lerp(_tc.set(P.fog), k); todNow.zen.lerp(_tc.set(P.zen), k); todNow.deep.lerp(_tc.set(P.deep), k); todNow.wsky.lerp(_tc.set(P.wsky), k);
   scene.fog.color.copy(FOG);   // Fog 构造时拷了一份颜色，要单独跟着改
-  sky.setColors(FOG, todNow.zen); water.setColors(todNow.deep, todNow.wsky, FOG); world.setGlow(todNow.glow);
+  sky.setColors(FOG, todNow.zen, sun.color, todNow.star); water.setColors(todNow.deep, todNow.wsky, FOG, todNow.zen, sun.color, todNow.si); world.setGlow(todNow.glow); world.setSky(FOG); lampK = todNow.glow; G.rimColor.value.copy(hemi.color).multiplyScalar(todNow.hi * 0.42);
   document.body.style.background = '#' + FOG.getHexString();
+}
+
+// 入夜的真灯：只给离镜头最近的几只灯笼各配一盏点光（数目固定，不会重编着色器），墙、摊档和人身上才有暖光；远处的灯只靠泛光和地上的光圈
+let lampK = 0;
+const lamps = Array.from({ length: coarse ? 3 : 6 }, () => { const l = new THREE.PointLight('#ff9d55', 0, 15, 1.6); scene.add(l); return l; });
+function updateLamps() {
+  if (lampK < 0.02) { for (const l of lamps) l.intensity = 0; return; }
+  const L = world.lanterns, c = camera.position;
+  for (const q of L) q.d = (q.x - c.x) ** 2 + (q.z - c.z) ** 2 + (q.y - c.y) ** 2;
+  L.sort((a, b) => a.d - b.d);
+  lamps.forEach((l, i) => { const q = L[i]; if (!q) { l.intensity = 0; return; } l.position.set(q.x, q.y - 0.15, q.z); l.intensity = 11 * lampK * Math.min(1, 900 / (q.d + 1)); });
 }
 
 // ---- 视角 ----
@@ -213,16 +231,20 @@ addEventListener('resize', resize);
 // 画质档：桌面默认有倒影和逐帧阴影；连续掉到 28 帧以下就先关倒影、再关逐帧阴影（人改用圆片影）
 const quality = { reflect: !coarse && !Q.has('noreflect'), shadows: !coarse, low: 0 };
 function guard() {
-  if (coarse || stat.fps >= 28 || document.hidden) { quality.low = 0; return; }
+  if (stat.fps >= (coarse ? 24 : 28) || document.hidden) { quality.low = 0; return; }
   if (++quality.low < 4) return;
   quality.low = 0;
-  if (quality.reflect) { quality.reflect = false; water.noReflect(); }
+  if (post.P.ao) post.P.ao = false;                                             // 先关接触暗角
+  else if (coarse) { if (post.P.bloom) post.P.bloom = false; else post.P.on = false; }   // 手机：再关泛光，最后连后期整遍不做
+  else if (quality.reflect) { quality.reflect = false; water.noReflect(); }
   else if (quality.shadows) { quality.shadows = false; for (const k in people.meshes) people.meshes[k].castShadow = false; if (people.headNear) people.headNear.castShadow = false; people.meshes.blob.visible = true; sun.shadow.needsUpdate = true; }
+  else if (post.P.bloom) post.P.bloom = false;
 }
 
 // ---- 主循环 ----
 const stat = { fps: 0, frames: 0, acc: 0, calls: 0, tris: 0 };
-let last = performance.now(), T = 0;
+let last = performance.now(), T = 0, tick = 0;
+const EXACT = Q.has('capture') || Q.has('exact');
 const _v = new THREE.Vector3();
 function frame(now) {
   const real = Math.min(0.1, (now - last) / 1000); last = now;
@@ -236,11 +258,19 @@ function step(real) {
   for (let i = 0; i < n; i++) C.stepSim(sim, Math.min(0.05, real));
   T += real;
   world.update(T); updateCamera(real); people.update(T, camera.position); updateTod(real);
-  water.update(T, camera.position); sky.position.copy(camera.position);
+  water.update(T, camera.position); sky.position.copy(camera.position); sky.tick(T); G.cloudU.t.value = T * 0.006; updateLamps();
   audio.update(real, sim, { x: camera.position.x, y: camera.position.y, z: camera.position.z, yaw: camera.rotation.y }, S.mode === 'walk' ? S.walk.v : 0);
-  if (quality.shadows) sun.shadow.needsUpdate = true;
-  if (quality.reflect) water.reflect(renderer, scene, camera);
-  renderer.render(scene, camera);
+  // 影子和倒影隔帧轮流重算（各自每秒三十次，看不出来），一帧少画一整遍场景；录片和截图时每帧都算
+  tick++;
+  if (quality.shadows && (EXACT || (tick & 1))) sun.shadow.needsUpdate = true;
+  if (quality.reflect && (EXACT || !(tick & 1))) {   // 倒影那一遍不画北面的远景；镜头在高处时水里映不出岸上的人，也不画
+    const hid = [world.far]; if (camera.position.y > 30) for (const k in people.meshes) if (people.meshes[k].visible) hid.push(people.meshes[k]);
+    if (people.headNear && camera.position.y > 30 && people.headNear.visible) hid.push(people.headNear);
+    for (const m of hid) m.visible = false;
+    water.reflect(renderer, scene, camera);
+    for (const m of hid) m.visible = true;
+  }
+  post.render(scene, camera);
   const fi = G.frameInfo(renderer); stat.calls = fi.calls; stat.tris = fi.tris;
   if (S.mode === 'top') {
     const placed = [], cw = innerWidth < 520 ? 11 : 13;
@@ -278,7 +308,7 @@ const VIEWS = {
 for (const k of Object.keys(sim.follow)) VIEWS[k] = () => begin('follow', k);
 VIEWS.gait = () => { begin('follow', 'porter'); Object.assign(S.fol, { yaw: 1.5, pitch: 0.04, dist: 3.0, low: 0.7 }); };   // 侧面近看一个人走路
 window.__hong = {
-  sim, C, S, stat, views: Object.keys(VIEWS), ready: false,
+  sim, C, S, stat, views: Object.keys(VIEWS), ready: false, post: post.P,
   setView(v) { if (!VIEWS[v]) return null; VIEWS[v](); step(0.016); step(0.016); hud(); return { mode: S.mode, follow: S.follow }; },
   skip(sec) { skip(sec); step(0.016); hud(); return sim.event.stage; },
   gpu() { return G.gpuName(renderer); }, backend: G.backend,
@@ -294,7 +324,7 @@ window.__hong = {
 };
 window.__PLAYTEST__ = {
   ready: false,
-  snapshot: () => ({ tod: todNow.key, reflect: quality.reflect, shadows: quality.shadows, mode: S.mode, follow: S.follow, t: +sim.t.toFixed(2), stage: sim.event.stage, loaded: sim.event.loaded, cycles: sim.event.cycles, cam: camera.position.toArray().map(v => +v.toFixed(2)), walk: { x: +S.walk.x.toFixed(2), z: +S.walk.z.toFixed(2) }, fps: stat.fps, calls: stat.calls, tris: stat.tris }),
+  snapshot: () => ({ tod: todNow.key, reflect: quality.reflect, shadows: quality.shadows, post: post.P.on, ao: post.P.on && post.P.ao, bloom: post.P.on && post.P.bloom, mode: S.mode, follow: S.follow, t: +sim.t.toFixed(2), stage: sim.event.stage, loaded: sim.event.loaded, cycles: sim.event.cycles, cam: camera.position.toArray().map(v => +v.toFixed(2)), walk: { x: +S.walk.x.toFixed(2), z: +S.walk.z.toFixed(2) }, fps: stat.fps, calls: stat.calls, tris: stat.tris }),
   step(ms) { for (let t = 0; t < ms; t += 16) step(0.016); hud(); },
 };
 G.ready(renderer).then(() => {

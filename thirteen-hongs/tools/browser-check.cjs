@@ -72,6 +72,19 @@ const check = (name, ok, detail = '') => { results.push({ name, ok: !!ok, detail
   const fin = await snap(page);
   check('名场面六个阶段依次发生', ['arrive', 'inspect', 'load', 'hoist', 'depart', 'wait'].every(x => seen.includes(x)), seen.join('>'));
   check('名场面走完一整遍并开始下一遍', fin.cycles >= 1, 'cycles=' + fin.cycles + '，用时 ' + ((Date.now() - t0) / 1000).toFixed(0) + ' 秒（×4）');
+
+  // ---- 光与后期：后期确实在跑；固定机位读画面的亮度，午后不过曝不发灰，入夜的巷子灯亮着、但灯和地面没有烧成一片白 ----
+  // 入夜那条拿 2026-12-11 真出过的一版校准过：灯的点光 26、曝光 1.9、地上光圈 0.55 那一版，入夜巷子里烧成亮黄的像素占 23.6%、平均亮度 105；现在是 0.14%、63
+  const backendName = await page.evaluate(() => window.__hong.backend), webgl = backendName === 'WebGL';
+  const q0 = await snap(page);
+  check('桌面走后期' + (webgl ? '：接触暗角和泛光都开着' : '（WebGPU 版没有接触暗角和泛光）'), q0.post && (webgl ? q0.ao && q0.bloom : !q0.ao && !q0.bloom), JSON.stringify({ post: q0.post, ao: q0.ao, bloom: q0.bloom }));
+  const lum = () => page.evaluate(() => { window.__PLAYTEST__.step(16); const src = document.getElementById('scene'), c = document.createElement('canvas'); c.width = 240; c.height = Math.round(240 * src.height / src.width); const g = c.getContext('2d'); g.drawImage(src, 0, 0, c.width, c.height); const d = g.getImageData(0, 0, c.width, c.height).data, n = d.length / 4; let sum = 0, hot = 0, warm = 0, glare = 0; for (let i = 0; i < d.length; i += 4) { const l = 0.2126 * d[i] + 0.7152 * d[i + 1] + 0.0722 * d[i + 2]; sum += l; if (d[i] > 238 && d[i + 1] > 225 && d[i + 2] > 185) hot++; if (d[i] > 235 && d[i + 1] > 185) glare++; if (d[i] > 150 && d[i] > d[i + 2] * 1.6) warm++; } return { mean: sum / n, hot: hot / n, warm: warm / n, glare: glare / n }; });
+  const view = async (query, cam) => { await page.goto(base + '?mute&capture&t=60' + query); await ready(page); if (cam) await page.evaluate(c => { const x = window.__hong.C.LANES[0].cx; window.__hong.free({ p: [x, 1.62, -78], l: [x + 1.4, 1.9, -87], fov: 64 }); }, cam); await page.evaluate(() => window.__PLAYTEST__.step(1500)); return lum(); };
+  if (webgl) {
+    const day = await view('&view=top'), night = await view('&tod=night', 'lane');
+    check('午后俯瞰：画面亮度适中，没有大片过曝', day.mean > 95 && day.mean < 205 && day.hot < 0.04, `平均亮度 ${day.mean.toFixed(0)}，近白 ${(day.hot * 100).toFixed(1)}%`);
+    check('入夜巷子：整体是暗的，灯照到的暖色看得见，灯和地面没有烧成一片亮黄', night.mean > 14 && night.mean < 90 && night.warm > 0.03 && night.glare < 0.05, `平均亮度 ${night.mean.toFixed(0)}，暖色 ${(night.warm * 100).toFixed(1)}%，烧成亮黄 ${(night.glare * 100).toFixed(2)}%`);
+  }
   check('桌面全程无页面报错', errs.length === 0, errs[0] || '');
   await ctx.close();
 

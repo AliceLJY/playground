@@ -1,6 +1,6 @@
 // 十三行江岸：把布局搭成 three 场景。全部形体由代码生成，贴图只有运行时画的画布（旗、招牌、地面噪点）。
 import * as THREE from 'three';
-import { detail } from './gfx.js';
+import { detail, poolMat, cloudShade } from './gfx.js';
 import { FACTORIES, LANES, FRONT, WATER_Y, GARDEN, YARDS, SCALE, SHED, STALLS, POLES, JETTIES, STEPS, BOUND, EVENT, DECK, rng } from './core.js';
 
 const _m = new THREE.Matrix4(), _q = new THREE.Quaternion(), _e = new THREE.Euler(), _p = new THREE.Vector3(), _s = new THREE.Vector3(), _v = new THREE.Vector3(), _c = new THREE.Color(), _n = new THREE.Matrix3();
@@ -27,7 +27,7 @@ const UNIT = {
 };
 
 export class Builder {
-  constructor(seed = 7, mat = 0) { this.p = []; this.n = []; this.c = []; this.m = []; this.mat = mat; this.r = rng(seed); }
+  constructor(seed = 7, mat = 0) { this.p = []; this.n = []; this.c = []; this.m = []; this.mat = mat; this.r = rng(seed); this.shade = 0; }   // shade：朝下的面压暗多少（树冠用）
   xf(x, y, z, sx, sy, sz, ry = 0, rx = 0, rz = 0) { _e.set(rx, ry, rz, 'YXZ'); _q.setFromEuler(_e); return _m.compose(_p.set(x, y, z), _q, _s.set(sx, sy, sz)); }
   add(g, m, color, jit = 0) {
     const pos = g.attributes.position, nor = g.attributes.normal;
@@ -36,7 +36,8 @@ export class Builder {
     for (let i = 0; i < pos.count; i++) {
       _v.fromBufferAttribute(pos, i).applyMatrix4(m); this.p.push(_v.x, _v.y, _v.z);
       _v.fromBufferAttribute(nor, i).applyMatrix3(_n).normalize(); this.n.push(_v.x, _v.y, _v.z);
-      this.c.push(_c.r, _c.g, _c.b); this.m.push(this.mat);
+      const sh = this.shade ? 1 - this.shade * (0.5 - 0.5 * _v.y) : 1;
+      this.c.push(_c.r * sh, _c.g * sh, _c.b * sh); this.m.push(this.mat);
     }
     return this;
   }
@@ -172,8 +173,9 @@ const SAIL_BASE = { chop: 3.0, junk: 2.4 };
 
 export function buildWorld(scene, sim, opts = {}) {
   const R = rng(1805), rr = (a, b) => a + R() * (b - a), pk = a => a[Math.floor(R() * a.length)];
-  const matWorld = detail(new THREE.MeshLambertMaterial({ vertexColors: true }));
-  const matBoat = detail(new THREE.MeshLambertMaterial({ vertexColors: true, side: THREE.DoubleSide }));
+  const matWorld = detail(new THREE.MeshLambertMaterial({ vertexColors: true }), 1.45);
+  const matProp = detail(new THREE.MeshLambertMaterial({ vertexColors: true }), 0.4);   // 小件：旧化轻一些，不然矮的东西整个发黑
+  const matBoat = detail(new THREE.MeshLambertMaterial({ vertexColors: true, side: THREE.DoubleSide }), 0.6);
   const B = new Builder(11), P = new Builder(12), FAR = new Builder(13);   // 建筑 / 小件 / 远景
   const signs = [], glow = [];   // glow：入夜后亮起来的窗与灯笼 [x, y, z, 宽, 高, 是否灯笼]
   const TRIM = '#f6f1e4', DARK = '#2e2620', STONE = '#a39a86', WOOD = '#8a6f4d';
@@ -196,11 +198,11 @@ export function buildWorld(scene, sim, opts = {}) {
   { const gp = groundGeo.attributes.position, col = [], hsh = (x, y) => { const v = Math.sin(x * 127.1 + y * 311.7) * 43758.5453; return v - Math.floor(v); }, vn = (x, y) => { const ix = Math.floor(x), iy = Math.floor(y), tx = x - ix, ty = y - iy, sx = tx * tx * (3 - 2 * tx), sy = ty * ty * (3 - 2 * ty); return (hsh(ix, iy) * (1 - sx) + hsh(ix + 1, iy) * sx) * (1 - sy) + (hsh(ix, iy + 1) * (1 - sx) + hsh(ix + 1, iy + 1) * sx) * sy; };
     for (let i = 0; i < gp.count; i++) { const x = gp.getX(i) - 51, z = -gp.getY(i) - 130; let k = 0.86 + 0.16 * vn(x / 23, z / 23) + 0.1 * vn(x / 7 + 9, z / 7 + 4); if (z > -9 && z < 0) k *= 0.9 + 0.1 * (-z / 9); col.push(k, k * 0.985, k * 0.96); }   // 靠岸一带潮一点、暗一点
     groundGeo.setAttribute('color', new THREE.Float32BufferAttribute(col, 3)); }
-  const ground = new THREE.Mesh(groundGeo, new THREE.MeshLambertMaterial({ map: paving, vertexColors: true }));
+  const ground = new THREE.Mesh(groundGeo, cloudShade(new THREE.MeshLambertMaterial({ map: paving, vertexColors: true })));
   ground.rotation.x = -Math.PI / 2; ground.position.set(-51, 0, -130); ground.receiveShadow = true; scene.add(ground);
-  const groundPlain = new THREE.MeshLambertMaterial({ map: paving, color: '#f2f0ea' });   // 边上两块补地不带顶点色
+  const groundPlain = cloudShade(new THREE.MeshLambertMaterial({ map: paving, color: '#f2f0ea' }));   // 边上两块补地不带顶点色
   // 陆地铺满北岸（小溪留一道口），铺石只在商馆区
-  const landMat = new THREE.MeshLambertMaterial({ color: '#bba783' });
+  const landMat = cloudShade(new THREE.MeshLambertMaterial({ color: '#bba783' }));
   B.mat = 4;
   for (const [x0, x1] of [[-2600, 152.5], [158, 2600]]) {
     const land = new THREE.Mesh(new THREE.PlaneGeometry(x1 - x0, 2600), landMat);
@@ -217,7 +219,7 @@ export function buildWorld(scene, sim, opts = {}) {
   B.mat = 2; P.mat = 2;
   for (const j of JETTIES) {
     const w = j.x1 - j.x0, cx = (j.x0 + j.x1) / 2;
-    for (let z = 0.3; z < j.z1; z += 0.62) B.box(cx, -0.16, z, w, 0.16, 0.58, WOOD, 0, 0.16);
+    B.mat = 5; for (let z = 0.3; z < j.z1; z += 0.62) B.box(cx, -0.16, z, w, 0.16, 0.58, WOOD, 0, 0.16); B.mat = 2;
     for (let z = 1; z < j.z1; z += 3.2) for (const x of [j.x0 + 0.2, j.x1 - 0.2]) { B.cyl(x, -4.5, z, 0.16, 4.4, '#5b4636'); P.cyl(x, 0, z, 0.13, 0.75, '#5b4636'); }
   }
   B.mat = 4; P.mat = 0;
@@ -271,6 +273,7 @@ export function buildWorld(scene, sim, opts = {}) {
           if (b !== 2) B.box(bx, 0, fz + 0.1, 2.0, 1.0, 0.05, '#5b4132');
         } else {
           B.box(bx, y0 + 1.2, fz + 0.03, 1.3, 2.4, 0.06, DARK); if (R() < 0.6) glow.push([bx, y0 + 2.4, fz + 0.075, 1.2, 2.2, 0]);
+          B.box(bx, y0 + 1.2, fz + 0.088, 0.07, 2.4, 0.03, '#cfc8b6'); for (const dy of [0.82, 1.62]) B.box(bx, y0 + 1.2 + dy, fz + 0.088, 1.3, 0.06, 0.03, '#cfc8b6');   // 窗棂：白天是一格格的窗，入夜压在灯光前面
           for (const s2 of [-1, 1]) B.box(bx + s2 * 0.98, y0 + 1.2, fz + 0.06, 0.6, 2.4, 0.08, shut, 0, 0.1);
           B.box(bx, y0 + 1.06, fz + 0.12, 2.6, 0.14, 0.26, TRIM); B.box(bx, y0 + 3.6, fz + 0.1, 1.7, 0.18, 0.2, TRIM);
         }
@@ -359,9 +362,11 @@ export function buildWorld(scene, sim, opts = {}) {
     for (const [x, z, s] of [[g.x0 + 4, -44, 1], [g.x1 - 4, -43, 1.1], [g.x0 + 5, -55, 0.8], [g.x1 - 5, -56, 0.9], [cx - 9.5, -48, 0.7], [cx + 9.5, -50, 0.75]]) tree(P, x, 0, z, s);
     for (let i = 0; i < 12; i++) P.ball(rr(g.x0 + 2, g.x1 - 2), 0.4, rr(g.z0 + 9, g.z1 - 2), 0.7, 0.45, 0.7, pk(['#5d8a52', '#6f9a58', '#c8667a', '#e3d36a']), 0.1);
   }
-  function tree(b, x, y, z, s = 1) {
-    b.cyl(x, y, z, 0.28 * s, 3.2 * s, '#5b4636');
-    for (let i = 0; i < 7; i++) { const a = i * 0.9; b.ball(x + Math.cos(a) * 1.5 * s * (i ? 1 : 0), y + (3.6 + (i % 3) * 0.9) * s, z + Math.sin(a) * 1.5 * s * (i ? 1 : 0), 1.9 * s, 1.5 * s, 1.9 * s, pk(['#4f7a4a', '#5d8a52', '#456e45', '#6b9455']), 0.1); }
+  function tree(b, x, y, z, s = 1) {   // 榕树的样子：粗干分两三叉，树冠是十来团大小不一的叶子，朝下的面暗
+    b.cyl(x, y, z, 0.3 * s, 2.6 * s, '#5b4636'); b.cyl(x - 0.3 * s, y + 2.2 * s, z, 0.17 * s, 1.9 * s, '#5b4636', 0, 0, 0.5); b.cyl(x + 0.35 * s, y + 2.2 * s, z + 0.1 * s, 0.15 * s, 1.8 * s, '#5b4636', 0, 0.3, -0.55);
+    b.shade = 0.5;
+    for (let i = 0; i < 11; i++) { const a = i * 2.4 + rr(0, 1), d = (i ? rr(0.7, 2.1) : 0) * s, rad = rr(1.0, 1.75) * s; b.ball(x + Math.cos(a) * d, y + (3.5 + rr(0, 1.9)) * s, z + Math.sin(a) * d, rad, rad * rr(0.62, 0.8), rad, pk(['#4a7446', '#5a864e', '#41693f', '#688f52', '#527c44']), 0.14); }
+    b.shade = 0;
   }
   tree(P, -147, 0, -12, 1.5); tree(P, -146.5, 0, -40, 1.2); tree(P, 144.5, 0, -18, 1.3);
 
@@ -415,7 +420,7 @@ export function buildWorld(scene, sim, opts = {}) {
     P.box(p.x, 0, p.z, 1.1, 0.5, 1.1, '#b7ae99'); P.cyl(p.x, 0.5, p.z, 0.16, 15, '#f1ecdf'); P.cyl(p.x, 15.5, p.z, 0.1, 8, '#f1ecdf'); P.box(p.x, 15.3, p.z, 1.6, 0.08, 0.08, '#f1ecdf'); P.ball(p.x, 23.6, p.z, 0.18, 0.18, 0.18, '#d9b860');
     for (const s of [-1, 1]) P.box(p.x + s * 0.95, 7.9, p.z, 0.03, 15, 0.03, '#77705f', 0, 0, 0, s * 0.11);
     const g = new THREE.PlaneGeometry(5.6, 3.4, 12, 3); g.translate(2.8, 0, 0);
-    const m = new THREE.Mesh(g, new THREE.MeshBasicMaterial({ map: canvasTex(160, 100, FLAG_DRAW[opts.plainFlags ? 'plain' : p.flag]), side: THREE.DoubleSide }));
+    const m = new THREE.Mesh(g, new THREE.MeshLambertMaterial({ map: canvasTex(160, 100, FLAG_DRAW[opts.plainFlags ? 'plain' : p.flag]), side: THREE.DoubleSide }));   // 旗跟着天色受光
     m.position.set(p.x + 0.12, 21.4, p.z); m.userData.base = g.attributes.position.array.slice(); m.userData.ph = p.x * 0.1;
     scene.add(m); flags.push(m);
   }
@@ -430,7 +435,15 @@ export function buildWorld(scene, sim, opts = {}) {
     FAR.box(x, 0, z, w, h, d, pk(['#aaa79c', '#b9b3a4', '#9f9d94', '#c4bca8']), 0, 0.06); FAR.prism(x, h, z, w + 0.6, rr(1.6, 2.8), d + 0.6, pk(TILE), 0, 0.08);
     if (i % 9 === 0) tree(FAR, x + w, 0, z, rr(1.2, 2.2));
   }
-  for (let i = 0; i < 9; i++) FAR.cone(rr(-1900, 1900), -5, rr(-2300, -1700), rr(420, 760), rr(130, 300), '#a9b3a0', 0.08);
+  // 北面的远山（示意）：三层起伏的山影，越远越淡。它们在雾的尽头，颜色直接跟着天边走：底下是天边的颜色，山脊略深略青
+  const ridgeMat = new THREE.MeshBasicMaterial({ vertexColors: true, fog: false });
+  { const rp = [], rc = [];
+    for (const [z, base, amp, top] of [[-2500, 150, 170, [0.84, 0.9, 0.98]], [-2050, 90, 120, [0.74, 0.82, 0.93]], [-1650, 40, 80, [0.66, 0.74, 0.86]]]) {
+      const ph = [rr(0, 6), rr(0, 6), rr(0, 6), rr(0, 6)], hgt = x => Math.max(6, base + amp * (0.55 * Math.sin(x * 0.0011 + ph[0]) + 0.3 * Math.sin(x * 0.0029 + ph[1]) + 0.16 * Math.sin(x * 0.0071 + ph[2]) + 0.08 * Math.sin(x * 0.017 + ph[3])));
+      for (let x = -4200; x < 4200; x += 70) { const h0 = hgt(x), h1 = hgt(x + 70); rp.push(x, -6, z, x + 70, -6, z, x + 70, h1, z, x, -6, z, x + 70, h1, z, x, h0, z); rc.push(1, 1, 1, 1, 1, 1, ...top, 1, 1, 1, ...top, ...top); }
+    }
+    const rg = new THREE.BufferGeometry(); rg.setAttribute('position', new THREE.Float32BufferAttribute(rp, 3)); rg.setAttribute('color', new THREE.Float32BufferAttribute(rc, 3));
+    const ridges = new THREE.Mesh(rg, ridgeMat); ridges.frustumCulled = false; scene.add(ridges); }
   // ---- 对岸河南（示意）与远处下游的洋船桅影（示意：洋船实际泊在黄埔） ----
   FAR.box(0, -3, 760, 3600, 3.3, 860, '#9aa37e'); FAR.box(0, -4, 331, 3600, 4.2, 1, STONE);
   for (let i = 0; i < 90; i++) { const x = rr(-900, 900), z = rr(338, 420); if (i % 3) { const w = rr(7, 14), h = rr(4, 6.5); FAR.box(x, 0.3, z, w, h, 10, pk(['#b3ac9c', '#c4bca8', '#a5a59c']), 0, 0.05); FAR.prism(x, h + 0.3, z, 11, 2, w + 0.5, pk(TILE), Math.PI / 2); } else tree(FAR, x, 0.3, z, rr(1.4, 2.6)); }
@@ -441,13 +454,14 @@ export function buildWorld(scene, sim, opts = {}) {
   }
 
   const world = B.mesh(matWorld); world.castShadow = true; world.receiveShadow = true; scene.add(world);
-  const props = P.mesh(matWorld); props.castShadow = true; props.receiveShadow = true; scene.add(props);
+  const props = P.mesh(matProp); props.castShadow = true; props.receiveShadow = true; scene.add(props);
   const far = FAR.mesh(matWorld); scene.add(far);
 
-  // 招牌
+  // 招牌：白天受光，入夜自己留一点亮（旁边有灯笼）
+  const signMats = [];
   for (const s of signs) {
     const vertical = s.h > s.w * 1.5;
-    const m = new THREE.Mesh(new THREE.PlaneGeometry(s.w, s.h), new THREE.MeshBasicMaterial({ map: signTex(s.text, '#3a1f1a', '#e9c66a', vertical), side: s.both ? THREE.DoubleSide : THREE.FrontSide }));
+    const m = new THREE.Mesh(new THREE.PlaneGeometry(s.w, s.h), new THREE.MeshLambertMaterial({ map: signTex(s.text, '#3a1f1a', '#e9c66a', vertical), side: s.both ? THREE.DoubleSide : THREE.FrontSide, emissive: '#ffffff', emissiveIntensity: 0 })); m.material.emissiveMap = m.material.map; signMats.push(m.material);
     m.position.set(s.x, s.y, s.z); m.rotation.y = s.ry || 0; scene.add(m);
   }
 
@@ -477,17 +491,23 @@ export function buildWorld(scene, sim, opts = {}) {
     return { g, sail };
   });
 
-  // 入夜的灯：窗是暖色薄片，灯笼是小球，白天整体隐藏
-  const glowMat = new THREE.MeshBasicMaterial({ color: '#ffd9a0', transparent: true, opacity: 0, depthWrite: false });
+  // 入夜的灯：窗是暖色薄片，灯笼是罩在红球外面的一层光，亮度都超过 1（溢出来的部分由泛光去晕开）；每盏灯在地上另照出一圈光。白天整体隐藏
+  const glowMat = new THREE.MeshBasicMaterial({ color: new THREE.Color(3.4, 2.6, 1.6), transparent: true, opacity: 0, depthWrite: false });
   for (const s of STALLS) if (!['rest', 'sailors', 'easel', 'barber'].includes(s.goods)) glow.push([s.x + 0.9, 1.9, s.z - 0.2, 0.16, 0.2, 1]);
+  const pools = [];   // [x, z, 半径, 颜色, 亮度]
+  for (const [x, y, z, w, h, lantern, d] of glow) { if (lantern) pools.push([x, z, 2.4 + y * 0.9, '#ff8a40', 0.26]); else if (d) pools.push([x, z, 3.4, '#ffc27a', 0.2]); else pools.push([x, z + 1.4 + y * 0.42, 2.6 + y * 0.32, '#ffd08a', 0.34 / (1 + y * 0.12)]); }
   for (const b of sim.boats) if (b.type === 'flower') { const sn = Math.sin(b.h), cs = Math.cos(b.h); for (let lz = -6.5; lz <= 5.6; lz += 2.4) for (const lx of [-2.62, 2.62]) glow.push([b.x + lx * cs + lz * sn, WATER_Y + 3.3, b.z - lx * sn + lz * cs, 0.24, 0.3, 1]); }
-  const lit = [new THREE.InstancedMesh(new THREE.BoxGeometry(1, 1, 1), glowMat, glow.filter(g => !g[5]).length), new THREE.InstancedMesh(new THREE.SphereGeometry(1, 8, 6), glowMat, glow.filter(g => g[5]).length)], gi = [0, 0];
-  for (const [x, y, z, w, h, lantern, d] of glow) { const k = lantern ? 1 : 0; _m.compose(_p.set(x, y, z), _q.identity(), lantern ? _s.set(w * 0.8, h * 0.8, w * 0.8) : _s.set(d ? 0.06 : w, h, d || 0.03)); lit[k].setMatrixAt(gi[k], _m); lit[k].setColorAt(gi[k]++, _c.set(lantern ? '#ff8a4a' : '#ffe2a8')); }
+  const lit = [new THREE.InstancedMesh(new THREE.BoxGeometry(1, 1, 1), glowMat, glow.filter(g => !g[5]).length), new THREE.InstancedMesh(new THREE.SphereGeometry(1, 10, 8), glowMat, glow.filter(g => g[5]).length)], gi = [0, 0];
+  for (const [x, y, z, w, h, lantern, d] of glow) { const k = lantern ? 1 : 0, v = 0.55 + 0.6 * R(); _m.compose(_p.set(x, y, z), _q.identity(), lantern ? _s.set(w * 1.07, h * 1.07, w * 1.07) : _s.set(d ? 0.06 : w, h, d || 0.03)); lit[k].setMatrixAt(gi[k], _m); lit[k].setColorAt(gi[k]++, lantern ? _c.set('#ff5a26').multiplyScalar(0.6) : _c.set(R() < 0.25 ? '#ffd0a0' : '#ffe2a8').multiplyScalar(v)); }   // 每扇窗亮度不一样
   for (const l of lit) { l.frustumCulled = false; l.visible = false; l.renderOrder = 2; scene.add(l); }
+  const pMat = poolMat(), pool = new THREE.InstancedMesh(new THREE.CircleGeometry(1, 24).rotateX(-Math.PI / 2), pMat, pools.length);
+  pools.forEach(([x, z, r, col, k], i) => { _m.compose(_p.set(x, 0.05, z), _q.identity(), _s.set(r, 1, r)); pool.setMatrixAt(i, _m); pool.setColorAt(i, _c.set(col).multiplyScalar(k)); });
+  pool.frustumCulled = false; pool.visible = false; pool.renderOrder = 1; scene.add(pool);
   let tris = B.tris + P.tris + FAR.tris;
   return {
-    flags, boats, yardStack, boatStack, staticTris: tris,
-    setGlow(k) { for (const l of lit) l.visible = k > 0.02; glowMat.opacity = Math.min(1, k); for (const f of flags) f.material.color.setScalar(1 - 0.8 * Math.min(1, k)); },   // 旗不受光照，入夜要自己压暗
+    flags, boats, yardStack, boatStack, far, staticTris: tris, lanterns: glow.filter(g => g[5] && g[1] > 0).map(g => ({ x: g[0], y: g[1], z: g[2], d: 0 })),
+    setGlow(k) { const on = k > 0.02; for (const l of lit) l.visible = on; pool.visible = on; glowMat.opacity = Math.min(1, k); pMat.uniforms.uK.value = Math.min(1, k) ** 2; for (const m of signMats) m.emissiveIntensity = 0.5 * Math.min(1, k); },
+    setSky(hor) { ridgeMat.color.copy(hor); },
     update(t) {
       for (const f of flags) {
         const pos = f.geometry.attributes.position, base = f.userData.base;
