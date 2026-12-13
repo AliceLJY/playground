@@ -189,6 +189,14 @@ jobs:
           node --check src/game.js
           node --test tests/*.test.cjs
 
+      - name: Check Shouying
+        working-directory: shouying
+        run: |
+          # 收萤：core.js 是规则（可在 Node 里跑），game.js 是画面，都是普通脚本
+          node --check src/core.js
+          node --check src/game.js
+          node --test tests/*.test.cjs
+
       - name: Check Tear Calendar
         working-directory: tear-calendar
         run: |
@@ -548,6 +556,13 @@ jobs:
           mkdir -p _site/later-whack
           cp later-whack/index.html _site/later-whack/index.html
           cp -R later-whack/src _site/later-whack/
+
+      - name: Assemble Shouying
+        run: |
+          # 收萤：二维画布的点按小游戏，没有构建步骤，页面和源码原样发布
+          mkdir -p _site/shouying
+          cp shouying/index.html _site/shouying/index.html
+          cp -R shouying/src _site/shouying/
 
       - name: Assemble Tear Calendar
         run: |

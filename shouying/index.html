@@ -1,0 +1,111 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1,maximum-scale=1,user-scalable=no,viewport-fit=cover">
+<title>收萤 · 萤火入灯</title>
+<meta name="description" content="夜色里的岭南屋顶上挂着几只灯圈，萤火飞进灯圈的一刻点圈收下它；连中滚倍数，红火星在圈里时别点。五关自选，一局 60 秒。">
+<style>
+:root{color-scheme:dark;--bg:#0b2427;--ink:#f3ecd8;--dim:rgba(243,236,216,.68);--glow:#d9ff6b;--hot:#ff5b45;--paper:#ffe9c2}
+*{box-sizing:border-box;min-width:0}
+html,body{margin:0;height:100%;background:#051214;color:var(--ink);overflow:hidden;overscroll-behavior:none}
+body{font:16px/1.55 "PingFang SC","Noto Sans SC","Microsoft YaHei",system-ui,sans-serif;-webkit-user-select:none;user-select:none;-webkit-touch-callout:none;-webkit-tap-highlight-color:transparent;display:flex;justify-content:center}
+#stage{position:relative;width:100%;max-width:520px;height:100vh;height:100dvh;overflow:hidden;touch-action:none;background:var(--bg)}
+canvas{position:absolute;inset:0;width:100%;height:100%;display:block;touch-action:none}
+#hud{position:absolute;left:0;right:0;top:0;padding:calc(env(safe-area-inset-top) + 14px) 18px 0;display:grid;grid-template-columns:1fr auto 1fr;align-items:end;gap:8px;pointer-events:none}
+.num{font-family:system-ui,sans-serif;font-weight:800;font-size:30px;line-height:1;font-variant-numeric:tabular-nums}
+.lab{font-size:12px;color:var(--dim);margin-top:4px}
+#tm{text-align:center}
+#snd{pointer-events:auto;justify-self:end;width:44px;height:44px;border-radius:50%;border:1px solid rgba(255,233,194,.28);background:rgba(255,255,255,.06);color:var(--ink);display:grid;place-items:center;padding:0;cursor:pointer}
+#snd svg{width:22px;height:22px}
+#bar{grid-column:1/-1;height:3px;margin-top:10px;background:rgba(255,233,194,.14);border-radius:2px;overflow:hidden}
+#bar i{display:block;height:100%;width:100%;background:var(--glow);transform-origin:left;transition:background .3s}
+#bar.low i{background:var(--hot)}
+/* with a menu up, only the sound button stays from the top bar, and it stays tappable */
+#hud{z-index:2}
+#hud:has(~ .ov:not([hidden])) :is(.num,.lab,#bar){visibility:hidden}
+#hint{position:absolute;left:0;right:0;bottom:calc(env(safe-area-inset-bottom) + 18px);text-align:center;font-size:14px;color:var(--dim);pointer-events:none;transition:opacity .8s;padding:0 20px}
+.ov{position:absolute;inset:0;display:flex;flex-direction:column;align-items:center;justify-content:center;text-align:center;padding:calc(env(safe-area-inset-top) + 24px) 28px calc(env(safe-area-inset-bottom) + 24px);background:rgba(5,18,20,.66);-webkit-backdrop-filter:blur(3px);backdrop-filter:blur(3px)}
+.ov[hidden]{display:none}
+h1{font-size:56px;line-height:1.05;margin:0;letter-spacing:.12em;font-weight:800;text-shadow:0 0 28px rgba(217,255,107,.45)}
+.en{font-family:system-ui,sans-serif;font-weight:600;font-size:14px;color:var(--dim);margin-top:8px;letter-spacing:.04em}
+.how,.lvdesc{text-wrap:balance}
+.how{max-width:300px;margin:26px 0 4px;font-size:16px;color:var(--ink)}
+.how b{color:var(--glow);font-weight:700}.how em{color:var(--hot);font-style:normal;font-weight:700}
+.small{font-size:13px;color:var(--dim);margin-top:10px}
+button.go{min-height:52px;min-width:180px;padding:0 36px;border-radius:26px;border:0;background:var(--glow);color:#0b2427;font-weight:700;font-size:18px;font-family:inherit;line-height:1;margin-top:26px;cursor:pointer;box-shadow:0 0 26px rgba(217,255,107,.35)}
+button:focus-visible{outline:3px solid #fff;outline-offset:3px}
+.big{font-family:system-ui,sans-serif;font-weight:800;font-size:64px;line-height:1;margin-top:10px;color:var(--glow);font-variant-numeric:tabular-nums}
+.stats{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:10px;width:100%;max-width:320px;margin-top:22px}
+.stats div{background:rgba(255,233,194,.07);border-radius:12px;padding:10px 4px}
+.stats b{display:block;font-family:system-ui,sans-serif;font-size:24px;line-height:1.1}
+.stats span{font-size:12px;color:var(--dim)}
+.new{color:var(--glow);font-size:14px;margin-top:8px;min-height:22px}
+h2{margin:0;font-size:22px;font-weight:700;color:var(--dim)}
+.lvs{display:grid;grid-template-columns:repeat(5,minmax(0,1fr));gap:8px;width:100%;max-width:340px;margin-top:22px}
+.lvs button{min-height:68px;border-radius:12px;border:1px solid rgba(255,233,194,.22);background:rgba(255,233,194,.06);color:var(--ink);font-family:inherit;padding:6px 2px;cursor:pointer;display:flex;flex-direction:column;align-items:center;justify-content:center;gap:2px}
+.lvs button b{font-family:system-ui,sans-serif;font-size:22px;line-height:1}
+.lvs button span{font-size:13px;line-height:1.2}
+.lvs button i{font-style:normal;font-size:11px;color:var(--dim);line-height:1.2}
+.lvs button[aria-pressed=true]{background:rgba(217,255,107,.16);border-color:var(--glow);box-shadow:0 0 16px rgba(217,255,107,.25)}
+.lvs button[aria-pressed=true] b{color:var(--glow)}
+.lvdesc{font-size:14px;color:var(--dim);margin-top:12px;min-height:44px;max-width:320px}
+.btns{display:flex;gap:12px;flex-wrap:wrap;justify-content:center;margin-top:26px}
+.btns .go{margin-top:0;min-width:140px}
+button.alt{background:transparent;color:var(--ink);border:1px solid rgba(255,233,194,.4);box-shadow:none}
+/* phone held sideways: about 340 px tall, so everything on one screen */
+@media (max-height:460px){
+  .ov{padding-top:10px;padding-bottom:10px}
+  h1{font-size:34px}.en{margin-top:2px;font-size:12px}
+  .how{max-width:440px;margin:8px 0 0;font-size:14px}
+  .lvs{margin-top:8px}.lvs button{min-height:58px;padding:3px 2px;gap:0}.lvs button b{font-size:18px}
+  .lvdesc{max-width:440px;margin-top:6px;min-height:22px}
+  button.go{min-height:44px;margin-top:8px}.btns{margin-top:14px}
+  .big{font-size:48px;margin-top:4px}.new{margin-top:2px}.stats{margin-top:8px}.stats div{padding:6px 4px}
+}
+noscript{color:#f3ecd8;font:16px sans-serif;position:fixed;inset:0;display:grid;place-items:center;z-index:9}
+</style>
+</head>
+<body>
+<noscript>这个小游戏需要打开 JavaScript 才能玩。</noscript>
+<div id="stage">
+  <canvas id="c"></canvas>
+  <div id="hud">
+    <div><div class="num" id="sc">0</div><div class="lab">分数</div></div>
+    <div id="tm"><div class="num" id="tt">60</div><div class="lab">秒</div></div>
+    <button id="snd" aria-label="声音开关" title="声音"></button>
+    <div id="bar"><i></i></div>
+  </div>
+  <div id="hint">萤火飞进灯圈时，点那个圈</div>
+
+  <div class="ov" id="ovStart">
+    <h1>收萤</h1>
+    <div class="en">Firefly Catch · 60 秒</div>
+    <p class="how">萤火虫飞进灯圈的一刻<b>点圈</b>收下它，连着点中倍数越滚越高；圈里有<em>红火星</em>时别点。</p>
+    <div class="lvs" id="lvs" role="group" aria-label="选关"></div>
+    <div class="lvdesc" id="lvDesc"></div>
+    <button class="go" id="bStart">开始</button>
+  </div>
+
+  <div class="ov" id="ovEnd" hidden>
+    <h2 id="eTitle">时间到</h2>
+    <div class="big" id="eScore">0</div>
+    <div class="new" id="eNew"></div>
+    <div class="stats">
+      <div><b id="eCombo">0</b><span>最高连击</span></div>
+      <div><b id="eCaught">0</b><span>收下萤火</span></div>
+      <div><b id="eBest">0</b><span>本关最佳</span></div>
+    </div>
+    <div class="btns"><button class="go" id="bAgain">再来一局</button><button class="go alt" id="bMenu">换一关</button></div>
+  </div>
+
+  <div class="ov" id="ovPause" hidden>
+    <h2>暂停了</h2>
+    <button class="go" id="bResume">继续</button>
+  </div>
+</div>
+
+<script src="src/core.js"></script>
+<script src="src/game.js"></script>
+</body>
+</html>
