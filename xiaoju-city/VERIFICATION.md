@@ -166,3 +166,5 @@ Duet 在 MacBook Chrome 里测，手机视图是不带触屏的模拟框，所�
 `tools/stuck-check.cjs` 原来要求「至少真摔一次」，改为「确实遇到过障碍」加「最多摔一次」：main 上 50 秒摔 5 次（红），现在 0 次。
 
 全量回归：`node --test tests/*.test.cjs` 45 / 45；`python3 build.py` 产出 1,493,806 字节；`browser-check` 源码与构建各 20 / 20；`mobile-check` 30 / 30；`playtest-check` 19 / 19；`duet-recheck` 25 / 25；`stuck-check` 源码与构建都通过。390×664 触屏视口读图：墙边与江边各四帧（靠近、停住、转向、骑走）。真手机未测。
+
+这组批量对照已留成 `tools/auto-forward-sweep.cjs`（从页面读真实障碍物，跑 400 局），改骑行逻辑后跑它：现版全过，de74b09 上「落水」「卡死」「总里程」三条红。
