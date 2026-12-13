@@ -1,7 +1,8 @@
 #!/bin/bash
 # 判官段：生成判官输入 → 交给 Kimi（只读，最后只写 scores.json）→ 校验每一分的出处。
 # 用法：tools/judge.sh <轮目录> <审美账.md> <制作意见账.md> [history.json]
-# 判官不能是生成者（AGY；旧轮次是 Codex）。Kimi 失败或打分没过校验时自动换 Grok（tools/judge-grok.sh，隔离目录、只读工具）。
+# 判官不能是生成者（AGY；旧轮次是 Codex）。Kimi 失败或打分没过校验就直接失败退出，由每周脚本报警；同一天重跑是安全的。
+# 2026-12-13 起没有第二判官：原来的兜底 Grok 随退订停用，AGY 是生成者不能自己判自己。
 set -euo pipefail
 LAB="$(cd "$(dirname "$0")/.." && pwd)"
 ROUND="$(cd "${1:?用法: judge.sh <轮目录> <审美账> <制作意见账> [history]}" && pwd)"
@@ -11,6 +12,6 @@ if ~/scripts/kimi-run.sh -C "$ROUND" -t 300 -T 1800 -e "$ROUND/scores.json:200" 
   && node "$LAB/tools/validate-scores.cjs" "$ROUND"; then
   exit 0
 fi
-echo "Kimi 判官没成（撞额度、超时或打分没过校验），换 Grok"
+echo "Kimi 判官没成（撞额度、超时或打分没过校验），没有第二判官，这一轮停在这里" >&2
 [ -f "$ROUND/scores.json" ] && mv "$ROUND/scores.json" "$ROUND/scores.kimi-rejected.json"
-exec "$LAB/tools/judge-grok.sh" "$ROUND"
+exit 1

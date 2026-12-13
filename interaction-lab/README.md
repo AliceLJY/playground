@@ -40,7 +40,7 @@ Run from this directory. `<round>` is the staging directory for one round; `<med
 
    One folder per kept interaction kind (single-file page, preview gif, parameters and the quoted remarks); an existing kind is replaced only by a higher score; surprise picks are only recorded in `history.json` for the next judge; the group README table is rewritten.
 
-If Kimi fails or its scores fail validation, `judge.sh` falls back to `tools/judge-grok.sh`: materials are copied into an isolated directory with relative paths (it refuses to call Grok if any absolute local path remains), Grok gets read-only tools and prints JSON, which the script saves and validates.
+If Kimi fails or its scores fail validation, `judge.sh` exits with an error, the weekly script raises an alert, and the round can safely be rerun the same day. There has been no second judge since 2026-12-13: the former Grok fallback is retired, and AGY generates the candidates, so it cannot judge them.
 
 On the author's Mac mini the four stages run weekly (Thursday 03:17); the launcher and failure alerts live outside this repo.
 

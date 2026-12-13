@@ -14,7 +14,7 @@
 |---|---|---|
 | 生成 | AGY（`agy-acp-run.sh --allow-edits`；2026-12 之前是 Codex） | `<轮目录>/candidates/<slug>/index.html`，每轮 8 个 |
 | 录屏与自动检查 | `tools/record.cjs`（本机 Playwright + ffmpeg） | 每个候选：首帧截图、3 秒 mp4、6 格联系表、`checks.json` |
-| 判官 | 另一个端（Kimi，撞额度换 Grok），不能是生成者 | `scores.json`（每一分都引用原话或检查项），`tools/validate-scores.cjs` 校验 |
+| 判官 | 另一个端（Kimi；没成就停下报警，不换人），不能是生成者 | `scores.json`（每一分都引用原话或检查项），`tools/validate-scores.cjs` 校验 |
 | 入库 | `tools/ingest.cjs` | 弹药库分组目录：每种交互一个目录、`history.json`、分组 README 表 |
 
 ## 候选合同（生成者必须遵守，`tools/record.cjs` 逐条检查）
