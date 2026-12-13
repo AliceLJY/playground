@@ -187,10 +187,19 @@
   let target=input.brake?0:s.boosting?18:input.forward?13:s.cruising&&!s.parkedAt?8.5:0;
   if(surface(s.x,s.z)==='grass')target=Math.min(target,10);
   if(navTarget)target=Math.min(target,Math.abs(navTurn)>.8?1.5:Math.abs(navTurn)>.35?4:navTarget.road==='ring'?8.5:6);
-  s.speed+=(target-s.speed)*(1-Math.exp(-dt*(input.brake?9:2.3)));
+  const pedalling=target>0;let braking=!!input.brake;
+  // 2026-12-13 (Alice): with only auto-forward on, the bike never looked ahead, so off a bend it rode into every wall and
+  // tree at 30 km/h and fell each time. Now auto-forward alone (no keys held, navigation off) eases to a stop short of
+  // whatever is ahead, then turns on the spot to the nearest clear bearing (s.pivot below) and rides on. ↑, Shift and
+  // steering are left exactly as before: a rider pushing on still can hit the wall.
+  if(pedalling&&s.cruising&&!s.assist&&!input.forward&&!input.boost&&!steer&&!navTarget&&s.pivot==null){
+   const reach=1.4+s.speed*.45,hx=s.x-Math.sin(s.heading)*reach,hz=s.z-Math.cos(s.heading)*reach,ahead=sweep(s.x,s.z,hx,hz,s.heading,obstacles,s.y);
+   if(ahead){target=0;braking=true;if(s.speed<.6){const turn=clearTurn(s,obstacles);if(turn)s.pivot=wrap(s.heading+turn);}}
+  }
+  s.speed+=(target-s.speed)*(1-Math.exp(-dt*(braking?9:2.3)));
   if(s.speed<.015)s.speed=0;
   if(s.pivot!=null){
-   if(steer||!(target>0)||navTarget)s.pivot=null; // the rider takes over, or stops pedalling
+   if(steer||!pedalling||navTarget)s.pivot=null; // the rider takes over, or stops pedalling
    else{const d=wrap(s.pivot-s.heading);s.heading=wrap(s.heading+clamp(d,-dt*1.4,dt*1.4));if(Math.abs(d)<=dt*1.4)s.pivot=null;else s.speed=0;}
   }
   if(steer)s.heading=wrap(s.heading+steer*dt*(.35+Math.min(s.speed,16)*.065));
@@ -207,7 +216,7 @@
    // Stopped against it with the pedals still asked for and nobody steering: ease the front wheel round to the nearest
    // clear bearing, so ↑ (or auto-forward) alone gets the bike moving again instead of pressing on the wall for good.
    // The turn is finished standing still (see s.pivot below): setting off half-turned would only meet the wall again, faster.
-   if(target>0&&!steer&&!navTarget&&s.pivot==null){const turn=clearTurn(s,obstacles);if(turn)s.pivot=wrap(s.heading+turn);}
+   if(pedalling&&!steer&&!navTarget&&s.pivot==null){const turn=clearTurn(s,obstacles);if(turn)s.pivot=wrap(s.heading+turn);}
   }
   const n=nearest(s.x,s.z);
   if(isWater(s.x,s.z)){

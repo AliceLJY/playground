@@ -68,7 +68,7 @@ test('resting against a wall, holding ↑ alone gets the bike moving again',()=>
  assert.ok(s.speed>6,`speed ${s.speed.toFixed(1)} m/s after 8 s`);assert.ok(Math.hypot(s.x-from[0],s.z-from[1])>15,'rode away from the wall');
 });
 test('after a fall at a wall, auto-forward rides off without a second fall',()=>{
- const s=free();s.z=14;ride(s,{},4,[longWall]);assert.equal(s.collisions,1,'the test must contain a real fall');assert.equal(s.phase,'crash');
+ const s=free();s.z=14;for(let i=0;i<240&&s.phase==='ride';i++)C.step(s,{forward:true},1/60,[longWall]);assert.equal(s.collisions,1,'the test must contain a real fall (↑ held: auto-forward alone now stops short)');assert.equal(s.phase,'crash');
  const at=[s.x,s.z],worst=ride(s,{},14,[longWall]);
  assert.equal(s.phase,'ride');assert.equal(s.collisions,1,'no second fall on the same wall');
  assert.ok(worst<3,`stood at 0 km/h for ${worst.toFixed(1)} s after getting up`);
@@ -83,4 +83,27 @@ test('the wall never turns the bike for a rider who is steering or not pedalling
 test('boxed in on every side, the bike stays put instead of spinning',()=>{
  const box=[[0,-2.2,3,.5],[0,2.2,3,.5],[-2.2,0,.5,3],[2.2,0,.5,3]].map(([x,z,hx,hz])=>({x,z,hx,hz,angle:0,minY:0,maxY:6,kind:'围栏'}));
  const s=free();ride(s,{forward:true},6,box);assert.ok(Math.hypot(s.x,s.z)<1.2);assert.equal(s.phase,'ride');
+});
+
+// 2026-12-13 (Alice, phone): "开了自动前行，一直往墙里撞". Auto-forward alone held its heading at 30 km/h off every bend
+// and fell at each wall and tree. Now it eases to a stop short of what is ahead, turns to a clear bearing and rides on.
+test('auto-forward alone stops short of a wall, turns and rides on without falling',()=>{
+ const s=free();s.z=14;const worst=ride(s,{},14,[longWall]);
+ assert.equal(s.collisions,0,'no fall');assert.equal(s.phase,'ride');
+ assert.ok(worst<3,`stood at 0 km/h for ${worst.toFixed(1)} s`);
+ assert.ok(s.speed>6,`speed ${s.speed.toFixed(1)} m/s after 14 s`);
+ assert.notEqual(s.heading,0,'turned away from the wall');
+});
+test('auto-forward alone along a walled street with bends: no falls, keeps moving',()=>{
+ // Houses and trees about 9 m either side of the ring road, every 7 m; start at a bend with navigation off.
+ const walls=[];for(let a=0;a<C.END;a+=7)for(const off of [-9.5,9.5]){const p=C.at(C.MAIN,a,off);walls.push({x:p.x,z:p.z,hx:2.4,hz:2.4,angle:p.heading,minY:0,maxY:6,kind:'墙'});}
+ const s=C.create();C.start(s);const p=C.at(C.MAIN,C.END*.36);Object.assign(s,{x:p.x,z:p.z,heading:p.heading,encountered:true,assist:false,cruising:true});
+ const worst=ride(s,{},40,walls);
+ assert.equal(s.collisions,0,'no falls');assert.ok(worst<3,`stood at 0 km/h for ${worst.toFixed(1)} s`);assert.ok(s.distance>120,`rode ${s.distance.toFixed(0)} m`);
+});
+test('the wall check leaves ↑, Shift and navigation alone',()=>{
+ // Holding ↑ into a wall still falls, exactly as before.
+ const pushed=free();pushed.z=14;for(let i=0;i<240&&pushed.phase==='ride';i++)C.step(pushed,{forward:true},1/60,[faceWall]);assert.equal(pushed.collisions,1);
+ // Auto-forward off: nothing moves or turns by itself.
+ const off=free();off.z=1;off.cruising=false;ride(off,{},3,[faceWall]);assert.equal(off.heading,0);assert.equal(off.z,1);
 });
