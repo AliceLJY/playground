@@ -81,7 +81,7 @@
  }
  function navigate(s,id){const route=planRoute(s,id);if(!route)return false;s.routeNav=route;s.assist=true;s.cruising=true;s.manual=0;s.hotspotDwell=0;s.hotspotSuppressed=null;return true;}
  const GATES=[.24,.43,.60,.78,.94].map(f=>f*END);
- function create(){const p=at(MAIN,0);return {phase:'intro',x:p.x,z:p.z,y:p.y,heading:p.heading,speed:0,distance:0,routeAt:0,roadId:'ring',lateral:0,pedal:0,elapsed:0,visits:[],bells:0,cruising:true,assist:false,manual:0,boost:100,boosting:false,collisions:0,collisionCooldown:0,pivot:null,encountered:false,race:null,dialog:null,crash:null,resumePhase:null,surface:'road',routeNav:null,hotspotDwell:0,hotspotHint:null,hotspotInside:null,hotspotSuppressed:null,parkedAt:null};}
+ function create(){const p=at(MAIN,0);return {phase:'intro',x:p.x,z:p.z,y:p.y,heading:p.heading,speed:0,distance:0,routeAt:0,roadId:'ring',lateral:0,pedal:0,elapsed:0,visits:[],bells:0,cruising:true,assist:false,manual:0,boost:100,boosting:false,collisions:0,collisionCooldown:0,pivot:null,nudge:null,encountered:false,race:null,dialog:null,crash:null,resumePhase:null,surface:'road',routeNav:null,hotspotDwell:0,hotspotHint:null,hotspotInside:null,hotspotSuppressed:null,parkedAt:null};}
  function start(s){s.phase='ride';}
  function near(s){return STOPS.find(p=>{const w=at(MAIN,p.at);return Math.hypot(s.x-w.x,s.z-w.z)<12;})||null;}
  function nearHotspot(s){return HOTSPOTS.find(h=>{const p=at(h.road,h.at);return Math.hypot(s.x-p.x,s.z-p.z)<=h.radius;})||null;}
@@ -137,6 +137,16 @@
   }
   return 0;
  }
+ // Turn to a clear bearing. At rest grazing a wall, every bearing can be blocked by the bike's own tail swinging into it:
+ // then shuffle to the nearest spot within a metre that does have a way out (s.nudge), and turn there.
+ function turnAway(s,obstacles){
+  const turn=clearTurn(s,obstacles);if(turn){s.pivot=wrap(s.heading+turn);return;}
+  if(s.elapsed<(s.nudgeRetry||0))return;s.nudgeRetry=s.elapsed+1;
+  for(const d of [.15,.35,.65,1])for(let k=0;k<16;k++){
+   const x=s.x+Math.cos(k*Math.PI/8)*d,z=s.z+Math.sin(k*Math.PI/8)*d;
+   if(!isWater(x,z)&&!sweep(x,z,x,z,s.heading,obstacles,s.y)&&clearTurn({...s,x,z},obstacles)){s.nudge={x,z};return;}
+  }
+ }
  const RIVAL={pace:14.4,push:.9};
  function advanceRace(s,dt,playerCanPass=true){
   const race=s.race;if(race?.status!=='racing')return;
@@ -187,11 +197,25 @@
   let target=input.brake?0:s.boosting?18:input.forward?13:s.cruising&&!s.parkedAt?8.5:0;
   if(surface(s.x,s.z)==='grass')target=Math.min(target,10);
   if(navTarget)target=Math.min(target,Math.abs(navTurn)>.8?1.5:Math.abs(navTurn)>.35?4:navTarget.road==='ring'?8.5:6);
-  s.speed+=(target-s.speed)*(1-Math.exp(-dt*(input.brake?9:2.3)));
+  const pedalling=target>0;let braking=!!input.brake;
+  // 2026-12-13 (Alice): with only auto-forward on, the bike never looked ahead, so off a bend it rode into every wall and
+  // tree at 30 km/h and fell each time. Now auto-forward alone (no keys held, navigation off) eases to a stop short of
+  // whatever is ahead (the river included), then turns on the spot to the nearest clear bearing (s.pivot below) and rides on. ↑, Shift and
+  // steering are left exactly as before: a rider pushing on still can hit the wall.
+  if(pedalling&&s.cruising&&!s.assist&&!input.forward&&!input.boost&&!steer&&!navTarget&&s.pivot==null&&!s.nudge){
+   const reach=1.4+s.speed*.45,hx=s.x-Math.sin(s.heading)*reach,hz=s.z-Math.cos(s.heading)*reach,ahead=sweep(s.x,s.z,hx,hz,s.heading,obstacles,s.y);
+   if(ahead||isWater(hx,hz)){target=0;braking=true;if(s.speed<.6)turnAway(s,obstacles);}
+  }
+  s.speed+=(target-s.speed)*(1-Math.exp(-dt*(braking?9:2.3)));
   if(s.speed<.015)s.speed=0;
   if(s.pivot!=null){
-   if(steer||!(target>0)||navTarget)s.pivot=null; // the rider takes over, or stops pedalling
+   if(steer||!pedalling||navTarget)s.pivot=null; // the rider takes over, or stops pedalling
    else{const d=wrap(s.pivot-s.heading);s.heading=wrap(s.heading+clamp(d,-dt*1.4,dt*1.4));if(Math.abs(d)<=dt*1.4)s.pivot=null;else s.speed=0;}
+  }
+  if(s.nudge){
+   const dx=s.nudge.x-s.x,dz=s.nudge.z-s.z,d=Math.hypot(dx,dz),move=Math.min(d,dt*.9);
+   if(steer||!pedalling||navTarget||d>1.5)s.nudge=null; // taken over, or moved elsewhere meanwhile
+   else{s.speed=0;if(d>0){s.x+=dx/d*move;s.z+=dz/d*move;}if(d-move<1e-6){s.nudge=null;turnAway(s,obstacles);}}
   }
   if(steer)s.heading=wrap(s.heading+steer*dt*(.35+Math.min(s.speed,16)*.065));
   else if(s.assist&&s.manual===0&&s.speed>.1){
@@ -207,7 +231,7 @@
    // Stopped against it with the pedals still asked for and nobody steering: ease the front wheel round to the nearest
    // clear bearing, so ↑ (or auto-forward) alone gets the bike moving again instead of pressing on the wall for good.
    // The turn is finished standing still (see s.pivot below): setting off half-turned would only meet the wall again, faster.
-   if(target>0&&!steer&&!navTarget&&s.pivot==null){const turn=clearTurn(s,obstacles);if(turn)s.pivot=wrap(s.heading+turn);}
+   if(pedalling&&!steer&&!navTarget&&s.pivot==null&&!s.nudge)turnAway(s,obstacles);
   }
   const n=nearest(s.x,s.z);
   if(isWater(s.x,s.z)){
