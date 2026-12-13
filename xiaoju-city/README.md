@@ -7,7 +7,7 @@ Ride an orange cat’s bicycle through a cartoon Guangzhou neighbourhood. Fourte
 ## Play
 
 - Use arrow keys or WASD to ride, Shift / B to boost, E to stop, and M for the map. Touch controls provide the same actions.
-- Automatic pedalling starts on; road-following assistance starts off. Riding through a circle only shows a hint. Stop below 1 km/h for 0.6 seconds, press E, or use “停下来看看” to open its card.
+- Automatic pedalling starts on; road-following assistance starts off. On automatic pedalling alone the bike does not follow the road: short of a wall, tree or the river it stops, turns on the spot to a clear bearing and rides on. Holding accelerate or sprint can still crash. Riding through a circle only shows a hint. Stop below 1 km/h for 0.6 seconds, press E, or use “停下来看看” to open its card.
 - The main card button saves position, heading, journal visits and driving preferences before opening `../<exhibit id>/`. For six hours, the title screen offers both “回到刚才的地方” and “从头逛”. If storage is unavailable, a fresh ride still works without errors.
 - Destinations are grouped by neighbourhood and support automatic navigation. Arriving and parking opens the entrance card.
 - The top journal button counts exhibit visits as N / 14 and increments after entering an exhibit. The three original rest-stop stamps remain separate inside the journal. The calico race, postcards, automatic pedalling and bicycle recovery remain available.

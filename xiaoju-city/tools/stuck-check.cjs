@@ -1,7 +1,8 @@
 // NODE_PATH="$(npm root -g)" node tools/stuck-check.cjs <source-or-built-url> <out-dir> [seconds=50]
 // A visitor who never steers: back from one doorway, Start, tell the calico "今天只想兜风", then touch nothing. Auto-forward is on, navigation is
-// off, so the bike rides straight into the first building. It may fall; what it may not do is stand at 0 km/h afterwards.
-// Samples every 250 ms on the real map with the real colliders and fails on any ride-phase standstill longer than 3 s.
+// off, so the bike heads straight for the first building. Since 2026-12-13 it must stop short, turn and ride on: no string of falls
+// (it used to fall about every ten seconds), and no standing at 0 km/h either.
+// Samples every 250 ms on the real map with the real colliders and fails on more than one fall or any ride-phase standstill of 3 s.
 // Written 2026-11-11 against a build that stood against the arcade wall for good after its first fall.
 const {chromium}=require('playwright'),fs=require('node:fs');
 const [base,out,secs='50']=process.argv.slice(2);if(!base||!out)throw Error('URL and output directory required');fs.mkdirSync(out,{recursive:true});
@@ -26,7 +27,8 @@ const [base,out,secs='50']=process.argv.slice(2);if(!base||!out)throw Error('URL
  const last=samples.at(-1),falls=last.collisions,moved=samples.reduce((d,s,i)=>i?d+Math.hypot(s.x-samples[i-1].x,s.z-samples[i-1].z):0,0);
  const checks=[
   ['the calico was met and declined (after one doorway, as the current rule wants)',declined&&resumed.includes('datai-teahouse'),{visits:resumed}],
-  ['the run contains at least one real fall',falls>=1,{falls}],
+  ['the run really meets obstacles: it stops or falls at least once',falls>=1||worst>0,{falls,worst}],
+  ['auto-forward alone does not keep falling (at most one fall)',falls<=1,{falls}],
   ['never stands at 0 km/h in the ride phase for 3 s',worst<3,{worst,worstAt}],
   ['still rolling in the last 10 s',samples.filter(s=>s.t>Number(secs)-10).some(s=>s.speed>3)],
   ['no page errors',errors.length===0,errors],

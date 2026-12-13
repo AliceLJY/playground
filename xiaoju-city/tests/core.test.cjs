@@ -107,3 +107,20 @@ test('the wall check leaves ↑, Shift and navigation alone',()=>{
  // Auto-forward off: nothing moves or turns by itself.
  const off=free();off.z=1;off.cruising=false;ride(off,{},3,[faceWall]);assert.equal(off.heading,0);assert.equal(off.z,1);
 });
+// 2026-12-13, 400 one-minute runs on the real map (430 colliders): with walls no longer stopping it, the bike reached the river
+// twice as often, and a bike that had come to rest grazing a hedge found every turn blocked by its own tail and stood there for good.
+test('auto-forward alone stops short of the river and turns back, ↑ still rides in',()=>{
+ const s=free();s.x=-45;s.z=C.SHORE-25;s.heading=Math.PI;const worst=ride(s,{},14,[]);
+ assert.equal(s.collisions,0,'rode into the river');assert.ok(s.cruising);assert.ok(s.z<C.SHORE,`z ${s.z.toFixed(1)}`);
+ assert.ok(worst<3,`stood at 0 km/h for ${worst.toFixed(1)} s`);assert.ok(s.distance>50,`rode ${s.distance.toFixed(0)} m`);
+ const pushed=free();pushed.x=-45;pushed.z=C.SHORE-25;pushed.heading=Math.PI;for(let i=0;i<600&&pushed.phase==='ride';i++)C.step(pushed,{forward:true},1/60,[]);
+ assert.equal(pushed.crash?.water,true,'holding ↑ into the river must still fall in');
+});
+test('at rest grazing a hedge, auto-forward works itself loose and rides on',()=>{
+ // Exact resting pose from the real map: front wheel and tail both touching the long hedge along z=-163.
+ const hedge={x:-52,z:-163,hx:182.5,hz:.3,angle:0,minY:0,maxY:2,kind:'绿篱'};
+ for(const held of [{},{forward:true}]){
+  const s=free();Object.assign(s,{x:-189.939,z:-162.0169,heading:1.5381});const worst=ride(s,held,10,[hedge]);
+  assert.ok(worst<3,`stood at 0 km/h for ${worst.toFixed(1)} s`);assert.ok(s.distance>20,`rode ${s.distance.toFixed(0)} m`);assert.ok(s.z>-162.2,'never crosses the hedge');
+ }
+});
