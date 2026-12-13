@@ -26,7 +26,7 @@ function instrument(){
   const G=WebGLRenderingContext.prototype,active=G.activeTexture,bind=G.bindTexture,image=G.texImage2D,del=G.deleteTexture,bound={};let unit=0;
   G.activeTexture=function(u){unit=u;R.gl=this;return active.call(this,u);};
   G.bindTexture=function(t,x){bound[unit]=x;return bind.call(this,t,x);};
-  G.texImage2D=function(...a){const px=a.length>6?a[3]*a[4]:a[5].naturalWidth*a[5].naturalHeight;R.tex.set(bound[unit],px*4);return image.apply(this,a);};
+  G.texImage2D=function(...a){const px=a.length>6?a[3]*a[4]:a[5].naturalWidth*a[5].naturalHeight;if(!this.isContextLost())R.tex.set(bound[unit],px*4);return image.apply(this,a);};
   G.deleteTexture=function(t){R.tex.delete(t);return del.call(this,t);};
 }
 
@@ -98,6 +98,34 @@ function instrument(){
     await page.evaluate(()=>window.__lose.restoreContext());await page.waitForTimeout(1500);
     check('context back after all: the sentence goes and she is drawn',await notice(page)===null&&await catPixels(page)>200,[await notice(page),await catPixels(page)]);
     check('lost page: no page errors',!errors.length,errors);await ctx.close();
+  }
+  // lost again while the pictures are still being put back: each pose is loaded once, no second set is left behind
+  {
+    const ctx=await browser.newContext(SIZES.desktop.ctx),page=await ctx.newPage(),errors=[];page.on('pageerror',e=>errors.push(e.message));await page.addInitScript(instrument);
+    await page.addInitScript(()=>{const st=window.setTimeout;window.setTimeout=(f,ms,...a)=>st(f,ms===0?120:ms,...a);});   // a slow phone: every upload waits
+    await page.goto(base);await page.waitForFunction(()=>window.__lumao&&window.__lumao.ready,null,{polling:100});
+    await page.evaluate(()=>{const x=window.__lose=window.__freeze.gl.getExtension('WEBGL_lose_context');document.getElementById('gl').addEventListener('webglcontextlost',()=>window.__freeze.tex.clear());
+      const st=window.setTimeout;x.loseContext();st(()=>x.restoreContext(),200);st(()=>x.loseContext(),600);st(()=>x.restoreContext(),800);});
+    await page.waitForTimeout(5000);const held=await page.evaluate(()=>window.__freeze.tex.size),cat=await catPixels(page);
+    check('context lost twice in a row: one set of pictures is held, and she is drawn',held===9&&cat>200&&!errors.length,{held,cat,errors});await ctx.close();
+  }
+  // a page that only manages a frame every 450 ms steps its quality down; at ten frames a second the notice still comes after three real seconds
+  {
+    const slow=async ms=>{const ctx=await browser.newContext(SIZES.desktop.ctx),page=await ctx.newPage();await page.addInitScript(instrument);
+      await page.addInitScript(ms=>{window.requestAnimationFrame=f=>window.setTimeout(()=>f(performance.now()),ms);},ms);
+      await page.goto(base);await page.waitForFunction(()=>window.__lumao&&window.__lumao.ready,null,{polling:100});return{ctx,page};};
+    const a=await slow(450);await a.page.waitForTimeout(6000);const layers=await a.page.evaluate(()=>window.__lumao.probe().layers);
+    check('very slow frames step the quality down',layers<10,layers);await a.ctx.close();
+    const b=await slow(100);await b.page.evaluate(()=>window.__freeze.gl.getExtension('WEBGL_lose_context').loseContext());await b.page.waitForTimeout(4500);
+    const said=await notice(b.page);check('slow page, context lost: the notice comes after three real seconds',/重新打开/.test(said||''),said);await b.ctx.close();
+  }
+  // touching the page before the first pictures are there does nothing, and breaks nothing
+  {
+    const ctx=await browser.newContext(SIZES.desktop.ctx),page=await ctx.newPage(),errors=[];page.on('pageerror',e=>errors.push(e.message));await page.addInitScript(instrument);
+    await page.route('**/cat-base.webp',async r=>{await new Promise(k=>setTimeout(k,2500));await r.continue();});
+    await page.goto(base,{waitUntil:'domcontentloaded'});await page.waitForTimeout(600);await page.mouse.click(530,250);await page.keyboard.press('c');
+    await page.waitForFunction(()=>window.__lumao&&window.__lumao.ready,null,{polling:100});await page.waitForTimeout(600);
+    check('touched while loading: no page errors, and she still appears',!errors.length&&await catPixels(page)>200,errors);await ctx.close();
   }
   // the real thing: the GPU process dies, taking every canvas with it (the room behind her included)
   {

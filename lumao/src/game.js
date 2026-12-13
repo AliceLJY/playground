@@ -267,7 +267,7 @@ const tToCss=(tx,ty)=>{const d=dispJS(tx,ty);return[ox+(tx+d[0])*cw,oy+(ty+d[1])
 function pix(tx,ty){if(!maskPix)return-1;const i=Math.round(tx*(maskPix.w-1)),j=Math.round(ty*(maskPix.h-1));return(i<0||j<0||i>=maskPix.w||j>=maskPix.h)?-1:(j*maskPix.w+i)*4;}
 function headHit(tx,ty){const k=pix(tx,ty);return k>=0&&maskPix.d[k]>128&&maskPix.a[k+3]>128;}
 
-function down(cx,cy){const [tx,ty]=cssToT(cx,cy),c=t2c(tx,ty);finger={tx,ty,x:c[0],y:c[1],head:headHit(tx,ty)};S.down(c[0],c[1]);lastFinger={x:tx,y:ty};}
+function down(cx,cy){if(!S)return;const [tx,ty]=cssToT(cx,cy),c=t2c(tx,ty);finger={tx,ty,x:c[0],y:c[1],head:headHit(tx,ty)};S.down(c[0],c[1]);lastFinger={x:tx,y:ty};}
 function move(cx,cy){
   if(!finger)return;
   const [tx,ty]=cssToT(cx,cy),c=t2c(tx,ty);
@@ -280,7 +280,7 @@ function move(cx,cy){
     if(r.kind==='with')M.swayV+=0.0016*Math.min(1,r.len*20);
     if(r.picked>0)for(let i=0;i<r.picked;i++)spawnHair(cx,cy);}
 }
-function up(){finger=null;S.up();}
+function up(){finger=null;if(S)S.up();}
 function noteStroke(){if(!stroked){stroked=true;hintEl.hidden=true;}}
 
 // ---------- loose hair ----------
@@ -307,6 +307,7 @@ function updateHairs(dt){
   }
 }
 function clap(){
+  if(!S)return;   // her pictures are still loading
   if(hand.shown===0&&S.fur.hand.hairs===0)return;
   C.clap(S.fur);audio.clap();vibe(HAPTIC.clap);
   for(const s of hand.stuck){if(P.length>420)break;P.push({x:hand.x+s.x,y:hand.y+s.y,vx:(Math.random()-0.35)*260,vy:-120-Math.random()*160,a:s.a,va:(Math.random()-0.5)*9,len:s.len,bend:s.bend,col:s.col,t:0,phase:'off'});}
@@ -516,16 +517,20 @@ function update(dt){
   if(hand.clapT>=0){hand.clapT+=dt;if(hand.clapT>0.7)hand.clapT=-1;}
 }
 // Steps the quality down when frames stay slow: two runs of 40 frames averaging over 36 ms (a phone saving power runs at 33, that is fine).
-// Never back up, so it cannot flicker between tiers. Gaps from loading or a hidden tab do not count; the fixed views keep full quality.
-const pace={n:0,ms:0,slow:0};
+// Never back up, so it cannot flicker between tiers. A single long gap (loading, a hidden tab) does not count, four in a row do;
+// the fixed views keep full quality.
+const pace={n:0,ms:0,slow:0,gaps:0};
 function watchPace(ms){
-  if(VIEW||tier===TIERS.length-1||!loaded||switching||document.hidden||ms>400){pace.n=pace.ms=0;return;}
-  pace.n++;pace.ms+=ms;if(pace.n<40)return;
-  pace.slow=pace.ms/pace.n>36?pace.slow+1:0;pace.n=pace.ms=0;
-  if(pace.slow===2){pace.slow=0;tier++;layout();}
+  if(VIEW||tier===TIERS.length-1||!loaded||switching||document.hidden){pace.n=pace.ms=pace.gaps=0;return;}
+  if(ms>400){pace.n=pace.ms=0;if(++pace.gaps<4)return;pace.slow=2;}
+  else{
+    pace.gaps=0;pace.n++;pace.ms+=ms;if(pace.n<40)return;
+    pace.slow=pace.ms/pace.n>36?pace.slow+1:0;pace.n=pace.ms=0;
+  }
+  if(pace.slow>=2){pace.slow=pace.gaps=0;tier++;layout();}
 }
 function frame(now){
-  const gap=now-last,dt=Math.min(1/30,gap/1000);last=now;watchPace(gap);waitForContext(dt);
+  const gap=now-last,dt=Math.min(1/30,gap/1000);last=now;watchPace(gap);waitForContext(Math.min(1,gap/1000));   // real time, but a long sleep in the background is not a wait
   if(!S){requestAnimationFrame(frame);return;}
   if(!frozen)update(dt);
   draw(T);
@@ -537,8 +542,8 @@ function frame(now){
 // mood live outside the context, so when it comes back she carries on where she was; if it does not, the page says so instead of staying empty.
 const LOST_TEXT='猫的画面丢了，请重新打开这个页面。';
 let lostFor=-1,restores=0;   // seconds on screen without a context, -1 while all is well; restores marks textures made before the last restore
-function waitForContext(dt){
-  if(lostFor<0||lostFor>3)return;lostFor+=dt;
+function waitForContext(sec){
+  if(lostFor<0||lostFor>3)return;lostFor+=sec;
   if(lostFor>3)lostNotice();
 }
 function lostNotice(){$('nogl').textContent=LOST_TEXT;$('nogl').hidden=false;}
@@ -590,11 +595,13 @@ window.__PLAYTEST__={get ready(){return started&&loaded&&viewDone&&!switching&&!
 
 layout();started=true;requestAnimationFrame(frame);
 const nextTask=()=>new Promise(ok=>setTimeout(ok,0));
+const loading={};   // loads on their way, by cat/pose: asking again (a context lost twice in a row does) joins the one already running
 function loadPose(c,p){
   const key=c+'/'+p,dir=catDir(c,p);
   if(PT[key]){keepPose(key);return Promise.resolve(PT[key]);}
+  if(loading[key])return loading[key];
   const data=DATA[c]&&DATA[c][p]?Promise.resolve(DATA[c][p]):fetch(dir+'/data.json').then(r=>{if(!r.ok)throw new Error('missing '+dir);return r.json();}).then(k=>{(DATA[c]=DATA[c]||{})[p]=k;return k;});
-  return data.then(k=>Promise.all(['base','masks',...k.states].map(n=>loadImg(n==='masks'?`${dir}/cat-masks.png`:`${dir}/cat-${n}.webp`).then(img=>[n,img]))).then(async list=>{
+  return loading[key]=data.then(k=>Promise.all(['base','masks',...k.states].map(n=>loadImg(n==='masks'?`${dir}/cat-masks.png`:`${dir}/cat-${n}.webp`).then(img=>[n,img]))).then(async list=>{
     // CPU copies of the picture (colour and alpha) and the head region, for hit tests, hair colour and the layout check
     const cv=document.createElement('canvas');cv.width=k.size[0];cv.height=k.size[1];const cx=cv.getContext('2d',{willReadFrequently:true});
     const im=list.find(l=>l[0]==='base')[1],mk=list.find(l=>l[0]==='masks')[1];
@@ -602,10 +609,10 @@ function loadPose(c,p){
     let tex,made;
     do{   // a context lost and restored on the way leaves dead textures behind: make them again
       made=restores;tex={};const units={base:0,masks:3};
-      for(const [n,img] of list){await nextTask();tex[n]=texFrom(img,units[n]!=null?units[n]:1);}   // one picture per turn, so the cat on screen keeps moving
+      for(const [n,img] of list){await nextTask();if(made!==restores)break;tex[n]=texFrom(img,units[n]!=null?units[n]:1);}   // one picture per turn, so the cat on screen keeps moving
     }while(made!==restores);
     PT[key]={tex,kmask:kmaskTex(k),pix:{w:cv.width,h:cv.height,a,d}};keepPose(key);return PT[key];
-  }));
+  })).finally(()=>{delete loading[key];});
 }
 // switching pose or cat keeps the hair on your hand; the cat (and her fur) start fresh
 // A choice made while another cat (or pose) is still loading is kept, not dropped: `going` is what is being fetched,
