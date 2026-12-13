@@ -22,7 +22,7 @@
 cd shouying && python3 -m http.server 8971 --bind 127.0.0.1
 ```
 
-打开 `http://127.0.0.1:8971/`。测试：`node --test tests/*.test.cjs`。没有构建步骤，发布时原样拷贝 `index.html` 和 `src/`。
+打开 `http://127.0.0.1:8971/`。测试：`node --test tests/*.test.cjs`；浏览器检查：`NODE_PATH="$(npm root -g)" node tools/browser-check.cjs <地址> <输出目录>`。没有构建步骤，发布时原样拷贝 `index.html` 和 `src/`。
 
 固定机位：`?view=hero`、`?view=stress`、`?view=over`。规格见 [SPEC.md](SPEC.md)，验证记录见 [VERIFICATION.md](VERIFICATION.md)。
 

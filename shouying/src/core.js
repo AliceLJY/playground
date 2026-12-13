@@ -41,6 +41,16 @@ function create(o){
   }
   function setDrift(l){const a=rnd(0,6.283),v=live?C.drift*rnd(.7,1.3):0;l.vx=Math.cos(a)*v;l.vy=Math.sin(a)*v;}
   function newLantern(){const l={id:s.id++,x:0,y:0,a:0,st:'in',age:0,lit:0,ember:0,hot:0,pulse:0,vx:0,vy:0};const p=freeSpot(null);l.x=p.x;l.y=p.y;setDrift(l);return l;}
+  // drifting rings bounce off each other, so two never overlap and a tap always has one obvious target
+  function keepApart(){
+    const min=s.R*2.15,on=s.lan.filter(l=>l.st!=='out'),x0=s.R+8,x1=s.W-s.R-8,y0=s.top+s.R,y1=s.bot-s.R;
+    for(let pass=0;pass<3;pass++)for(let i=0;i<on.length;i++)for(let j=0;j<i;j++){
+      const a=on[i],b=on[j],d=dist(a,b);if(d>=min)continue;
+      const nx=d?(a.x-b.x)/d:1,ny=d?(a.y-b.y)/d:0,push=(min-d)/2,rel=(a.vx-b.vx)*nx+(a.vy-b.vy)*ny;
+      a.x=clamp(a.x+nx*push,x0,x1);a.y=clamp(a.y+ny*push,y0,y1);b.x=clamp(b.x-nx*push,x0,x1);b.y=clamp(b.y-ny*push,y0,y1);
+      if(rel<0){a.vx-=rel*nx;a.vy-=rel*ny;b.vx+=rel*nx;b.vy+=rel*ny;}
+    }
+  }
   const count=()=>(s.bot-s.top)>560?5:4;
   function fit(){
     while(s.lan.length<count())s.lan.push(newLantern());
@@ -125,6 +135,7 @@ function create(o){
       l.lit=0;l.ember=0;
       if(l.st==='on'&&l.age>CFG.idle&&!s.flies.some(f=>dist(f,l)<s.R*1.6))l.st='out';
     }
+    if(C.drift&&live)keepApart();
     for(let i=s.flies.length-1;i>=0;i--){
       const f=s.flies[i];f.age+=dt;f.ph+=dt*3.2;f.rot+=dt*4;
       const sp=Math.hypot(f.vx,f.vy)||1,nx=-f.vy/sp,ny=f.vx/sp,w=Math.sin(f.ph)*f.wob;

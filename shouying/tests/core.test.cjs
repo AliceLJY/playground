@@ -74,3 +74,16 @@ test('spec 7.8: a tap away from every ring changes nothing',()=>{
   const r=g.tap(-200,-200);
   assert.equal(r.type,'none');assert.deepEqual([g.state.score,g.state.combo,g.state.t],before);
 });
+
+test('spec 7.9: drifting rings keep apart, so a tap always has one obvious target',()=>{
+  // Found 2026-12-13 reading ?view=stress: on levels 3-5 two rings floated on top of each other.
+  for(const dims of [{W:390,H:664,top:90,bot:590},{W:360,H:600,top:90,bot:526},{W:520,H:340,top:90,bot:266}])
+  for(let lv=3;lv<=LEVELS.length;lv++)for(const seed of SEEDS){
+    let worst=1e9,moved=0;
+    C.run(seed,'human',lv,dims,st=>{const on=st.lan.filter(l=>l.st!=='out'&&l.a>=.5);
+      for(const l of on)moved+=Math.abs(l.vx);
+      for(let i=0;i<on.length;i++)for(let j=0;j<i;j++)worst=Math.min(worst,Math.hypot(on[i].x-on[j].x,on[i].y-on[j].y)/st.R);});
+    assert.ok(moved>0,'rings never drifted in this sample');
+    assert.ok(worst>=2,`level ${lv} seed ${seed} ${dims.W}x${dims.H}: ring centres ${worst.toFixed(2)} radii apart, they overlap`);
+  }
+});

@@ -12,7 +12,7 @@ let W=390,H=664,DPR=1,dims=null,bg=null,spr={};
 let lv=Math.min(LEVELS.length,Math.max(1,+store.get('shouying.lv')||1));
 const bestKey=n=>'shouying.best.'+n;
 const bests=LEVELS.map((_,i)=>+store.get(bestKey(i+1))||0);
-let game=null,running=false,paused=false,frozen=false,fx=[],txt=[],multFlash=0,hint=1,seed=(Math.random()*1e9)|0;
+let game=null,running=false,paused=false,frozen=false,viewing=false,endedAt=-1e9,fx=[],txt=[],multFlash=0,hint=1,seed=(Math.random()*1e9)|0;
 
 /* ---------- sound (Web Audio, starts on the first tap) ---------- */
 let ac=null,sOn=store.get('shouying.snd')!=='0';
@@ -73,7 +73,7 @@ function makeBg(){
   while(x<W+10){
     const w=50+sr()*70,h=18+sr()*36,y=base-h;
     g.beginPath();g.moveTo(x,H);g.lineTo(x,y);
-    if(sr()<.45){g.lineTo(x+w*.1,y);g.quadraticCurveTo(x+w*.1,y-26,x+w*.5,y-30);g.quadraticCurveTo(x+w*.9,y-26,x+w*.9,y);g.lineTo(x+w,y);}
+    if(sr()<.45){const e=24+w*.08;g.lineTo(x,y-3);g.quadraticCurveTo(x+w*.2,y-3,x+w*.24,y-e*.55);g.bezierCurveTo(x+w*.27,y-e*1.15,x+w*.73,y-e*1.15,x+w*.76,y-e*.55);g.quadraticCurveTo(x+w*.8,y-3,x+w,y-3);g.lineTo(x+w,y);}
     else{g.lineTo(x-4,y+3);g.quadraticCurveTo(x+w*.25,y-4,x+w*.5,y-14);g.quadraticCurveTo(x+w*.75,y-4,x+w+4,y+3);g.lineTo(x+w,y);}
     g.lineTo(x+w,H);g.closePath();g.fill();
     if(sr()<.6){g.fillStyle='rgba(255,207,122,.55)';g.fillRect(x+w*.35,y+h*.35,5,7);if(sr()<.5)g.fillRect(x+w*.6,y+h*.35,5,7);g.fillStyle='#051416';}
@@ -86,7 +86,7 @@ function makeBg(){
 /* ---------- layout ---------- */
 function resize(){
   const r=stage.getBoundingClientRect();
-  W=Math.max(300,r.width);H=Math.max(420,r.height);DPR=Math.min(2,window.devicePixelRatio||1);
+  W=Math.max(300,r.width);H=Math.max(240,r.height);DPR=Math.min(2,window.devicePixelRatio||1);
   cv.width=Math.round(W*DPR);cv.height=Math.round(H*DPR);
   dims={W,H,top:hud.getBoundingClientRect().bottom-r.top+12,bot:H-Math.max(64,H*.1)-10};
   makeSprites();makeBg();
@@ -105,9 +105,9 @@ function start(){
   tone(PENT[0],.25,'triangle',.12);tone(PENT[4],.3,'triangle',.12,0,.1);
 }
 function end(){
-  running=false;sEnd();
+  running=false;endedAt=performance.now();sEnd();
   const s=game.state,i=lv-1,isNew=s.score>bests[i]&&s.score>0;
-  if(isNew){bests[i]=s.score;store.set(bestKey(lv),String(s.score));}
+  if(isNew){bests[i]=s.score;if(!viewing)store.set(bestKey(lv),String(s.score));}
   $('eTitle').textContent='时间到 · 第'+lv+'关 '+LEVELS[i].n;
   $('eScore').textContent=s.score.toLocaleString('zh-CN');
   $('eCombo').textContent=s.bestCombo;$('eCaught').textContent=s.caught;$('eBest').textContent=bests[i].toLocaleString('zh-CN');
@@ -122,8 +122,10 @@ function renderLv(){
 function setLevel(n){lv=n;store.set('shouying.lv',String(lv));attract();renderLv();}
 $('lvs').addEventListener('click',e=>{const b=e.target.closest('button[data-lv]');if(b){audio();setLevel(+b.dataset.lv);}});
 $('bStart').addEventListener('click',start);
-$('bAgain').addEventListener('click',start);
-$('bMenu').addEventListener('click',()=>{$('ovEnd').hidden=true;attract();renderLv();$('ovStart').hidden=false;});
+// The round ends mid-tapping and these buttons appear right under the thumb: ignore taps for the first 0.6 s.
+const settled=()=>performance.now()-endedAt>600;
+$('bAgain').addEventListener('click',()=>{if(settled())start();});
+$('bMenu').addEventListener('click',()=>{if(!settled())return;$('ovEnd').hidden=true;attract();renderLv();$('ovStart').hidden=false;});
 $('bResume').addEventListener('click',()=>{audio();paused=false;$('ovPause').hidden=true;last=performance.now();});
 document.addEventListener('visibilitychange',()=>{if(document.hidden&&running&&!paused&&!frozen){paused=true;$('ovPause').hidden=false;}});
 
@@ -245,7 +247,7 @@ function loop(now){
 function fixedView(v){
   const plan={hero:{level:1,pilot:'precise',at:20},stress:{level:5,pilot:'human',at:40},over:{level:3,pilot:'human',at:99}}[v];
   if(!plan)return false;
-  lv=plan.level;seed=+Q.get('seed')||7;start();
+  viewing=true;lv=plan.level;seed=+Q.get('seed')||7;start();hint=0; // an autopilot's score is never saved as the visitor's best
   const pl=K.pilot(plan.pilot,seed);let n=0;
   while(running&&game.state.el<plan.at&&n++<120*90){pl(game);game.step(K.CFG.step);for(const e of game.state.events.splice(0))if(e.type==='over'||e.type==='catch')handle(e);fx=[];txt=[];}
   frozen=plan.at<99;document.documentElement.dataset.view=v;

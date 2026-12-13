@@ -22,7 +22,7 @@ Portrait phone, one thumb, readable with sound off (green ring: tap; red ring: d
 cd shouying && python3 -m http.server 8971 --bind 127.0.0.1
 ```
 
-Open `http://127.0.0.1:8971/`. Tests: `node --test tests/*.test.cjs`. No build step; `index.html` and `src/` are published as they are.
+Open `http://127.0.0.1:8971/`. Tests: `node --test tests/*.test.cjs`; browser check: `NODE_PATH="$(npm root -g)" node tools/browser-check.cjs <url> <out-dir>`. No build step; `index.html` and `src/` are published as they are.
 
 Fixed views: `?view=hero`, `?view=stress`, `?view=over`. Spec in [SPEC.md](SPEC.md), verification notes in [VERIFICATION.md](VERIFICATION.md).
 
