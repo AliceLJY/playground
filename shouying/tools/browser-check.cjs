@@ -30,15 +30,15 @@ const VIEWS={p390:[390,664,true],p412:[412,700,true],p360:[360,600,true],land:[7
   const ctx=await browser.newContext({viewport:{width:390,height:664},hasTouch:true,isMobile:true,deviceScaleFactor:2}),p=await open(ctx);
   await p.locator('#snd').tap({timeout:2000}).catch(()=>{});
   check('sound can be switched off from the title',await p.evaluate(()=>localStorage.getItem('shouying.snd'))==='0');
-  await p.locator('#bStart').tap();let shots=0;const t0=Date.now();
-  while(Date.now()-t0<80000){
-    const s=await p.evaluate(()=>__PLAYTEST__.snapshot());if(s.phase==='over')break;
+  await p.locator('#bStart').tap();let shots=0,clock=0;const t0=Date.now();
+  while(Date.now()-t0<150000){ // gold fireflies add 3 s each, so a good round runs past 80 s
+    const s=await p.evaluate(()=>__PLAYTEST__.snapshot());clock=s.el;if(s.phase==='over')break;
     const L=s.rings.find(r=>r.st==='on'&&r.lit&&!r.ember);if(L)await p.touchscreen.tap(L.x,L.y);
     if(shots<4&&Date.now()-t0>shots*8000+3000)await p.screenshot({path:`${out}/play-${++shots}.png`});
     await p.waitForTimeout(60);
   }
   const end=await p.evaluate(()=>{const s=__PLAYTEST__.snapshot();document.getElementById('bAgain').click();return{phase:s.phase,caught:s.caught,score:s.score,after:__PLAYTEST__.snapshot().phase,best:+localStorage.getItem('shouying.best.1')};});
-  console.log('played round',JSON.stringify(end));
+  console.log('played round',JSON.stringify(end),`${((Date.now()-t0)/1000).toFixed(0)} s on the wall clock, ${clock.toFixed(0)} s of game time`);
   check('a round played by real taps catches fireflies and reaches the result page',end.phase==='over'&&end.caught>=15,end);
   check('a stray tap as the round ends does not skip the result page',end.after==='over',end);
   check('the best score is saved',end.best===end.score&&end.score>0,end);
