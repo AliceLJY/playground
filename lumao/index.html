@@ -11,6 +11,7 @@
 html,body{margin:0;height:100%;background:#e6d9c4;overflow:hidden;overscroll-behavior:none}
 canvas{position:fixed;left:0;top:0;display:block}
 #gl{pointer-events:none}
+#shade{position:fixed;left:0;top:0;pointer-events:none;will-change:transform,opacity;background:radial-gradient(closest-side,rgba(70,40,15,0.32),rgba(70,40,15,0))}
 #fx{touch-action:none;-webkit-user-select:none;user-select:none;-webkit-tap-highlight-color:transparent;cursor:grab}
 #fx:active{cursor:grabbing}
 .ui{position:fixed;font:500 15px "PingFang SC","Hiragino Sans GB","Noto Sans CJK SC",system-ui,sans-serif;color:#4a4036}
@@ -36,6 +37,7 @@ canvas{position:fixed;left:0;top:0;display:block}
 </head>
 <body>
 <canvas id="bg" aria-hidden="true"></canvas>
+<div id="shade" aria-hidden="true"></div>
 <canvas id="gl" aria-hidden="true"></canvas>
 <canvas id="fx" tabindex="0" aria-label="一只橘猫侧身站着：沿着背从头往尾巴撸是顺毛，往回撸是逆毛；左上角的手粘了毛，点一下拍掉。键盘按空格或右方向键顺毛撸一下，左方向键逆毛撸一下，C 拍手"></canvas>
 <button id="sound" class="ui btn" type="button" aria-pressed="true">声音 开</button>
@@ -48,6 +50,6 @@ canvas{position:fixed;left:0;top:0;display:block}
 <script src="src/core.js?v=20261128d"></script>
 <script src="src/cat-data.js?v=20261128d"></script>
 <script src="src/cats.js?v=20261206b"></script>
-<script src="src/game.js?v=20261208a"></script>
+<script src="src/game.js?v=20261214a"></script>
 </body>
 </html>

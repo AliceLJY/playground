@@ -15,12 +15,15 @@ const POSE_NAME={stand:'站着',belly:'躺着',sleep:'睡着'};
 let stored=null;try{stored=localStorage.getItem('lumao.cat');}catch(e){}
 let CAT=CATS[qs.get('cat')]?qs.get('cat'):(!qs.get('view')&&CATS[stored])?stored:'xiaoju';
 let POSE=POSE_NAME[qs.get('pose')]?qs.get('pose'):'stand',K=DATA.xiaoju[POSE];
-const VIEW=qs.get('view')||'',LAYERS=qs.get('q')==='low'?6:10;
+const VIEW=qs.get('view')||'';
+// fur layers, pixels of the cat layer (as a share of the page's) and the page's pixel-ratio cap; a phone that cannot keep up steps down
+const TIERS=[{layers:10,cat:1,dpr:2},{layers:6,cat:0.75,dpr:2},{layers:5,cat:0.75,dpr:1.5}];
+let tier=qs.get('q')==='low'?1:0;
 const $=id=>document.getElementById(id);
-const bg=$('bg'),gl_c=$('gl'),fx=$('fx'),hintEl=$('hint'),soundBtn=$('sound');
+const bg=$('bg'),gl_c=$('gl'),fx=$('fx'),shade=$('shade'),hintEl=$('hint'),soundBtn=$('sound');
 const bx=bg.getContext('2d'),fc=fx.getContext('2d'),hc=document.createElement('canvas').getContext('2d');   // hc: hit tests in hand units
 let AT=K.aspect,T0=K.torso.p0,T1=K.torso.p1;const ACROSS=0.56;
-let DPR=Math.min(2,window.devicePixelRatio||1),VW=0,VH=0,cw=0,ch=0,ox=0,oy=0;   // css: the cat picture's rect
+let DPR=1,CATR=1,VW=0,VH=0,cw=0,ch=0,ox=0,oy=0;   // DPR: room and hair pixels per css px, CATR: cat layer's; the rest css: the cat picture's rect
 let seed=Number(qs.get('seed'))||7;
 let S,frozen=false,viewDone=!VIEW,started=false,stroked=false,loaded=false;
 
@@ -35,7 +38,7 @@ const pk=()=>CAT+'/'+POSE;
 
 // ---------- WebGL ----------
 const gl=gl_c.getContext('webgl',{premultipliedAlpha:false,alpha:true,antialias:false});
-if(!gl){$('nogl').hidden=false;return;}
+if(!gl||gl.isContextLost()){$('nogl').hidden=false;return;}
 const VS=`attribute vec2 a;uniform vec4 u_rect;uniform vec2 u_res;
 void main(){vec2 p=u_rect.xy+a*u_rect.zw;gl_Position=vec4(p.x/u_res.x*2.-1.,1.-p.y/u_res.y*2.,0.,1.);}`;
 const FS=`
@@ -143,14 +146,19 @@ void main(){
   gl_FragColor=vec4(o.rgb/o.a,o.a);
 }`;
 function sh(type,src){const s=gl.createShader(type);gl.shaderSource(s,src);gl.compileShader(s);if(!gl.getShaderParameter(s,gl.COMPILE_STATUS))throw new Error(gl.getShaderInfoLog(s));return s;}
-const prog=gl.createProgram();gl.attachShader(prog,sh(gl.VERTEX_SHADER,VS));gl.attachShader(prog,sh(gl.FRAGMENT_SHADER,FS));gl.linkProgram(prog);
-if(!gl.getProgramParameter(prog,gl.LINK_STATUS))throw new Error(gl.getProgramInfoLog(prog));
-gl.useProgram(prog);
-const U={};for(const n of ['u_res','u_org','u_sz','u_base','u_va','u_vb','u_masks','u_map','u_kmask','u_vmix','u_aBase','u_bBase','u_time','u_layers','u_torso','u_tailPivot','u_neckPivot','u_tailLen',
-  'u_tailAng','u_tailTip','u_headRot','u_headOff','u_arch','u_butt','u_crouch','u_hop','u_breath','u_twitch','u_sway','u_press','u_trail','u_finger','u_rect','u_at','u_py','u_floor','u_bellyY'])U[n]=gl.getUniformLocation(prog,n);
-const qb=gl.createBuffer();gl.bindBuffer(gl.ARRAY_BUFFER,qb);gl.bufferData(gl.ARRAY_BUFFER,new Float32Array([0,0,1,0,0,1,1,1]),gl.STATIC_DRAW);
-const al=gl.getAttribLocation(prog,'a');gl.enableVertexAttribArray(al);gl.vertexAttribPointer(al,2,gl.FLOAT,false,0,0);
-gl.enable(gl.BLEND);gl.blendFunc(gl.SRC_ALPHA,gl.ONE_MINUS_SRC_ALPHA);
+const UNIFORMS=['u_res','u_org','u_sz','u_base','u_va','u_vb','u_masks','u_map','u_kmask','u_vmix','u_aBase','u_bBase','u_time','u_layers','u_torso','u_tailPivot','u_neckPivot','u_tailLen',
+  'u_tailAng','u_tailTip','u_headRot','u_headOff','u_arch','u_butt','u_crouch','u_hop','u_breath','u_twitch','u_sway','u_press','u_trail','u_finger','u_rect','u_at','u_py','u_floor','u_bellyY'];
+const U={};
+// everything the context holds besides the textures; runs at the start and again when a lost context comes back
+function initGL(){
+  const prog=gl.createProgram();gl.attachShader(prog,sh(gl.VERTEX_SHADER,VS));gl.attachShader(prog,sh(gl.FRAGMENT_SHADER,FS));gl.linkProgram(prog);
+  if(!gl.getProgramParameter(prog,gl.LINK_STATUS))throw new Error(gl.getProgramInfoLog(prog));
+  gl.useProgram(prog);for(const n of UNIFORMS)U[n]=gl.getUniformLocation(prog,n);
+  gl.bindBuffer(gl.ARRAY_BUFFER,gl.createBuffer());gl.bufferData(gl.ARRAY_BUFFER,new Float32Array([0,0,1,0,0,1,1,1]),gl.STATIC_DRAW);
+  const al=gl.getAttribLocation(prog,'a');gl.enableVertexAttribArray(al);gl.vertexAttribPointer(al,2,gl.FLOAT,false,0,0);
+  gl.enable(gl.BLEND);gl.blendFunc(gl.SRC_ALPHA,gl.ONE_MINUS_SRC_ALPHA);
+}
+initGL();
 function texFrom(src,unit,w,h,fmt){gl.activeTexture(gl.TEXTURE0+unit);const t=gl.createTexture();gl.bindTexture(gl.TEXTURE_2D,t);
   gl.texParameteri(gl.TEXTURE_2D,gl.TEXTURE_MIN_FILTER,gl.LINEAR);gl.texParameteri(gl.TEXTURE_2D,gl.TEXTURE_MAG_FILTER,gl.LINEAR);
   gl.texParameteri(gl.TEXTURE_2D,gl.TEXTURE_WRAP_S,gl.CLAMP_TO_EDGE);gl.texParameteri(gl.TEXTURE_2D,gl.TEXTURE_WRAP_T,gl.CLAMP_TO_EDGE);
@@ -158,7 +166,14 @@ function texFrom(src,unit,w,h,fmt){gl.activeTexture(gl.TEXTURE0+unit);const t=gl
 // texture units: 0 base, 1 head A, 2 head B, 3 masks (r head region, g tail, b head without the chest), 4 fur map, 5 fur-map mask
 function kmaskTex(k){const a=new Uint8Array(56*100);for(let j=0;j<100;j++)for(let i=0;i<56;i++)a[j*56+i]=k.mask[j][i]==='1'?255:0;
   gl.pixelStorei(gl.UNPACK_ALIGNMENT,1);const t=texFrom(a,5,56,100,gl.LUMINANCE);gl.pixelStorei(gl.UNPACK_ALIGNMENT,4);return t;}
-const TEX={},PT={};let maskPix=null;   // PT[pose]: that pose's textures and CPU masks, loaded on first use
+const TEX={},PT={};let maskPix=null;   // PT[cat/pose]: that pose's textures and CPU masks, loaded on first use
+// only the three last loaded stay (one cat in all her poses), the one on screen always among them:
+// each set is about 23 MB of textures, all 27 would be over 600 MB
+const recent=[];
+function keepPose(key){
+  for(const k of loaded?[key,pk()]:[key]){const i=recent.indexOf(k);if(i>=0)recent.splice(i,1);recent.push(k);}
+  while(recent.length>3){const old=recent.shift(),T=PT[old];delete PT[old];if(T){for(const n in T.tex)gl.deleteTexture(T.tex[n]);gl.deleteTexture(T.kmask);}}
+}
 function loadImg(src){return new Promise((ok,no)=>{const i=new Image();i.onload=()=>ok(i);i.onerror=()=>no(new Error('missing '+src));i.src=src;});}
 
 // ---------- the cat's body language (presentation on top of core's mood) ----------
@@ -175,11 +190,12 @@ const bubble={text:'',t:0,lookShown:false};
 
 // ---------- layout ----------
 function layout(){
-  VW=window.innerWidth;VH=window.innerHeight;DPR=Math.min(2,window.devicePixelRatio||1);
-  for(const c of [bg,gl_c,fx]){c.width=Math.round(VW*DPR);c.height=Math.round(VH*DPR);c.style.width=VW+'px';c.style.height=VH+'px';}
+  VW=window.innerWidth;VH=window.innerHeight;DPR=Math.min(TIERS[tier].dpr,window.devicePixelRatio||1);CATR=DPR*TIERS[tier].cat;
+  for(const [c,q] of [[bg,DPR],[gl_c,CATR],[fx,DPR]]){c.width=Math.round(VW*q);c.height=Math.round(VH*q);c.style.width=VW+'px';c.style.height=VH+'px';}
   cw=Math.min(VW*0.86,(VH-250)*AT,760);ch=cw/AT;
   ox=(VW-cw)/2;oy=Math.min(Math.max(96,(VH-ch)*0.5),VH-150-K.floor*ch);
   hand.w=Math.min(64,VW*0.17);hand.h=hand.w*1.15;hand.x=14;hand.y=12;hand.path=handPath(hand.w,hand.h);
+  shade.style.width=cw*0.84+'px';shade.style.height=ch*0.09+'px';shadeLift=-1;
   paintBg();
 }
 function handPath(w,h){
@@ -189,7 +205,7 @@ function handPath(w,h){
   p.ellipse(px-w*0.02,py+ph*0.42,w*0.11,h*0.2,-0.6,0,Math.PI*2);
   return p;
 }
-let room=null;
+// the room is painted once per layout and never read back: what moves over it (her shadow, the cat, the hair) has its own layer
 function paintBg(){
   if(POSE!=='stand')return paintBed();
   const w=bg.width,h=bg.height,fy=Math.round((oy+K.floor*ch)*DPR);bx.setTransform(1,0,0,1,0,0);
@@ -202,31 +218,38 @@ function paintBg(){
   bx.strokeStyle='rgba(110,70,35,0.18)';bx.lineWidth=DPR;
   for(let y=fy+14*DPR;y<h;y+=Math.max(10,(y-fy)*0.35+14*DPR)){bx.beginPath();bx.moveTo(0,y);bx.lineTo(w,y);bx.stroke();}
   for(let i=-8;i<=8;i++){bx.beginPath();bx.moveTo(w/2+i*w*0.09,fy);bx.lineTo(w/2+i*w*0.3,h);bx.stroke();}
-  room=bx.getImageData(0,0,w,h);
 }
 // lying down: a cream fleece blanket on the bed fills most of the screen, a strip of warm wall above it
 function paintBed(){
   const w=bg.width,h=bg.height,ey=Math.round(Math.max(40,oy-ch*0.35)*DPR);bx.setTransform(1,0,0,1,0,0);
   const g=bx.createLinearGradient(0,0,0,ey);g.addColorStop(0,'#f1e6d4');g.addColorStop(1,'#e6d6bd');bx.fillStyle=g;bx.fillRect(0,0,w,ey);
   const f=bx.createLinearGradient(0,ey,0,h);f.addColorStop(0,'#f2e7d3');f.addColorStop(1,'#dccbb0');bx.fillStyle=f;bx.fillRect(0,ey,w,h-ey);
-  // fleece: lots of tiny soft curls
+  // fleece: lots of tiny soft curls, drawn sharp on a canvas of their own and blurred once as a whole.
+  // (Blurring each of the 1500 curls by itself kept Chromium busy for tens of seconds.)
+  const over=Math.ceil(10*DPR),curls=document.createElement('canvas');curls.width=w;curls.height=h-ey+over;const cx=curls.getContext('2d');   // over: curls reach a little above the edge
   let r=12345;const rnd=()=>{r=(r*1103515245+12345)&0x7fffffff;return r/0x7fffffff;};
-  bx.filter=`blur(${1.2*DPR}px)`;
-  for(let i=0;i<w*(h-ey)/(140*DPR*DPR);i++){const x=rnd()*w,y=ey+rnd()*(h-ey),s=(2+rnd()*3)*DPR;bx.fillStyle=rnd()<0.5?'rgba(255,252,244,0.22)':'rgba(150,120,85,0.05)';bx.beginPath();bx.arc(x,y,s,0,Math.PI*2);bx.fill();}
-  bx.filter='none';
+  for(let i=0;i<w*(h-ey)/(140*DPR*DPR);i++){const x=rnd()*w,y=ey+rnd()*(h-ey),s=(2+rnd()*3)*DPR;cx.fillStyle=rnd()<0.5?'rgba(255,252,244,0.22)':'rgba(150,120,85,0.05)';cx.beginPath();cx.arc(x,y-ey+over,s,0,Math.PI*2);cx.fill();}
+  bx.filter=`blur(${1.2*DPR}px)`;bx.drawImage(curls,0,ey-over);bx.filter='none';
   // a few soft folds
   for(let k=0;k<5;k++){const y=ey+(0.15+k*0.19)*(h-ey),sg=bx.createLinearGradient(0,y-30*DPR,0,y+30*DPR);sg.addColorStop(0,'rgba(120,90,60,0)');sg.addColorStop(0.5,'rgba(120,90,60,0.08)');sg.addColorStop(1,'rgba(255,250,240,0.10)');
     bx.fillStyle=sg;bx.beginPath();bx.moveTo(0,y-30*DPR);bx.bezierCurveTo(w*0.3,y-60*DPR,w*0.7,y+40*DPR,w,y-10*DPR);bx.lineTo(w,y+50*DPR);bx.bezierCurveTo(w*0.7,y+90*DPR,w*0.3,y-10*DPR,0,y+30*DPR);bx.fill();}
   // soft seam where the wall meets the fleece: a faint shade that fades into the rug, no hard line
   {const sh=bx.createLinearGradient(0,ey-6*DPR,0,ey+16*DPR);sh.addColorStop(0,'rgba(150,110,70,0)');sh.addColorStop(0.3,'rgba(150,110,70,0.13)');sh.addColorStop(1,'rgba(150,110,70,0)');bx.fillStyle=sh;bx.fillRect(0,ey-6*DPR,w,22*DPR);}
-  room=bx.getImageData(0,0,w,h);
+}
+
+// contact shadow on the floor: shrinks and fades when she hops
+let shadeLift=-1;
+function drawShade(){
+  const lift=Math.min(1,M.hop/30);if(lift===shadeLift)return;shadeLift=lift;
+  shade.style.opacity=1-lift*0.6;shade.style.transform=`translate(${ox+cw*0.1}px,${oy+(K.floor-0.045)*ch}px) scaleX(${1-lift*0.15})`;
 }
 
 // ---------- session ----------
+function newMapTex(){TEX.mapBuf=C.packRGBA(S.fur);if(TEX.map)gl.deleteTexture(TEX.map);TEX.map=texFrom(TEX.mapBuf,4,S.fur.nx,S.fur.ny);}
 function newSession(){
   if(!PT[pk()])return;
   S=C.createSession(Object.assign({flow,mask:maskAt,seed},window.LumaoCats.sessionOpt(CAT,POSE)));
-  TEX.mapBuf=C.packRGBA(S.fur);if(TEX.map)gl.deleteTexture(TEX.map);TEX.map=texFrom(TEX.mapBuf,4,S.fur.nx,S.fur.ny);
+  newMapTex();
   stroked=false;hintEl.hidden=false;hintEl.textContent=POSE==='sleep'?'它睡着了，轻轻顺着毛撸':POSE==='belly'?'摸摸肚皮……小心':(CATS[CAT].hint||'从头往尾巴，顺着毛撸撸它');
   M.cur=M.prev=VARS[POSE][S.cat.state]||'base';M.fade=1;Object.assign(M,{arch:0,butt:0,crouch:0,hop:0,hopV:0,twitch:0,headRot:0,headOff:[0,0],tailAng:0,tailTip:0});lastState=S.cat.state;wakeSeen=0;
   if(PT[pk()])maskPix=PT[pk()].pix;
@@ -354,13 +377,13 @@ function vibe(p){try{haptics.calls.push(p);if(navigator.vibrate&&(!navigator.use
 const trailU=new Float32Array(32);
 function bindHead(unit,name){const T=PT[pk()].tex;gl.activeTexture(gl.TEXTURE0+unit);gl.bindTexture(gl.TEXTURE_2D,T[name]||T.base);return name==='base'?1:0;}
 function draw(t){
-  if(room)bx.putImageData(room,0,0);
-  const L=DPR;
-  // contact shadow on the floor: shrinks and fades when she hops
-  const fy=(oy+K.floor*ch)*L,lift=Math.min(1,M.hop/30);
-  bx.save();const sg=bx.createRadialGradient(0,0,0,0,0,1);sg.addColorStop(0,`rgba(70,40,15,${0.32*(1-lift*0.6)})`);sg.addColorStop(1,'rgba(70,40,15,0)');
-  bx.translate((ox+cw*0.52)*L,fy);bx.scale(cw*0.42*L*(1-lift*0.15),ch*0.045*L);bx.fillStyle=sg;bx.beginPath();bx.arc(0,0,1,0,Math.PI*2);bx.fill();bx.restore();
-  if(!loaded||!PT[pk()])return;const PTX=PT[pk()].tex;
+  drawShade();
+  if(!loaded)return;
+  if(PT[pk()]&&!gl.isContextLost())drawCat(t,PT[pk()].tex);
+  drawFx(t);
+}
+function drawCat(t,PTX){
+  const L=CATR;
   gl.viewport(0,0,gl_c.width,gl_c.height);gl.clearColor(0,0,0,0);gl.clear(gl.COLOR_BUFFER_BIT);
   if(S.fur.dirty){C.packRGBA(S.fur,TEX.mapBuf);gl.activeTexture(gl.TEXTURE4);gl.bindTexture(gl.TEXTURE_2D,TEX.map);gl.texSubImage2D(gl.TEXTURE_2D,0,0,0,S.fur.nx,S.fur.ny,gl.RGBA,gl.UNSIGNED_BYTE,TEX.mapBuf);S.fur.dirty=null;}
   gl.activeTexture(gl.TEXTURE0);gl.bindTexture(gl.TEXTURE_2D,PTX.base);gl.activeTexture(gl.TEXTURE3);gl.bindTexture(gl.TEXTURE_2D,PTX.masks);
@@ -370,7 +393,7 @@ function draw(t){
   for(const [n,u] of [['u_base',0],['u_va',1],['u_vb',2],['u_masks',3],['u_map',4],['u_kmask',5]])gl.uniform1i(U[n],u);
   gl.uniform1f(U.u_aBase,ab);gl.uniform1f(U.u_bBase,bb);gl.uniform1f(U.u_vmix,M.fade);
   gl.uniform2f(U.u_res,gl_c.width,gl_c.height);gl.uniform2f(U.u_org,ox*L,oy*L);gl.uniform2f(U.u_sz,cw*L,ch*L);
-  gl.uniform1f(U.u_time,t);gl.uniform1f(U.u_layers,LAYERS);
+  gl.uniform1f(U.u_time,t);gl.uniform1f(U.u_layers,TIERS[tier].layers);
   gl.uniform4f(U.u_torso,T0[0],T0[1],T1[0],T1[1]);gl.uniform2f(U.u_tailPivot,K.tailPivot[0],K.tailPivot[1]);gl.uniform2f(U.u_neckPivot,K.neckPivot[0],K.neckPivot[1]);gl.uniform1f(U.u_tailLen,K.tailLen);
   gl.uniform1f(U.u_tailAng,M.tailAng);gl.uniform1f(U.u_tailTip,M.tailTip);gl.uniform1f(U.u_headRot,M.headRot);gl.uniform2f(U.u_headOff,M.headOff[0],M.headOff[1]);
   gl.uniform1f(U.u_arch,M.arch);gl.uniform1f(U.u_butt,M.butt);gl.uniform1f(U.u_crouch,M.crouch);gl.uniform1f(U.u_hop,M.hop);gl.uniform1f(U.u_breath,M.breath+(M.purr>0.5?Math.sin(t*150)*0.5:0));
@@ -382,7 +405,6 @@ function draw(t){
   // one quad over the cat, with room for the tail swing, the hop and the bite lunge
   const pad=0.12;gl.uniform4f(U.u_rect,(ox-cw*pad)*L,(oy-ch*pad)*L,cw*(1+2*pad)*L,ch*(1+pad+0.03)*L);
   gl.drawArrays(gl.TRIANGLE_STRIP,0,4);
-  drawFx(t);
 }
 function drawFx(t){
   const c=fc;c.setTransform(1,0,0,1,0,0);c.clearRect(0,0,fx.width,fx.height);c.setTransform(DPR,0,0,DPR,0,0);
@@ -430,9 +452,11 @@ function drawPalm(c,lvl){
 
 // ---------- sound: purr, rub, bite and clap synthesised; meows and the hiss are real recordings (assets/sfx, CC0 / public domain, see README) ----------
 const SFX=['meow-cute','meow-ask','meow-startle','meow-wake','meow-bite','hiss'];
+// two seconds of noise at 48 kHz for the purr, the rub and the claps, made while the page loads so that the first touch does not wait for it
+const NOISE=new Float32Array(96000);for(let i=0;i<NOISE.length;i++)NOISE[i]=Math.random()*2-1;
 const audio={on:true,ctx:null,purrG:null,rubG:null,sfx:{},sfxT:{},played:[],
   init(){if(this.ctx||!this.on)return;try{const ctx=new (window.AudioContext||window.webkitAudioContext)();this.ctx=ctx;
-    const n=ctx.createBuffer(1,ctx.sampleRate*2,ctx.sampleRate),d=n.getChannelData(0);for(let i=0;i<d.length;i++)d[i]=Math.random()*2-1;this.noise=n;
+    const n=ctx.createBuffer(1,NOISE.length,48000);n.getChannelData(0).set(NOISE);this.noise=n;
     const src=ctx.createBufferSource();src.buffer=n;src.loop=true;const lp=ctx.createBiquadFilter();lp.type='lowpass';lp.frequency.value=260;
     const chop=ctx.createGain();chop.gain.value=0.5;const lfo=ctx.createOscillator();lfo.frequency.value=24;const lg=ctx.createGain();lg.gain.value=0.5;lfo.connect(lg).connect(chop.gain);
     this.purrG=ctx.createGain();this.purrG.gain.value=0;src.connect(lp).connect(chop).connect(this.purrG).connect(ctx.destination);src.start();lfo.start();
@@ -491,13 +515,43 @@ function update(dt){
   T+=dt;runAuto(dt);S.step(dt);updateHairs(dt);animate(dt,T);
   if(hand.clapT>=0){hand.clapT+=dt;if(hand.clapT>0.7)hand.clapT=-1;}
 }
+// Steps the quality down when frames stay slow: two runs of 40 frames averaging over 36 ms (a phone saving power runs at 33, that is fine).
+// Never back up, so it cannot flicker between tiers. Gaps from loading or a hidden tab do not count; the fixed views keep full quality.
+const pace={n:0,ms:0,slow:0};
+function watchPace(ms){
+  if(VIEW||tier===TIERS.length-1||!loaded||switching||document.hidden||ms>400){pace.n=pace.ms=0;return;}
+  pace.n++;pace.ms+=ms;if(pace.n<40)return;
+  pace.slow=pace.ms/pace.n>36?pace.slow+1:0;pace.n=pace.ms=0;
+  if(pace.slow===2){pace.slow=0;tier++;layout();}
+}
 function frame(now){
-  const dt=Math.min(1/30,(now-last)/1000);last=now;
+  const gap=now-last,dt=Math.min(1/30,gap/1000);last=now;watchPace(gap);waitForContext(dt);
   if(!S){requestAnimationFrame(frame);return;}
   if(!frozen)update(dt);
   draw(T);
   requestAnimationFrame(frame);
 }
+
+// ---------- lost context ----------
+// Phones drop WebGL contexts in the background, and a GPU that crashes or runs out of memory drops every one. The fur, the hair and her
+// mood live outside the context, so when it comes back she carries on where she was; if it does not, the page says so instead of staying empty.
+const LOST_TEXT='猫的画面丢了，请重新打开这个页面。';
+let lostFor=-1,restores=0;   // seconds on screen without a context, -1 while all is well; restores marks textures made before the last restore
+function waitForContext(dt){
+  if(lostFor<0||lostFor>3)return;lostFor+=dt;
+  if(lostFor>3)lostNotice();
+}
+function lostNotice(){$('nogl').textContent=LOST_TEXT;$('nogl').hidden=false;}
+gl_c.addEventListener('webglcontextlost',e=>{e.preventDefault();lostFor=0;shade.hidden=true;});   // without preventDefault the browser never gives it back
+gl_c.addEventListener('webglcontextrestored',()=>{
+  restores++;for(const k in PT)delete PT[k];recent.length=0;TEX.map=null;
+  try{initGL();}catch(e){lostNotice();return;}   // lost again already, or broken for good
+  layout();if(S)newMapTex();
+  const back=()=>{if(gl.isContextLost())return;lostFor=-1;shade.hidden=false;if($('nogl').textContent===LOST_TEXT)$('nogl').hidden=true;};
+  if(!loaded)return back();   // the first pictures are still on their way
+  loadPose(CAT,POSE).then(back,lostNotice);
+});
+bg.addEventListener('contextrestored',paintBg);   // a GPU crash takes the painted room too
 
 // ---------- fixed views ----------
 function sim(secs){for(let t=0;t<secs;t+=1/60)update(1/60);}
@@ -527,7 +581,7 @@ function backStats(){return C.regionStats(S.fur,0.03,0.25,0.3,0.9);}
 window.__lumao={get ready(){return started&&loaded&&viewDone&&!switching&&!!S;},view:VIEW,setPose,setCat,cats:()=>Object.keys(CATS),hairColours:()=>P.concat(hand.stuck).map(h=>h.col),
   hapticCalls:()=>haptics.calls.slice(),sounds:()=>({loaded:Object.keys(audio.sfx).length,played:audio.played.slice()}),
   probe(){const st=backStats();return{view:VIEW,state:S.cat.state,happy:S.cat.happy,look:S.cat.look,bites:S.cat.bites,content:+S.cat.content.toFixed(3),over:+S.cat.over.toFixed(3),annoy:+S.cat.annoy.toFixed(3),
-    hairsCore:S.fur.hand.hairs,hairsShown:hand.shown,airborne:P.length,handLevel:C.handLevel({hairs:hand.shown}),backMess:+st.mess.toFixed(3),backShine:+st.shine.toFixed(3),hint:!hintEl.hidden,frozen,layers:LAYERS,
+    hairsCore:S.fur.hand.hairs,hairsShown:hand.shown,airborne:P.length,handLevel:C.handLevel({hairs:hand.shown}),backMess:+st.mess.toFixed(3),backShine:+st.shine.toFixed(3),hint:!hintEl.hidden,frozen,layers:TIERS[tier].layers,
     cat:CAT,pose:POSE,sleep:+S.cat.sleep.toFixed(3),head:M.cur,arch:+M.arch.toFixed(2),butt:+M.butt.toFixed(2),crouch:+M.crouch.toFixed(2),tailAng:+M.tailAng.toFixed(3),hop:+M.hop.toFixed(2),
     layout:{VW,VH,ox,oy,cw,ch,hand:{x:hand.x,y:hand.y,w:hand.w,h:hand.h},label:{x:hand.x+hand.w+8,y:hand.y+hand.h*0.22,w:130,h:36},cat:catBox(),floor:oy+K.floor*ch}};},
   coreToCss:(x,y)=>cToCss(x,y),stroke(dir){auto.push(dir==='against'?AGAINST(0.15):WITH(0.15));},clap,
@@ -535,18 +589,22 @@ window.__lumao={get ready(){return started&&loaded&&viewDone&&!switching&&!!S;},
 window.__PLAYTEST__={get ready(){return started&&loaded&&viewDone&&!switching&&!!S;},snapshot:()=>window.__lumao.probe(),reset(){newSession();frozen=false;},setSeed(n){seed=n|0||7;newSession();},step(ms){sim(ms/1000);}};
 
 layout();started=true;requestAnimationFrame(frame);
+const nextTask=()=>new Promise(ok=>setTimeout(ok,0));
 function loadPose(c,p){
   const key=c+'/'+p,dir=catDir(c,p);
-  if(PT[key])return Promise.resolve(PT[key]);
+  if(PT[key]){keepPose(key);return Promise.resolve(PT[key]);}
   const data=DATA[c]&&DATA[c][p]?Promise.resolve(DATA[c][p]):fetch(dir+'/data.json').then(r=>{if(!r.ok)throw new Error('missing '+dir);return r.json();}).then(k=>{(DATA[c]=DATA[c]||{})[p]=k;return k;});
-  return data.then(k=>Promise.all(['base','masks',...k.states].map(n=>loadImg(n==='masks'?`${dir}/cat-masks.png`:`${dir}/cat-${n}.webp`).then(img=>[n,img]))).then(list=>{
-    const tex={};const units={base:0,masks:3};
-    for(const [n,img] of list)tex[n]=texFrom(img,units[n]!=null?units[n]:1);
+  return data.then(k=>Promise.all(['base','masks',...k.states].map(n=>loadImg(n==='masks'?`${dir}/cat-masks.png`:`${dir}/cat-${n}.webp`).then(img=>[n,img]))).then(async list=>{
     // CPU copies of the picture (colour and alpha) and the head region, for hit tests, hair colour and the layout check
     const cv=document.createElement('canvas');cv.width=k.size[0];cv.height=k.size[1];const cx=cv.getContext('2d',{willReadFrequently:true});
     const im=list.find(l=>l[0]==='base')[1],mk=list.find(l=>l[0]==='masks')[1];
-    cx.drawImage(im,0,0);const a=cx.getImageData(0,0,cv.width,cv.height).data;cx.clearRect(0,0,cv.width,cv.height);cx.drawImage(mk,0,0);const d=cx.getImageData(0,0,cv.width,cv.height).data;
-    PT[key]={tex,kmask:kmaskTex(k),pix:{w:cv.width,h:cv.height,a,d}};return PT[key];
+    cx.drawImage(im,0,0);const a=cx.getImageData(0,0,cv.width,cv.height).data;await nextTask();cx.clearRect(0,0,cv.width,cv.height);cx.drawImage(mk,0,0);const d=cx.getImageData(0,0,cv.width,cv.height).data;
+    let tex,made;
+    do{   // a context lost and restored on the way leaves dead textures behind: make them again
+      made=restores;tex={};const units={base:0,masks:3};
+      for(const [n,img] of list){await nextTask();tex[n]=texFrom(img,units[n]!=null?units[n]:1);}   // one picture per turn, so the cat on screen keeps moving
+    }while(made!==restores);
+    PT[key]={tex,kmask:kmaskTex(k),pix:{w:cv.width,h:cv.height,a,d}};keepPose(key);return PT[key];
   }));
 }
 // switching pose or cat keeps the hair on your hand; the cat (and her fur) start fresh
