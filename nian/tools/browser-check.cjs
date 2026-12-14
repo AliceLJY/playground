@@ -1,4 +1,5 @@
-// NODE_PATH="$(npm root -g)" node tools/browser-check.cjs <url of nian/> <out-dir>
+// NODE_PATH="$(npm root -g)" node tools/browser-check.cjs <url of nian/> <out-dir> [parts]
+// parts (optional, comma separated): runs, interrupt, late, short, turn, frames, home. Leave it out to run everything.
 // Real Chromium, real input. In four viewports (two portrait phones, a phone held sideways, a desktop with a mouse) the three
 // levels are played from 「点一下开始」 to the result page and 「再来」: taps for level 1, flicks and drags sent as touch sequences
 // (CDP Input.dispatchTouchEvent) on the phones and as mouse moves on the desktop. Along the way: sound only after the first tap,
@@ -10,7 +11,8 @@
 // be opened and read: passing here does not prove the picture is right. A headless browser cannot really hide a tab or play
 // sound, so "hidden" is a dispatched visibilitychange and "interrupted" is AudioContext.suspend(); real phones need a person.
 const { chromium } = require('playwright'), fs = require('node:fs');
-const [base, out] = process.argv.slice(2); if (!base || !out) throw Error('URL and output directory required'); fs.mkdirSync(out, { recursive: true });
+const [base, out, only] = process.argv.slice(2); if (!base || !out) throw Error('URL and output directory required'); fs.mkdirSync(out, { recursive: true });
+const want = part => !only || only.split(',').includes(part);   // optional third argument: run only some parts, e.g. interrupt,late,short
 const VIEWS = { p390: [390, 664, true], p412: [412, 700, true], land: [664, 390, true], desk: [1280, 720, false] };
 const SHORT = { land340: [700, 340], p360: [360, 560], p320: [320, 460] };
 const sleep = ms => new Promise(r => setTimeout(r, ms));
@@ -145,10 +147,10 @@ function helpers() {
     console.log(`  ${name}: scores ${JSON.stringify(R.res.scores)}, level 1 ${JSON.stringify(A && A.stats)}, level 2 ${JSON.stringify(B && B.stats)}, ${R.wall.toFixed(0)} s`);
     await S.ctx.close();
   }
-  await Promise.all(Object.keys(VIEWS).map(fullRun));
+  if (want('runs')) await Promise.all(Object.keys(VIEWS).map(fullRun));
 
   // sound interrupted mid-level (a call, the app switcher): the level must wait for it, not run on in silence and then freeze
-  {
+  if (want('interrupt')) {
     const S = await open('interrupt', VIEWS.p390); await S.tap(195, 460);
     await S.until(() => G.run.phase === 'play' && G.run.lv.t > 0.8);
     const a = await S.snap(); await S.ev(() => AC.suspend()); await sleep(2500); const b = await S.snap(); await S.shot('1-waiting');
@@ -165,7 +167,7 @@ function helpers() {
     await S.ctx.close();
   }
   // sound not available when a level starts and arriving later: the level may not freeze to wait for the music to catch up
-  {
+  if (want('late')) {
     const S = await open('late', VIEWS.p390); await S.tap(195, 460); await sleep(300); await S.ev(() => AC.suspend());
     await S.until(() => G.run.phase === 'play' && G.run.lv.t > 1.5, null, 12000); const a = await S.snap();
     check('late sound: with no sound at the start of a level, the level runs on the frame clock', a.t > 1.5 && a.ac === 'suspended', { t: a.t, ac: a.ac });
@@ -174,7 +176,7 @@ function helpers() {
     await S.ctx.close();
   }
   // short and narrow screens (a phone held sideways under browser bars, small phones): levels are skipped here, this is layout only
-  for (const [name, v] of Object.entries(SHORT)) {
+  if (want('short')) for (const [name, v] of Object.entries(SHORT)) {
     const S = await open(name, v); await S.tap(v[0] / 2, v[1] / 2); const hud = [];
     for (const li of [0, 1, 2]) { await S.skipTo(li); await S.until(() => G.run.lv && G.run.lv.t > 0.5); hud.push(await S.ev(() => __chk.hud())); await S.shot(`L${li + 1}`); }
     check(`${name} ${v[0]}x${v[1]}: the score line sits clear below the tip bar (2 px or more) in all three levels`, hud.every(h => h.scoreTop >= 0 && h.scoreTop >= h.tipBottom + 2), hud);
@@ -184,7 +186,7 @@ function helpers() {
     await S.ctx.close();
   }
   // the phone is turned sideways in the middle of level 3
-  {
+  if (want('turn')) {
     const S = await open('turn', VIEWS.p390); await S.tap(195, 460); await S.skipTo(2); await sleep(300);
     await S.page.setViewportSize({ width: 664, height: 390 }); await sleep(400); const g = await S.ev(() => __chk.geo()), a = (await S.snap()).p;
     await S.down(300, 200); for (let i = 1; i <= 10; i++) { await sleep(16); await S.move(300 + i * 4, 200); } const b = (await S.snap()).p; await S.up(); await S.shot('L3');
@@ -192,7 +194,7 @@ function helpers() {
     await S.ctx.close();
   }
   // frame time in each level (measured alone, after the parallel runs are over)
-  {
+  if (want('frames')) {
     const S = await open('frames', VIEWS.p390); await S.tap(195, 460); const ft = [];
     for (const li of [0, 1, 2]) { await S.skipTo(li); await sleep(2000); ft.push(await S.ev(() => __chk.frames(120))); }
     check('frame time: median under 20 ms in each level on this machine (headless, 390x664 at 2x)', ft.every(f => f.median < 20), ft);
@@ -202,7 +204,7 @@ function helpers() {
   check('the game requests nothing but its own page', requests.length > 0 && !outside.length, outside.slice(0, 5));
   check('no page errors, no console errors or warnings', !errors.length && !consoleBad.length, [...errors, ...consoleBad].slice(0, 5));
   // home page: the card points here and its cover loads
-  {
+  if (want('home')) {
     const ctx = await browser.newContext({ viewport: { width: 1280, height: 800 } }), p = await ctx.newPage(), home = new URL('../', base).href;
     await p.goto(home); await p.waitForTimeout(800);
     const card = await p.evaluate(async () => { const a = document.querySelector('a.card[href="nian/"]'); if (!a) return null; const img = new Image(); img.src = 'covers/nian.webp'; const ok = await new Promise(r => { img.onload = () => r(true); img.onerror = () => r(false); }); return { href: a.href, name: a.querySelector('.name').textContent, tag: a.dataset.tag, cover: ok && [img.naturalWidth, img.naturalHeight] }; });
