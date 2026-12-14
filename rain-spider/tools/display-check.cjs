@@ -61,6 +61,38 @@ async function run(b,base,check){
         r.ok=r.onLabel===0&&r.onArrow<=stem&&r.onButton===0&&r.on&&r.row;seen.push(r);if(!r.ok)bad.push(r);}
       await v.close();}
     check('24 the text strip keeps off the way-forward label and arrow, the turn-back button and the screen edge on computers (down to 1280x600), a foldable and phones; on a short phone the rule card may cover at most 8 px of the arrow stem',bad.length===0,bad.length?bad:seen.map(r=>r.vp+' '+r.kind+':'+r.lines+'@'+r.y[0]+(r.onArrow?' stem'+r.onArrow:'')));}
+
+  // 25: a desktop window flatter than 16:9 must not crop the odd things away. In 1366x650, 1280x600 and 1536x730 each of the
+  // thirteen placed ones, faced the way its fixed view faces it, sits on screen clear of the title, the hearts, the sound
+  // button, the turn-back button and the arrow; and each changes about as much of the frame as it does at 1280x720 (changed
+  // pixels outside the HUD, scaled by the picture's area, at least 60%; for the rain only its direction). The framings that were
+  // signed off do not move: at 1280x720, 1440x900 and on a 390x664 phone the picture is laid out exactly as before.
+  {const FLAT=[{viewport:{width:1366,height:650}},{viewport:{width:1280,height:600}},{viewport:{width:1536,height:730}}],WIDE={viewport:{width:1440,height:900}};
+    const frame=v=>v.evaluate(()=>{const c=document.getElementById('game'),d=c.getContext('2d').getImageData(0,0,c.width,c.height).data;let s='';for(let i=0;i<d.length;i+=0x8000)s+=String.fromCharCode.apply(null,d.subarray(i,i+0x8000));return btoa(s);}).then(x=>Buffer.from(x,'base64'));
+    const go=async(v,q)=>{await v.goto(base+q);await v.waitForFunction(()=>window.__PLAYTEST__&&window.__PLAYTEST__.ready,null,{polling:100,timeout:30000});await v.waitForTimeout(450);};
+    const measure=async o=>{const v=await b.newPage(Object.assign({deviceScaleFactor:1},o)),W=o.viewport.width,H=o.viewport.height,plain={},rows=[];
+      await go(v,'?view=c-plain');const ids=await v.evaluate(()=>SpiderCorridor.ANOMALIES.map(a=>({id:a.id,at:a.at})));
+      for(const a of ids){
+        await go(v,'?view=c-'+a.id);
+        const g=await v.evaluate(()=>({look:__PLAYTEST__.snapshot().look,P:{pw:__rainSpider.plate.pw,ph:__rainSpider.plate.ph,oy:__rainSpider.plate.oy},bk:__rainSpider.backButton(),fw:__rainSpider.forwardPill(),hs:__rainSpider.hotspots()[0]}));
+        const B=await frame(v),dir=a.id==='rainup'?(await v.evaluate(()=>__rainSpider.rainMotion())).dir:null,key=String(g.look);if(!plain[key]){await go(v,'?view=c-plain&look='+a.at[0]);plain[key]=await frame(v);}
+        const A=plain[key],x=W/2-g.look*g.P.pw+a.at[0]*g.P.pw,y=g.P.oy+a.at[1]*g.P.ph;
+        const hud=(px,py)=>(Math.abs(px-W/2)<=140&&py<70)||(px<90&&py<36)||(px>W-60&&py<60)||(px>=g.bk.x0-12&&px<=g.bk.x1+12&&py>=g.bk.y0-12&&py<=g.bk.y1+12)||(g.fw&&px>=g.fw.x0-6&&px<=g.fw.x1+6&&py>=g.fw.y0-6&&py<=g.fw.y1+6)||(Math.abs(px-g.hs.x)<20&&Math.abs(py-g.hs.y)<22);
+        let n=0;for(let py=0;py<H;py++)for(let px=0;px<W;px++){const i=(py*W+px)*4;if(Math.max(Math.abs(A[i]-B[i]),Math.abs(A[i+1]-B[i+1]),Math.abs(A[i+2]-B[i+2]))>40&&!hud(px,py))n++;}
+        const global=a.id==='mirror'||a.id==='rainup';
+        rows.push({id:a.id,x:Math.round(x),y:Math.round(y),n,ph:g.P.ph,P:g.P,dir,placed:global||(x>=12&&x<=W-12&&y>=56&&y<=H-8&&!hud(x,y))});}
+      await v.close();return rows;};
+    const ref=await measure(DESK),bad=[],seen=[];
+    for(const o of FLAT){const rows=await measure(o);
+      rows.forEach((r,i)=>{const share=r.n/(ref[i].n*Math.pow(r.ph/ref[i].ph,2)),ok=r.placed&&(r.id==='rainup'?r.dir===-1:share>=0.6);
+        seen.push(tag(o)+' '+r.id+':'+Math.round(share*100)+'%');if(!ok)bad.push({vp:tag(o),id:r.id,x:r.x,y:r.y,placed:r.placed,share:Math.round(share*100)+'%'});});}
+    // the signed-off framings: the same picture size and offset as the layout always gave them
+    const pins=[];
+    for(const [o,zoom] of [[DESK,1.15],[WIDE,1.15],[PHONE,1]]){const v=await open(o,'?view=c-plain'),W=o.viewport.width,H=o.viewport.height;
+      const P=await v.evaluate(()=>({pw:__rainSpider.plate.pw,ph:__rainSpider.plate.ph,oy:__rainSpider.plate.oy}));await v.close();
+      const ph=Math.max(W*9/16,H)*zoom,oy=Math.min(0,Math.max(H-ph,H/2-0.49*ph));
+      pins.push({vp:tag(o),ok:Math.abs(P.ph-ph)<0.01&&Math.abs(P.pw-ph*16/9)<0.01&&Math.abs(P.oy-oy)<0.01,P});}
+    check('25 in desktop windows flatter than 16:9 (1366x650, 1280x600, 1536x730) each odd thing is on screen clear of the HUD and shows at least 60% of what it shows at 1280x720; the framing at 1280x720, 1440x900 and on a 390x664 phone is unchanged',bad.length===0&&pins.every(q=>q.ok),bad.length||!pins.every(q=>q.ok)?{bad,pins:pins.filter(q=>!q.ok)}:seen.length+' views, least '+seen.map(x=>+x.split(':')[1].slice(0,-1)).sort((a,b)=>a-b)[0]+'%');}
 }
 module.exports={run,badBreak};
 if(require.main===module){

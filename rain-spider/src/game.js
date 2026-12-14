@@ -625,6 +625,8 @@ function setupView3(name){
 // as it is or with one odd thing: a patch cut from an edited copy (assets/odd-*.webp, boxes in assets/odd.json) or drawn here.
 const K=window.SpiderCorridor;
 const ARCADE={src:'assets/pano-arcade.webp',start:0.5,ahead:[0.5,0.72]};
+// the band of the still that holds every odd thing: top of the ceiling tube .. underside of the slipper on the floor
+const BAND=[0.13,0.885];
 // measured on the arcade still, fractions of width and height
 const SPOTS={tube:[0.5,0.13],end:[0.5,0.525],lamp:[0.156,0.15],
   tactile:[[0.4395,0.684],[0.4521,0.684],[0.4248,0.781],[0.3984,0.781]],
@@ -634,8 +636,14 @@ let flash=null,fwdPill=null,stripBox=null,explore=false,story=false,cor=null,pan
 
 function layoutExplore(){
   const img=IMG['pano-arcade'],iw=img.width,ih=img.height;
-  // landscape: a little zoom for room to look round, framed on the band the odd things live in (tube at the top, slipper and eyes at the bottom)
-  const zoom=W/H>1?1.15:1.0,s=Math.max(W/iw,H/ih)*zoom,pw=iw*s,ph=ih*s,oy=clamp(H/2-0.49*ph,H-ph,0);
+  // landscape: a little zoom for room to look round, framed on the band the odd things live in (tube at the top, slipper and eyes at the bottom).
+  // A window flatter than 16:9 would crop that band top and bottom, so there the picture is drawn smaller, just enough for
+  // the band to fit between the title and the bottom edge: less room to look round, and in a very flat window a dark
+  // margin left and right. At 16:9 and taller this changes nothing.
+  const zoom=W/H>1?1.15:1.0,wide=W>H;let s=Math.max(W/iw,H/ih)*zoom;
+  if(wide)s=Math.min(s,(H-68)/((BAND[1]-BAND[0])*ih));
+  const pw=iw*s,ph=ih*s;let oy=clamp(H/2-0.49*ph,H-ph,0);
+  if(wide)oy=clamp(oy,60-BAND[0]*ph,H-8-BAND[1]*ph);
   pano={img,pw,ph,oy};
   P={plate:{lamps:[]},img,ox:0,oy,pw,ph};
   view={cx:W/2,hy:oy+ph*0.6,f:ph*0.6,camH:CFG.camH,w:W,h:H};
