@@ -1,6 +1,6 @@
 // Display checks for the text strips (the rule card, "you missed ..." and the rooftop lines): how the lines break,
 // that the words fit the device, and that the strip keeps off the way-forward arrow and its label.
-// Part of browser-check.cjs; on its own: NODE_PATH="$(npm root -g)" node tools/display-check.cjs <base-url>
+// Part of browser-check.cjs; on its own: NODE_PATH="$(npm root -g)" node tools/display-check.cjs <base-url> [items, e.g. 24,26]
 const NO_START='，。、；：！？）》」』',NO_END='（《「『';
 const PHONE={viewport:{width:390,height:664},hasTouch:true,isMobile:true},TALL={viewport:{width:390,height:844},hasTouch:true,isMobile:true};
 const FOLD={viewport:{width:800,height:870},hasTouch:true,isMobile:true},DESK={viewport:{width:1280,height:720}};
@@ -13,13 +13,15 @@ function badBreak(text,lines){
   if(lines.length>1&&last<5)return 'last line is only '+last+' characters';
   return null;
 }
-async function run(b,base,check){
+// only: item numbers to run (all when left out), for quick turns while working on one of them
+async function run(b,base,check,only){
+  const want=n=>!only||!only.length||only.includes(n);
   const open=async(opts,q)=>{const v=await b.newPage(Object.assign({deviceScaleFactor:1},opts));await v.goto(base+q);await v.waitForFunction(()=>window.__PLAYTEST__&&window.__PLAYTEST__.ready,null,{polling:100,timeout:30000});await v.waitForTimeout(150);return v;};
   // put a line on the corridor strip and read back where it was drawn and how it broke
   const show=async(v,text)=>{await v.evaluate(t=>__rainSpider.showLine(t),text);await v.waitForFunction(t=>{const s=__rainSpider.strip();return s&&s.lines.join('')===t;},text,{polling:30,timeout:3000});return v.evaluate(()=>__rainSpider.strip());};
 
   // 22: no line starts with a comma or a full stop, none ends with an opening bracket, and the last line is not a stub
-  {const bad=[];let n=0;
+  if(want(22)){const bad=[];let n=0;
     for(const o of [PHONE,TALL,FOLD,DESK]){
       const v=await open(o,'?view=c-first');
       const texts=await v.evaluate(()=>[__rainSpider.screenText(),SpiderCorridor.wrongText(null)].concat(SpiderCorridor.ANOMALIES.map(a=>SpiderCorridor.wrongText(a.id))));
@@ -35,7 +37,7 @@ async function run(b,base,check){
     check('22 on phone, foldable and desktop no line of the rule card, the seventeen corridor lines or the rooftop lines starts with a comma or full stop, ends with an opening bracket, or leaves a stub as its last line',bad.length===0,bad.length?bad:n+' texts');}
 
   // 23: the rule card says how to look round in the words of the device: a mouse or keys on a computer, a finger on a phone
-  {const rows=[];
+  if(want(23)){const rows=[];
     for(const [o,want,not] of [[DESK,'鼠标','手指'],[PHONE,'手指','鼠标'],[FOLD,'手指','鼠标']]){
       const v=await open(o,'?view=c-first'),said=await v.evaluate(()=>__rainSpider.screenText())||'';
       rows.push({vp:tag(o),ok:said.includes(want)&&!said.includes(not),said});await v.close();}
@@ -46,7 +48,7 @@ async function run(b,base,check){
   // "you missed ..." line and the one line after a right call. One exception, written down rather than hidden: on a
   // short phone (390x664) the four-line rule card has 106 px between the arrow and the button and needs 104 plus gaps,
   // so it may cover up to 8 px of the arrow's stem; the label stays clear.
-  {const bad=[],seen=[];const cut=(a,b)=>Math.min(a.x1,b.x1)>Math.max(a.x0,b.x0)?Math.max(0,Math.round(Math.min(a.y1,b.y1)-Math.max(a.y0,b.y0))):0;
+  if(want(24)){const bad=[],seen=[];const cut=(a,b)=>Math.min(a.x1,b.x1)>Math.max(a.x0,b.x0)?Math.max(0,Math.round(Math.min(a.y1,b.y1)-Math.max(a.y0,b.y0))):0;
     const SHORT={viewport:{width:1280,height:600}},LAPTOP={viewport:{width:1366,height:650}},WIDE={viewport:{width:1440,height:900}};
     for(const o of [DESK,WIDE,LAPTOP,SHORT,FOLD,TALL,PHONE]){
       const v=await open(o,'?view=c-first');
@@ -67,7 +69,7 @@ async function run(b,base,check){
   // button, the turn-back button and the arrow; and each changes about as much of the frame as it does at 1280x720 (changed
   // pixels outside the HUD, scaled by the picture's area, at least 60%; for the rain only its direction). The framings that were
   // signed off do not move: at 1280x720, 1440x900 and on a 390x664 phone the picture is laid out exactly as before.
-  {const FLAT=[{viewport:{width:1366,height:650}},{viewport:{width:1280,height:600}},{viewport:{width:1536,height:730}}],WIDE={viewport:{width:1440,height:900}};
+  if(want(25)){const FLAT=[{viewport:{width:1366,height:650}},{viewport:{width:1280,height:600}},{viewport:{width:1536,height:730}}],WIDE={viewport:{width:1440,height:900}};
     const frame=v=>v.evaluate(()=>{const c=document.getElementById('game'),d=c.getContext('2d').getImageData(0,0,c.width,c.height).data;let s='';for(let i=0;i<d.length;i+=0x8000)s+=String.fromCharCode.apply(null,d.subarray(i,i+0x8000));return btoa(s);}).then(x=>Buffer.from(x,'base64'));
     const go=async(v,q)=>{await v.goto(base+q);await v.waitForFunction(()=>window.__PLAYTEST__&&window.__PLAYTEST__.ready,null,{polling:100,timeout:30000});await v.waitForTimeout(450);};
     const measure=async o=>{const v=await b.newPage(Object.assign({deviceScaleFactor:1},o)),W=o.viewport.width,H=o.viewport.height,plain={},rows=[];
@@ -93,11 +95,35 @@ async function run(b,base,check){
       const ph=Math.max(W*9/16,H)*zoom,oy=Math.min(0,Math.max(H-ph,H/2-0.49*ph));
       pins.push({vp:tag(o),ok:Math.abs(P.ph-ph)<0.01&&Math.abs(P.pw-ph*16/9)<0.01&&Math.abs(P.oy-oy)<0.01,P});}
     check('25 in desktop windows flatter than 16:9 (1366x650, 1280x600, 1536x730) each odd thing is on screen clear of the HUD and shows at least 60% of what it shows at 1280x720; the framing at 1280x720, 1440x900 and on a 390x664 phone is unchanged',bad.length===0&&pins.every(q=>q.ok),bad.length||!pins.every(q=>q.ok)?{bad,pins:pins.filter(q=>!q.ok)}:seen.length+' views, least '+seen.map(x=>+x.split(':')[1].slice(0,-1)).sort((a,b)=>a-b)[0]+'%');}
+
+  // 26: the one line after a right call lies over the next stretch, which may be an odd one, so it must hide none of it.
+  // On two phones and a foldable, standing where the stretch puts you (not turned): for each placed odd thing, the pixels
+  // it changes (odd view against plain view, outside the HUD) that fall under the strip, at most 1% of them. And once you
+  // start to turn, the line goes: after a real right call and a real drag it is off the screen within half a second.
+  if(want(26)){const bad=[],seen=[];
+    const frame=v=>v.evaluate(()=>{const c=document.getElementById('game'),d=c.getContext('2d').getImageData(0,0,c.width,c.height).data;let s='';for(let i=0;i<d.length;i+=0x8000)s+=String.fromCharCode.apply(null,d.subarray(i,i+0x8000));return btoa(s);}).then(x=>Buffer.from(x,'base64'));
+    for(const o of [PHONE,TALL,FOLD]){const W=o.viewport.width,H=o.viewport.height,v=await open(o,'?view=c-plain&look=0.5');await v.waitForTimeout(300);
+      const A=await frame(v),ids=await v.evaluate(()=>SpiderCorridor.ANOMALIES.filter(a=>a.id!=='mirror'&&a.id!=='rainup').map(a=>a.id)),line=await v.evaluate(()=>SpiderCorridor.rightText({count:2,need:6}));
+      for(const id of ids){await v.goto(base+'?view=c-'+id+'&look=0.5');await v.waitForFunction(()=>window.__PLAYTEST__&&window.__PLAYTEST__.ready,null,{polling:100,timeout:30000});await v.waitForTimeout(450);
+        const B=await frame(v),s=await show(v,line),g=await v.evaluate(()=>({bk:__rainSpider.backButton(),fw:__rainSpider.forwardPill(),hs:__rainSpider.hotspots()[0]}));
+        const hud=(px,py)=>py<70||(px>=g.bk.x0-4&&px<=g.bk.x1+4&&py>=g.bk.y0-4&&py<=g.bk.y1+4)||(g.fw&&px>=g.fw.x0-4&&px<=g.fw.x1+4&&py>=g.fw.y0-4&&py<=g.fw.y1+4)||(Math.abs(px-g.hs.x)<22&&Math.abs(py-g.hs.y)<22);
+        let n=0,under=0;for(let py=0;py<H;py++)for(let px=0;px<W;px++){const i=(py*W+px)*4;if(Math.max(Math.abs(A[i]-B[i]),Math.abs(A[i+1]-B[i+1]),Math.abs(A[i+2]-B[i+2]))<=40||hud(px,py))continue;n++;if(px>=s.x0-4&&px<=s.x1+4&&py>=s.y0-4&&py<=s.y1+4)under++;}
+        seen.push(tag(o)+' '+id+':'+under+'/'+n);if(under>Math.max(3,n*0.01))bad.push({vp:tag(o),id,under,of:n,strip:[s.x0,s.y0,s.x1,s.y1].map(Math.round)});}
+      await v.close();}
+    // a real right call, then a real drag: the line is on screen before the drag and gone soon after
+    const v=await open(PHONE,'');await v.tap('#start');await v.waitForTimeout(1200);
+    const h=(await v.evaluate(()=>__rainSpider.hotspots()))[0];await v.touchscreen.tap(h.x,h.y);
+    await v.waitForFunction(()=>{const q=__PLAYTEST__.snapshot();return q.decisions===1&&!q.trans;},null,{polling:50,timeout:6000});await v.waitForTimeout(150);
+    const before=await v.evaluate(()=>__rainSpider.strip()&&__rainSpider.strip().lines.join(''));
+    await v.evaluate(()=>{const c=document.getElementById('game');const ev=(t,x)=>c.dispatchEvent(new PointerEvent(t,{clientX:x,clientY:300,pointerType:'touch',bubbles:true}));ev('pointerdown',300);ev('pointermove',240);ev('pointermove',180);window.dispatchEvent(new PointerEvent('pointerup',{clientX:180,clientY:300,pointerType:'touch'}));});
+    await v.waitForTimeout(500);const after=await v.evaluate(()=>({strip:__rainSpider.strip()&&__rainSpider.strip().lines.join(''),look:__PLAYTEST__.snapshot().look}));await v.close();
+    const turned=!!before&&after.look!==0.5&&!after.strip;
+    check('26 on phones and a foldable the line after a right call hides none of the next stretch: standing still it lies on at most 1% of what any odd thing changes, and it goes within half a second of starting to turn',bad.length===0&&turned,bad.length||!turned?{bad,turn:{before,after}}:seen.length+' views, most under the strip '+seen.map(x=>+x.split(':')[1].split('/')[0]).sort((a,b)=>b-a)[0]+' px');}
 }
 module.exports={run,badBreak};
 if(require.main===module){
   const {chromium}=require('playwright');
   const base=(process.argv[2]||'http://127.0.0.1:8765/rain-spider/').replace(/\/?$/,'/');
   const results=[];const check=(name,ok,info)=>{results.push(!!ok);console.log((ok?'PASS ':'FAIL ')+name+(info!=null?'  '+JSON.stringify(info):''));};
-  (async()=>{const b=await chromium.launch();await run(b,base,check);await b.close();process.exit(results.every(Boolean)?0:1);})().catch(e=>{console.error(e);process.exit(2);});
+  (async()=>{const b=await chromium.launch();await run(b,base,check,(process.argv[3]||'').split(',').filter(Boolean).map(Number));await b.close();process.exit(results.every(Boolean)?0:1);})().catch(e=>{console.error(e);process.exit(2);});
 }

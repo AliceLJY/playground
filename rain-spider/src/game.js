@@ -656,7 +656,7 @@ function spot(u,v){return {x:panoX()+u*pano.pw,y:pano.oy+v*pano.ph};}
 function odd(){return cor&&cor.seg.anomaly;}
 function pool(){return K.ANOMALIES.filter(a=>a.kind==='code'||(ODD[a.id]&&IMG['odd-'+a.id])).map(a=>a.id);}
 function hotspots(){const p=spot(...ARCADE.ahead);return [{kind:'exit',id:'ahead',x:p.x,y:p.y,label:'往前走'}];}
-function say(text,dur){msg={text,t:0,dur:dur||3.2};}
+function say(text,dur,brief){msg={text,t:0,dur:dur||3.2,brief:!!brief};}
 function startStory(){
   ensureAudio();story=true;explore=true;act=1;st2=null;act1Stats=null;switching=false;started=true;
   cor=K.create((Date.now()&0xffff)^0x2c1b,{pool:pool()});look=ARCADE.start;trans={phase:'in',t:0,dur:0.8};flash=null;firstHint=14;ambT=6;rainDir=1;
@@ -673,7 +673,7 @@ function walk(dir){
 function handleCorridor(){
   for(const e of K.drainEvents(cor)){
     // a big word in the middle for every call, so you can tell walking on from being sent back
-    if(e.type==='right'){if(!cor.done){say(K.rightText(cor),1.8);flash={text:'第 '+cor.count+' 段',sub:'还差 '+(cor.need-cor.count)+' 段到街口',col:'255,214,150',t:0,dur:1.6};}sound('tick');}
+    if(e.type==='right'){if(!cor.done){say(K.rightText(cor),1.8,true);flash={text:'第 '+cor.count+' 段',sub:'还差 '+(cor.need-cor.count)+' 段到街口',col:'255,214,150',t:0,dur:1.6};}sound('tick');}
     else if(e.type==='wrong'){say(e.text,6);flash={text:'看走眼了',sub:'从头再数',col:'255,120,96',t:0,dur:2.2};sound('hiss');fx.red=0.45;vibrate(30);}
     else if(e.type==='exit'){
       say(e.clean?'一段都没看走眼。凉茶铺的阿伯从门缝里塞出一瓶红药水：多一条命。':'廊下到头了，前面就是街口。',3);
@@ -691,6 +691,8 @@ function startDuel(n){
   setTimeout(()=>{card.classList.add('hidden');switching=false;},3200);
 }
 function stepExplore(dt){
+  // the line after a right call is about the stretch behind you: once you turn to look over this one, it fades out of the way
+  if(msg&&msg.brief&&Math.abs(look-ARCADE.start)>0.02)msg.dur=Math.min(msg.dur,msg.t+0.2);
   if(msg){msg.t+=dt;if(msg.t>msg.dur)msg=null;}
   if(flash){flash.t+=dt;if(flash.t>flash.dur)flash=null;}
   if(firstHint>0)firstHint-=dt;
@@ -819,15 +821,18 @@ function drawExploreHud(){
     // above the turn-back button. Where that would lay it on the way-forward arrow or its label (a short, wide window),
     // it drops just below them: in landscape the button is off to the right, so the strip may use the bottom row, on
     // wider lines if that saves one. The test is on height alone, so the strip does not jump as you look round.
-    let maxW=Math.min(W-40,520),lines=wrap(line,maxW);const lh=22,mark=hotspots()[0],m0=mark.y-50,m1=mark.y+24;
+    // The box is only as wide as its longest line: the strip lies over the stretch you are looking at, and a short line
+    // in a full-width box hid the floor beside it (the slipper, on a phone).
+    let maxW=Math.min(W-40,520),lines=wrap(line,maxW);const lh=22,mark=hotspots()[0],m0=mark.y-50,m1=mark.y+24,wide=l=>Math.max(...l.map(x=>ctx.measureText(x).width));
+    let tw=wide(lines);
     let bh2=lines.length*lh+16,y0=by-14-bh2;
     if(y0<m1&&y0+bh2>m0){
-      const low=()=>W>H&&W/2+maxW/2+10<=bx-8?H-bottomInset()-10:by-8,room=Math.min(W-40,2*(bx-18-W/2));
-      if(W>H&&room>maxW&&m1+bh2>low()){const wider=wrap(line,room);if(wider.length<lines.length){maxW=room;lines=wider;bh2=lines.length*lh+16;}}
+      const low=()=>W>H&&W/2+tw/2+10<=bx-8?H-bottomInset()-10:by-8,room=Math.min(W-40,2*(bx-18-W/2));
+      if(W>H&&room>maxW&&m1+bh2>low()){const wider=wrap(line,room);if(wider.length<lines.length){maxW=room;lines=wider;tw=wide(lines);bh2=lines.length*lh+16;}}
       y0=Math.max(y0,Math.min(m1,low()-bh2));
     }
-    stripBox={x0:W/2-maxW/2-10,y0,x1:W/2+maxW/2+10,y1:y0+bh2,lines};
-    ctx.fillStyle='rgba(10,8,6,0.74)';ctx.beginPath();ctx.roundRect(W/2-maxW/2-10,y0,maxW+20,bh2,12);ctx.fill();
+    stripBox={x0:W/2-tw/2-10,y0,x1:W/2+tw/2+10,y1:y0+bh2,lines};
+    ctx.fillStyle='rgba(10,8,6,0.74)';ctx.beginPath();ctx.roundRect(W/2-tw/2-10,y0,tw+20,bh2,12);ctx.fill();
     ctx.fillStyle='rgba(255,236,206,0.96)';ctx.textAlign='center';lines.forEach((l,i)=>ctx.fillText(l,W/2,y0+8+lh/2+i*lh));ctx.restore();}
   ctx.textBaseline='alphabetic';
 }
