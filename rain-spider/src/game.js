@@ -673,7 +673,9 @@ function walk(dir){
 function handleCorridor(){
   for(const e of K.drainEvents(cor)){
     // a big word in the middle for every call, so you can tell walking on from being sent back
-    if(e.type==='right'){if(!cor.done){say(K.rightText(cor),1.8,true);flash={text:'第 '+cor.count+' 段',sub:'还差 '+(cor.need-cor.count)+' 段到街口',col:'255,214,150',t:0,dur:1.6};}sound('tick');}
+    if(e.type==='right'){if(!cor.done){say(K.rightText(cor),1.8,true);flash={text:'走对 '+cor.count+' 段',sub:'还差 '+(cor.need-cor.count)+' 段到街口',col:'255,214,150',t:0,dur:1.6};
+      // said once, on the first right call of a walk with no mistake yet, and it stays a little longer than the big word
+      if(cor.count===1&&!cor.mistakes){flash.more='一次都没看走眼，到街口多一条命';flash.long=4.2;}}sound('tick');}
     else if(e.type==='wrong'){say(e.text,6);flash={text:'看走眼了',sub:'从头再数',col:'255,120,96',t:0,dur:2.2};sound('hiss');fx.red=0.45;vibrate(30);}
     else if(e.type==='exit'){
       say(e.clean?'一段都没看走眼。凉茶铺的阿伯从门缝里塞出一瓶红药水：多一条命。':'廊下到头了，前面就是街口。',3);
@@ -694,7 +696,7 @@ function stepExplore(dt){
   // the line after a right call is about the stretch behind you: once you turn to look over this one, it fades out of the way
   if(msg&&msg.brief&&Math.abs(look-ARCADE.start)>0.02)msg.dur=Math.min(msg.dur,msg.t+0.2);
   if(msg){msg.t+=dt;if(msg.t>msg.dur)msg=null;}
-  if(flash){flash.t+=dt;if(flash.t>flash.dur)flash=null;}
+  if(flash){flash.t+=dt;if(flash.t>(flash.long||flash.dur))flash=null;}
   if(firstHint>0)firstHint-=dt;
   if(keyLook)look=clampLook(look+keyLook*dt*0.35);
   else if(mouseLook&&lookTarget!=null)look=clampLook(look+(lookTarget-look)*Math.min(1,dt*5));
@@ -813,9 +815,10 @@ function drawExploreHud(){
   ctx.fillStyle='rgba(12,9,6,0.72)';ctx.strokeStyle='rgba(255,200,130,0.55)';ctx.lineWidth=1.2;ctx.beginPath();ctx.roundRect(bx,by,bw,bh,bh/2);ctx.fill();ctx.stroke();
   ctx.font='600 16px -apple-system,"PingFang SC","Noto Sans SC",sans-serif';ctx.fillStyle='rgba(255,232,196,0.97)';ctx.textBaseline='middle';
   ctx.fillText('↩ 不对劲，回头'+(W>H?'  S':''),bx+bw/2,by+bh/2+1);
-  if(flash){const a=clamp(Math.min(flash.t*5,(flash.dur-flash.t)*2.5),0,1),y=H*0.3;ctx.save();ctx.globalAlpha=a;ctx.textAlign='center';ctx.textBaseline='middle';
+  if(flash){const fade=d=>clamp(Math.min(flash.t*5,(d-flash.t)*2.5),0,1),a=fade(flash.dur),y=H*0.3;ctx.save();ctx.globalAlpha=a;ctx.textAlign='center';ctx.textBaseline='middle';
     ctx.font='700 32px -apple-system,"PingFang SC","Noto Sans SC",sans-serif';ctx.lineWidth=5;ctx.strokeStyle='rgba(0,0,0,0.6)';ctx.strokeText(flash.text,W/2,y);ctx.fillStyle='rgba('+flash.col+',0.98)';ctx.fillText(flash.text,W/2,y);
-    ctx.font='600 15px -apple-system,"PingFang SC","Noto Sans SC",sans-serif';ctx.lineWidth=4;ctx.strokeText(flash.sub,W/2,y+30);ctx.fillStyle='rgba(255,236,206,0.95)';ctx.fillText(flash.sub,W/2,y+30);ctx.restore();}
+    ctx.font='600 15px -apple-system,"PingFang SC","Noto Sans SC",sans-serif';ctx.lineWidth=4;ctx.strokeText(flash.sub,W/2,y+30);ctx.fillStyle='rgba(255,236,206,0.95)';ctx.fillText(flash.sub,W/2,y+30);
+    if(flash.more){ctx.globalAlpha=fade(flash.long);ctx.strokeText(flash.more,W/2,y+54);ctx.fillText(flash.more,W/2,y+54);}ctx.restore();}
   const line=corridorLine();stripBox=null;
   if(line){const a=msg?clamp(Math.min(msg.t*4,(msg.dur-msg.t)*2),0,1):0.92;ctx.save();ctx.globalAlpha=a;ctx.font='15px -apple-system,"PingFang SC","Noto Sans SC",sans-serif';
     // above the turn-back button. Where that would lay it on the way-forward arrow or its label (a short, wide window),
@@ -839,7 +842,7 @@ function drawExploreHud(){
 // message, or the rule on the first stretch, or how to move
 // how to look round is said in the words of the device in front of you: a mouse that hovers, or a finger
 const MOUSE=!!(window.matchMedia&&window.matchMedia('(hover:hover) and (pointer:fine)').matches);
-const RULE='先看清楚这段廊下：灯管、地上的水、两边的柱子和卷闸门，'+(MOUSE?'鼠标左右移一移（或按 A、D）':'手指左右拖一拖')+'，两边都看看，记住它本来的样子。之后每走一段，哪里不对就回头，没有就往前；连对六段，就走到街口。';
+const RULE='先看清楚这段廊下：灯管、地上的水、两边的柱子和卷闸门，'+(MOUSE?'鼠标左右移一移（或按 A、D）':'手指左右拖一拖')+'，记住它现在的样子，后面每一段都拿它来比。眼前这段是原样，往前走就算第 1 段。之后哪里不对就回头，没有就往前。';
 function corridorLine(){
   if(msg)return msg.text;
   if(cor.seg.first&&!cor.decisions)return RULE;
@@ -1107,7 +1110,7 @@ window.__PLAYTEST__={ready:false,
   step:ms=>{const n=Math.round(ms/1000*60);for(let i=0;i<n;i++){if(act===3){A3.step(st3,1/60);handleEvents3();}else if(act===2){A2.step(st2,1/60);handleEvents2();}else{C.step(state,1/60);handleEvents();}}return window.__PLAYTEST__.snapshot();}
 };
 window.__rainSpider={screenText:()=>explore&&cor?corridorLine():null,get cor(){return cor;},get explore(){return explore;},
-  hotspots:()=>explore&&cor?hotspots().map(h=>({kind:h.kind,id:h.id,x:Math.round(h.x),y:Math.round(h.y)})):[],backButton:()=>backBtn,forwardPill:()=>fwdPill,strip:()=>stripBox,strip3:()=>strip3Box,showLine:text=>{say(text,999);msg.t=1;},msg3:()=>msg3&&msg3.text,popScreen:()=>{const p=popNow();if(!p)return null;const g=popGeom(p.spot,1);return {spot:p.spot,x:Math.round(g.tx),y:Math.round(g.ty),r:Math.round(g.r),showing:A3.showing(st3)};},popTargets:()=>P.plate.spots.map((sp,i)=>{const g=popGeom(i,1);return {i,kind:sp.kind,x:Math.round(g.tx),y:Math.round(g.ty),r:Math.round(g.r),w:Math.round(g.w)};}),flash:()=>flash&&flash.text,
+  hotspots:()=>explore&&cor?hotspots().map(h=>({kind:h.kind,id:h.id,x:Math.round(h.x),y:Math.round(h.y)})):[],backButton:()=>backBtn,forwardPill:()=>fwdPill,strip:()=>stripBox,strip3:()=>strip3Box,showLine:text=>{say(text,999);msg.t=1;},msg3:()=>msg3&&msg3.text,popScreen:()=>{const p=popNow();if(!p)return null;const g=popGeom(p.spot,1);return {spot:p.spot,x:Math.round(g.tx),y:Math.round(g.ty),r:Math.round(g.r),showing:A3.showing(st3)};},popTargets:()=>P.plate.spots.map((sp,i)=>{const g=popGeom(i,1);return {i,kind:sp.kind,x:Math.round(g.tx),y:Math.round(g.ty),r:Math.round(g.r),w:Math.round(g.w)};}),flash:()=>flash&&flash.text,flashLines:()=>flash&&{lines:[flash.text,flash.sub].concat(flash.more?[flash.more]:[]),y0:H*0.3-20,y1:H*0.3+(flash.more?64:40)},
   rainMotion:()=>{const y0=fx.rain.map(d=>d.y);stepRain(0.02);const dy=fx.rain.reduce((a,d,i)=>a+(d.y-y0[i]),0)/fx.rain.length;return {dir:rainDir,dy:Math.round(dy*100)/100};},pool,odd:()=>ODD,
   lookAt:u=>{mouseLook=false;look=clampLook(u);return look;},
   faceOdd:id=>{const a=K.BY_ID[id];if(a){mouseLook=false;keyLook=0;look=clampLook(a.at[0]);}return look;},get state(){return state;},get st2(){return st2;},get st3(){return st3;},cloths:()=>cloths.map(c=>({name:c.name,x:Math.round(c.x),top:Math.round(c.top),w:Math.round(c.cw),h:Math.round(c.ch),sw:Math.round(c.sw)})),get act(){return act;},get switching(){return switching;},get view(){return view;},get plate(){return P;},get stage(){return stage;},

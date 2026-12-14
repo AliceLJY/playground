@@ -36,7 +36,7 @@ const results=[];const check=(name,ok,info)=>{results.push({name,ok:!!ok,info});
   check('4 tapping turn-back on a plain stretch is wrong: still at the start, a big word says so, and the screen says nothing had changed',s.count===0&&s.mistakes===1&&/什么都没变/.test(said||'')&&/看走眼/.test(big||''),{s,said,big});
   await p.screenshot({path:out+'/3-wrong.png'});
   s=await call('forward','tap');big=await p.evaluate(()=>__rainSpider.flash());
-  check('5 tapping the arrow on a plain stretch counts one right call and shows the stretch number big',s.count===1&&s.mistakes===1&&big==='第 1 段',{s,big});
+  check('5 tapping the arrow on a plain stretch counts one right call and shows the count of right calls big',s.count===1&&s.mistakes===1&&big==='走对 1 段',{s,big});
   // walk on: turn back at anything odd; the first odd one is walked past on purpose to see the reset
   let missed=null,shot=false,guard=0;
   while(guard++<40){s=await snap();if(s.mode!=='corridor')break;

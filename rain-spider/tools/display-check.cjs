@@ -47,7 +47,7 @@ async function run(b,base,check,only){
   // computers down to a short 1280x600 window, a foldable and phones. Three lengths: the rule card, the longest
   // "you missed ..." line and the one line after a right call. One exception, written down rather than hidden: on a
   // short phone (390x664) the four-line rule card has 106 px between the arrow and the button and needs 104 plus gaps,
-  // so it may cover up to 8 px of the arrow's stem; the label stays clear.
+  // so it may cover up to 6 px of the arrow's stem (what it covered before the rule text was reworded); the label stays clear.
   if(want(24)){const bad=[],seen=[];const cut=(a,b)=>Math.min(a.x1,b.x1)>Math.max(a.x0,b.x0)?Math.max(0,Math.round(Math.min(a.y1,b.y1)-Math.max(a.y0,b.y0))):0;
     const SHORT={viewport:{width:1280,height:600}},LAPTOP={viewport:{width:1366,height:650}},WIDE={viewport:{width:1440,height:900}};
     for(const o of [DESK,WIDE,LAPTOP,SHORT,FOLD,TALL,PHONE]){
@@ -59,10 +59,10 @@ async function run(b,base,check,only){
         const r={vp:tag(o),kind,lines:s.lines.length,y:[Math.round(s.y0),Math.round(s.y1)],onLabel:cut(s,label),onArrow:cut(s,arrow),onButton:cut(s,g.back),on:s.x0>=0&&s.x1<=g.W&&s.y0>=70&&s.y1<=g.H-6};
         // at 16:9 and 16:10 the one line after a right call stays above the button row: the slipper and the eyes lie in that row
         r.row=!(kind==='right'&&(o===DESK||o===WIDE))||s.y1<=g.back.y0-8;
-        const stem=o===PHONE&&kind==='rule'?8:0;
+        const stem=o===PHONE&&kind==='rule'?6:0;
         r.ok=r.onLabel===0&&r.onArrow<=stem&&r.onButton===0&&r.on&&r.row;seen.push(r);if(!r.ok)bad.push(r);}
       await v.close();}
-    check('24 the text strip keeps off the way-forward label and arrow, the turn-back button and the screen edge on computers (down to 1280x600), a foldable and phones; on a short phone the rule card may cover at most 8 px of the arrow stem',bad.length===0,bad.length?bad:seen.map(r=>r.vp+' '+r.kind+':'+r.lines+'@'+r.y[0]+(r.onArrow?' stem'+r.onArrow:'')));}
+    check('24 the text strip keeps off the way-forward label and arrow, the turn-back button and the screen edge on computers (down to 1280x600), a foldable and phones; on a short phone the rule card may cover at most 6 px of the arrow stem',bad.length===0,bad.length?bad:seen.map(r=>r.vp+' '+r.kind+':'+r.lines+'@'+r.y[0]+(r.onArrow?' stem'+r.onArrow:'')));}
 
   // 25: a desktop window flatter than 16:9 must not crop the odd things away. In 1366x650, 1280x600 and 1536x730 each of the
   // thirteen placed ones, faced the way its fixed view faces it, sits on screen clear of the title, the hearts, the sound
@@ -119,6 +119,33 @@ async function run(b,base,check,only){
     await v.waitForTimeout(500);const after=await v.evaluate(()=>({strip:__rainSpider.strip()&&__rainSpider.strip().lines.join(''),look:__PLAYTEST__.snapshot().look}));await v.close();
     const turned=!!before&&after.look!==0.5&&!after.strip;
     check('26 on phones and a foldable the line after a right call hides none of the next stretch: standing still it lies on at most 1% of what any odd thing changes, and it goes within half a second of starting to turn',bad.length===0&&turned,bad.length||!turned?{bad,turn:{before,after}}:seen.length+' views, most under the strip '+seen.map(x=>+x.split(':')[1].split('/')[0]).sort((a,b)=>b-a)[0]+' px');}
+
+  // 27: the four things a first-time player could not tell from the screen are now said on it, on a phone and a computer.
+  // a, b: the opening card says this stretch is the plain one and walking on counts as the first, and that every later
+  // stretch is compared with this one. c: after a right call the big word counts right calls ("走对 N 段"), and the line
+  // below speaks of the stretch behind you. d: a wrong call says it costs no life; the first right call of a clean run
+  // says what a clean run earns, in a third line under the big word that sits between the ceiling tube and the floor,
+  // clear of the three odd things that stretch can bring; after a mistake that line is not shown again.
+  if(want(27)){const rows=[];
+    for(const o of [PHONE,DESK]){const r={vp:tag(o)},v=await open(o,''),key=o===DESK;
+      const act=async dir=>{const d0=(await v.evaluate(()=>__PLAYTEST__.snapshot())).decisions;
+        if(key)await v.keyboard.press(dir==='back'?'s':'w');else if(dir==='back'){const q=await v.evaluate(()=>__rainSpider.backButton());await v.touchscreen.tap((q.x0+q.x1)/2,(q.y0+q.y1)/2);}else{const h=(await v.evaluate(()=>__rainSpider.hotspots()))[0];await v.touchscreen.tap(h.x,h.y);}
+        await v.waitForFunction(n=>{const q=__PLAYTEST__.snapshot();return q.decisions>n&&!q.trans;},d0,{polling:50,timeout:6000});await v.waitForTimeout(120);
+        return v.evaluate(()=>({flash:__rainSpider.flashLines&&__rainSpider.flashLines(),strip:__rainSpider.strip()&&__rainSpider.strip().lines.join(''),P:{ph:__rainSpider.plate.ph,oy:__rainSpider.plate.oy},H:innerHeight,tier:SpiderCorridor.tierCap(__PLAYTEST__.snapshot().count)}));};
+      if(key)await v.click('#start');else await v.tap('#start');await v.waitForTimeout(1200);
+      const card=await v.evaluate(()=>__rainSpider.screenText())||'';
+      r.a=card.includes('眼前这段是原样，往前走就算第 1 段');r.b=card.includes('记住它现在的样子，后面每一段都拿它来比')&&!card.includes('本来的样子');r.rule=/回头/.test(card)&&/往前/.test(card);
+      const first=await act('forward'),f=first.flash||{lines:[]};
+      r.c=f.lines[0]==='走对 1 段'&&f.lines[1]==='还差 5 段到街口'&&(first.strip||'').includes('刚才那段没看走眼');
+      r.bonus=f.lines[2]==='一次都没看走眼，到街口多一条命';
+      // that third line sits below the tube and above the floor things, and only the three plain-sight ones can be on this stretch
+      r.clear=first.tier===1&&f.y0>first.P.oy+0.19*first.P.ph&&f.y1<first.P.oy+0.64*first.P.ph;
+      // now a mistake: walk on if this stretch is odd, turn back if it is plain
+      const odd=await v.evaluate(()=>__PLAYTEST__.snapshot().anomaly),wrong=await act(odd?'forward':'back');
+      r.d=(wrong.strip||'').includes('看走眼不扣命，只是从头再数')&&wrong.flash&&wrong.flash.lines[0]==='看走眼了';
+      const again=await act('forward');r.once=again.flash&&again.flash.lines[0]==='走对 1 段'&&!again.flash.lines[2];
+      r.ok=r.a&&r.b&&r.rule&&r.c&&r.bonus&&r.clear&&r.d&&r.once;if(!r.ok)Object.assign(r,{card,first,wrong:wrong.strip,again:again.flash});rows.push(r);await v.close();}
+    check('27 on a phone and a computer the screen says: this first stretch is the plain one and walking on is stretch 1; every stretch is compared with it; the big word counts right calls; a wrong call costs no life; and, once, on the first right call of a clean run, what a clean run earns',rows.every(r=>r.ok),rows.every(r=>r.ok)?rows.map(r=>r.vp):rows.filter(r=>!r.ok));}
 }
 module.exports={run,badBreak};
 if(require.main===module){

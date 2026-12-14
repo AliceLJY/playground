@@ -86,11 +86,14 @@ function decide(s,dir){
   return ev;
 }
 
+// a wrong call costs no life, only the count: said every time, since that is when you wonder
+const RESET='看走眼不扣命，只是从头再数。';
 function wrongText(a){
-  if(!a)return '刚才那段什么都没变，不用回头。从头再数。';
-  return '看走眼了：刚才那段，'+BY_ID[a].name+(aside(a)?'（在'+(BY_ID[a].at[0]<0.5?'左':'右')+'边，手机上要转过头才看得到）':'')+'。从头再数。';
+  if(!a)return '刚才那段什么都没变，不用回头。'+RESET;
+  return '看走眼了：刚才那段，'+BY_ID[a].name+(aside(a)?'（在'+(BY_ID[a].at[0]<0.5?'左':'右')+'边，手机上要转过头才看得到）':'')+'。'+RESET;
 }
-function rightText(s){return s.count>=s.need?'':'第 '+s.count+' 段，没看走眼。';}
+// about the stretch just walked, not the one now in front of you (the count is the big word and the row of lamps)
+function rightText(s){return s.count>=s.need?'':'刚才那段没看走眼。';}
 function objective(s){return '哪里不对就回头，没有就往前 · 连对 '+s.need+' 段到街口';}
 
 function drainEvents(s){const e=s.events;s.events=[];return e;}
