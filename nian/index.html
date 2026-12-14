@@ -4,7 +4,7 @@
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width,initial-scale=1,maximum-scale=1,user-scalable=no">
 <title>年兽三关</title>
-<meta name="description" content="春节打年兽，三关连着玩：跟着锣鼓点去点、往上甩红纸打年兽、拖着火把躲爪子。全是方块和圆点的手感版，锣鼓用代码现场合成，每关三十多秒。">
+<meta name="description" content="春节打年兽，三关连着玩：跟着锣鼓点去点、往上甩红纸打年兽、拖着火把躲爪子。锣鼓用代码现场合成，每关三十多秒。">
 <style>
 html,body{margin:0;height:100%;background:#15110f;color:#eee;overflow:hidden;overscroll-behavior:none;touch-action:none;-webkit-user-select:none;user-select:none;-webkit-touch-callout:none;-webkit-tap-highlight-color:transparent;font-family:-apple-system,"PingFang SC","Noto Sans SC",sans-serif}
 #tip{position:fixed;top:0;left:0;right:0;padding:min(6px,1.2vh) 4px;font-size:min(13px,3.34vw);line-height:1.3;text-align:center;white-space:nowrap;overflow:hidden;text-overflow:ellipsis;color:#d8cfc8;background:#000b;z-index:2;pointer-events:none}
@@ -217,9 +217,9 @@ function pop(big){if(!AC)return;noise(AC.currentTime,big?0.7:0.4,big?0.14:0.09,'
 
 // ---- 三关 ----
 const LEVELS=[
-  {name:'第一关 · 怕响',make:CoreA,tip:'第一关 · 这关只看：跟着锣鼓点去点（哪里都能点），爽不爽',how:'红块落到白线时点屏幕，哪里都行\n大块是重音「仓」，分翻倍',draw:drawA},
-  {name:'第二关 · 怕红',make:CoreB,tip:'第二关 · 这关只看：往上一甩把红纸砸中年兽，顺不顺手',how:'下半屏按住，往年兽方向一甩\n大锣一响它会愣一下，那时最好打',draw:drawB},
-  {name:'第三关 · 怕火',make:CoreC,tip:'第三关 · 这关只看：拖着火把躲开年兽的爪子，紧不紧张',how:'手指按住任意处拖，火把跟着走\n小锣一响红框亮起，锣鼓一落就拍下来',draw:drawC}
+  {name:'第一关 · 怕响',make:CoreA,tip:'第一关 · 怕响 · 跟着锣鼓点，落到线上就点',how:'红块落到白线时点屏幕，哪里都行\n大块是重音「仓」，分翻倍',draw:drawA},
+  {name:'第二关 · 怕红',make:CoreB,tip:'第二关 · 怕红 · 从下半屏往年兽甩红纸',how:'下半屏按住，往年兽方向一甩\n大锣一响它会愣一下，那时最好打',draw:drawB},
+  {name:'第三关 · 怕火',make:CoreC,tip:'第三关 · 怕火 · 拖着火把，躲开年兽的爪子',how:'手指按住任意处拖，火把跟着走\n小锣一响红框亮起，锣鼓一落就拍下来',draw:drawC}
 ];
 const CARD=2.6;
 function Run(seed,H){

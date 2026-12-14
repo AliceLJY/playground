@@ -10,7 +10,7 @@ Scare off the Nian, the beast of Chinese New Year folklore, in three short level
 
 Each level runs a little over 30 seconds with a short card between levels. The last screen shows each level's score and the total, with a 再来 (again) button.
 
-This is a feel prototype: blocks, dots and a line of text at the top saying what the level is testing. Portrait phone, one thumb, better with sound on. All drums and gongs are synthesised with Web Audio; nothing is loaded from outside the page. It also plays on a phone held sideways and on a desktop (click, flick and drag with the mouse), with the field as a strip in the middle. When the page goes to the background or the sound is interrupted, the level stops and waits; tap once to go on.
+This is a feel prototype: blocks, dots and a one-line hint at the top saying how to play the level. Portrait phone, one thumb, better with sound on. All drums and gongs are synthesised with Web Audio; nothing is loaded from outside the page. It also plays on a phone held sideways and on a desktop (click, flick and drag with the mouse), with the field as a strip in the middle. When the page goes to the background or the sound is interrupted, the level stops and waits; tap once to go on.
 
 ## Run locally
 
