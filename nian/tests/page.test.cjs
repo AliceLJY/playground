@@ -65,3 +65,39 @@ test('page 4: the closing gong after the last level is left to ring under the re
   assert.ok(P.sounding() >= 5, `only ${P.sounding()} sources still sounding as the result page appears: the gong was cut off`);
   P.wait(3000); assert.equal(P.sounding(), 0, 'something is still sounding 3 s after the run ended');
 });
+
+// into level 1, past the opening card, with the music running
+function intoLevel1(P, t = 1) { P.frame(); P.fire('pointerdown', 180, 500); P.fire('pointerup', 180, 500); let f = 0; while (!(P.G.run.phase === 'play' && P.G.run.lv.t >= t) && f++ < 600) P.frame(); return P.G.run.lv; }
+const frames = (P, n) => { for (let i = 0; i < n; i++) P.frame(); };
+
+test('page 5: when the sound is interrupted mid-level the level waits for it, and the tap that brings it back is not judged', () => {
+  const P = page({ audio: true }), lv = intoLevel1(P), t0 = lv.t;
+  P.ac().suspend(); frames(P, 180);
+  assert.ok(lv.t - t0 < 0.05, `the level ran on ${(lv.t - t0).toFixed(2)} s in silence while the sound was interrupted`);
+  P.fire('pointerdown', 180, 500); P.fire('pointerup', 180, 500);
+  assert.equal(P.ac().state, 'running', 'a tap did not bring the sound back');
+  assert.equal(lv.stats.extra, 0, 'the tap that woke the sound was judged as a stray tap');
+  const t1 = lv.t; frames(P, 60);
+  assert.ok(Math.abs(lv.t - t1 - 1) < 0.1, `after the sound came back the level moved ${(lv.t - t1).toFixed(2)} s in 1 s`);
+  assert.deepEqual(P.errors, []);
+});
+
+test('page 6: when the page is hidden the sound is paused, and both go on together when it is shown again', () => {
+  const P = page({ audio: true }), lv = intoLevel1(P);
+  P.hide(true); assert.equal(P.ac().state, 'suspended', 'hiding the page left the music playing');
+  const t0 = lv.t; frames(P, 120); assert.ok(lv.t - t0 < 0.05, 'the level moved while the page was hidden');
+  P.hide(false); assert.equal(P.ac().state, 'running', 'showing the page again did not resume the sound');
+  frames(P, 60); assert.ok(Math.abs(lv.t - t0 - 1) < 0.1, `back in front the level moved ${(lv.t - t0).toFixed(2)} s in 1 s`);
+});
+
+test('page 7: sound that only arrives after a level has started joins the level where it is, without freezing it', () => {
+  const P = page({ audio: true }); P.frame(); P.fire('pointerdown', 180, 500); P.fire('pointerup', 180, 500);
+  frames(P, 10); P.ac().suspend();                       // no sound from the card on
+  let f = 0; while (!(P.G.run.phase === 'play' && P.G.run.lv.t >= 2) && f++ < 900) P.frame();
+  const lv = P.G.run.lv; assert.ok(lv && lv.t >= 2, 'with no sound the level never got going on the frame clock');
+  const before = P.started(), t0 = lv.t; P.ac().resume(); frames(P, 60);
+  assert.ok(lv.t - t0 > 0.8, `the level moved only ${(lv.t - t0).toFixed(2)} s in the second after the sound arrived: it froze to wait for the music`);
+  assert.ok(P.started() > before, 'the rest of the music was not laid out again from where the level is');
+  frames(P, 60); assert.ok(P.sounding() > 0 || P.started() > before, 'no music after the sound arrived');
+  assert.deepEqual(P.errors, []);
+});

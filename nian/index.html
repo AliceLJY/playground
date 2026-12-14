@@ -184,15 +184,25 @@ function CoreC(seed,H){
 }
 
 // ---- 声音：全部用 Web Audio 现场合成，不加载外部音频 ----
-let AC=null,OUT=null,NB=null,audioStart=0,startedAt=0,srcs=[];
+let AC=null,OUT=null,NB=null,audioStart=0,startedAt=0,srcs=[],live=false;   // live: this level's music has been heard
 const SND={
   unlock(){if(!AC){try{AC=new (window.AudioContext||window.webkitAudioContext)();OUT=AC.createDynamicsCompressor();const m=AC.createGain();m.gain.value=0.8;OUT.connect(m);m.connect(AC.destination);
     const len=AC.sampleRate*2;NB=AC.createBuffer(1,len,AC.sampleRate);const d=NB.getChannelData(0);for(let i=0;i<len;i++)d[i]=Math.random()*2-1;}catch(_){AC=null;}}
-    if(AC&&AC.state==='suspended')AC.resume();},
+    SND.wake();},
+  wake(){if(AC&&AC.state!=='running'){try{const p=AC.resume();if(p&&p.catch)p.catch(()=>{});}catch(_){}}},
   stop(){for(const s of srcs){try{s.stop(0);}catch(_){}}srcs=[];},
   // a level starts: its whole track goes onto the audio clock, and the level's time follows that clock
-  start(lv){SND.stop();startedAt=performance.now();if(!AC)return;audioStart=AC.currentTime+0.12;for(const e of lv.music)play(e.k,audioStart+e.t);},
-  clock(){if(!AC)return null;if(AC.state!=='running'&&performance.now()-startedAt>800)return null;return AC.currentTime-audioStart-(AC.outputLatency||AC.baseLatency||0);}
+  start(lv){SND.stop();startedAt=performance.now();live=false;if(AC)SND.lay(lv,0);},
+  lay(lv,from){audioStart=AC.currentTime+0.12-from;for(const e of lv.music)if(e.t>=from)play(e.k,audioStart+e.t);},
+  at(){return AC.currentTime-audioStart-(AC.outputLatency||AC.baseLatency||0);},
+  // Once a level's music has been heard, the level follows the audio clock and stands still while the sound is interrupted
+  // (page hidden, a call, the app switcher). If the sound never came up, the level goes by the frame clock after 0.8 s;
+  // sound that arrives after that does not hold the level back: the rest of the track is laid out again from where the level is.
+  clock(lv){if(!AC)return null;const on=AC.state==='running';
+    if(!on&&!live)return performance.now()-startedAt>800?null:SND.at();
+    if(on&&!live){live=true;if(lv&&lv.t-SND.at()>0.25){SND.stop();SND.lay(lv,lv.t);}}
+    return SND.at();},
+  asleep(){return !!AC&&live&&AC.state!=='running';}
 };
 function env(node,when,peak,dur){const gn=AC.createGain();gn.gain.setValueAtTime(0.0001,when);gn.gain.exponentialRampToValueAtTime(peak,when+0.004);gn.gain.exponentialRampToValueAtTime(0.0001,when+dur);node.connect(gn);gn.connect(OUT);}
 function osc(type,f0,f1,when,peak,dur){const o=AC.createOscillator();o.type=type;o.frequency.setValueAtTime(f0,when);o.frequency.exponentialRampToValueAtTime(f1,when+dur);env(o,when,peak,dur);o.start(when);o.stop(when+dur+0.05);srcs.push(o);}
@@ -288,10 +298,10 @@ const LW=360;let s=1,ox=0,oy=0,LH=640,dpr=1;
 function fit(keepH){const vw=innerWidth,vh=innerHeight;dpr=Math.min(3,devicePixelRatio||1);cv.width=Math.round(vw*dpr);cv.height=Math.round(vh*dpr);
   if(!keepH){s=Math.min(vw/LW,vh/600);LH=Math.max(600,Math.min(820,vh/s));}s=Math.min(vw/LW,vh/LH);ox=(vw-LW*s)/2;oy=(vh-LH*s)/2;}
 fit(false);
-let run=null,mode='ready',last=0,overAt=0,pid=null,held=null;
+let run=null,mode='ready',last=0,overAt=0,pid=null,held=null,asleepAt=0;
 window.G={get run(){return run},get mode(){return mode}};
 const toL=e=>({x:(e.clientX-ox)/s,y:(e.clientY-oy)/s});
-const lvT=()=>{const lv=run&&run.lv;if(!lv)return 0;const k=SND.clock();return k!=null?Math.max(lv.t,k):lv.t;};
+const lvT=()=>{const lv=run&&run.lv;if(!lv)return 0;const k=SND.clock(lv);return k!=null?Math.max(lv.t,k):lv.t;};
 function setTip(){tip.textContent=run.phase==='play'?LEVELS[run.li].tip:'年兽三关 · 怕响、怕红、怕火，一怕一关';}
 function newRun(){run=Run((Math.random()*1e9)|0,LH);resetFX();setTip();}
 function startLevel(){run.begin();resetFX();setTip();SND.start(run.lv);
@@ -299,9 +309,9 @@ function startLevel(){run.begin();resetFX();setTip();SND.start(run.lv);
 cv.addEventListener('pointerdown',e=>{
   e.preventDefault();if(mode==='over')return;if(pid!==null&&pid!==e.pointerId)return;
   pid=e.pointerId;try{cv.setPointerCapture(e.pointerId);}catch(_){}
-  SND.unlock();const p=toL(e);held=p;
+  const woke=SND.asleep();SND.unlock();const p=toL(e);held=p;
   if(mode==='ready'){mode='play';last=performance.now();return;}
-  if(run.phase==='play')run.lv.down(p.x,p.y,lvT());
+  if(run.phase==='play'&&!(woke&&run.li===0))run.lv.down(p.x,p.y,lvT());   // on level 1 the tap that only brings the sound back is not judged as a beat
 },{passive:false});
 cv.addEventListener('pointermove',e=>{if(e.pointerId!==pid)return;e.preventDefault();const p=toL(e);held=p;if(mode==='play'&&run.phase==='play')run.lv.move(p.x,p.y,lvT());},{passive:false});
 function lift(e,cancel){if(e.pointerId!==pid)return;pid=null;held=null;if(mode!=='play'||run.phase!=='play')return;const p=toL(e);run.lv.up(p.x,p.y,lvT(),cancel);}
@@ -311,6 +321,8 @@ cv.addEventListener('lostpointercapture',e=>{if(e.pointerId===pid)lift(e,true);}
 document.addEventListener('touchmove',e=>e.preventDefault(),{passive:false});
 document.addEventListener('gesturestart',e=>e.preventDefault());
 addEventListener('resize',()=>fit(true));
+// page hidden: pause the music so its clock, and the level with it, stops; shown again: carry on (if the browser wants a tap first, the level waits and says so)
+document.addEventListener('visibilitychange',()=>{if(!AC)return;if(document.hidden){if(AC.state==='running'){try{const p=AC.suspend();if(p&&p.catch)p.catch(()=>{});}catch(_){}}}else SND.wake();});
 again.addEventListener('click',()=>{if(performance.now()-overAt<700)return;over.style.display='none';again.classList.remove('on');newRun();mode='ready';pid=null;held=null;});
 function finish(){
   mode='over';overAt=performance.now();   // the music was stopped when the level ended; the closing gong after it is left to ring
@@ -324,14 +336,16 @@ function frame(now){
   if(mode==='play'){
     if(run.phase==='card'){run.ct+=fdt;if(run.ct>=CARD)startLevel();}
     else{
-      const lv=run.lv,k=SND.clock();lv.step(k!=null?Math.max(0,Math.min(0.1,k-lv.t)):fdt);
+      const lv=run.lv,k=SND.clock(lv);lv.step(k!=null?Math.max(0,Math.min(0.1,k-lv.t)):fdt);
       if(lv.over){run.scores[run.li]=lv.score;SND.stop();if(AC)bigGong(AC.currentTime);
         if(run.li<LEVELS.length-1){run.li++;run.phase='card';run.ct=0;run.lv=null;setTip();}else finish();}
     }
   }
   cx.setTransform(dpr,0,0,dpr,0,0);cx.fillStyle='#15110f';cx.fillRect(0,0,innerWidth,innerHeight);
   cx.setTransform(dpr*s,0,0,dpr*s,dpr*ox,dpr*oy);
-  if(run.phase==='play'&&run.lv)LEVELS[run.li].draw(cx,run.lv,LW,LH,lvT());
+  asleepAt=mode==='play'&&run.phase==='play'&&SND.asleep()?(asleepAt||now):0;
+  if(run.phase==='play'&&run.lv){LEVELS[run.li].draw(cx,run.lv,LW,LH,lvT());
+    if(asleepAt&&now-asleepAt>400){cx.fillStyle='#000c';cx.fillRect(0,LH*0.42,LW,64);cx.fillStyle='#fff';cx.font='bold 22px sans-serif';cx.textAlign='center';cx.fillText('声音停了，点一下继续',LW/2,LH*0.42+40);}}
   else{
     const L=LEVELS[run.li];cx.textAlign='center';
     if(run.li>0){cx.fillStyle='#aaa';cx.font='16px sans-serif';cx.fillText(LEVELS[run.li-1].name+'　'+run.scores[run.li-1]+' 分',LW/2,LH*0.28);}
