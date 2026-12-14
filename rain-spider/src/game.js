@@ -815,7 +815,9 @@ function drawExploreHud(){
   ctx.textBaseline='alphabetic';
 }
 // message, or the rule on the first stretch, or how to move
-const RULE='先看清楚这段廊下：灯管、地上的水、两边的柱子和卷闸门，手指左右拖一拖，两边都看看，记住它本来的样子。之后每走一段，哪里不对就回头，没有就往前；连对六段，就走到街口。';
+// how to look round is said in the words of the device in front of you: a mouse that hovers, or a finger
+const MOUSE=!!(window.matchMedia&&window.matchMedia('(hover:hover) and (pointer:fine)').matches);
+const RULE='先看清楚这段廊下：灯管、地上的水、两边的柱子和卷闸门，'+(MOUSE?'鼠标左右移一移（或按 A、D）':'手指左右拖一拖')+'，两边都看看，记住它本来的样子。之后每走一段，哪里不对就回头，没有就往前；连对六段，就走到街口。';
 function corridorLine(){
   if(msg)return msg.text;
   if(cor.seg.first&&!cor.decisions)return RULE;

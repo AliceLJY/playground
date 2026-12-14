@@ -33,6 +33,13 @@ async function run(b,base,check){
       s=await v.evaluate(()=>({text:__rainSpider.msg3(),lines:__rainSpider.strip3().lines}));why=badBreak(s.text,s.lines);n++;if(why)bad.push({vp:tag(o),why,lines:s.lines});
       await v.close();}
     check('22 on phone, foldable and desktop no line of the rule card, the seventeen corridor lines or the rooftop lines starts with a comma or full stop, ends with an opening bracket, or leaves a stub as its last line',bad.length===0,bad.length?bad:n+' texts');}
+
+  // 23: the rule card says how to look round in the words of the device: a mouse or keys on a computer, a finger on a phone
+  {const rows=[];
+    for(const [o,want,not] of [[DESK,'鼠标','手指'],[PHONE,'手指','鼠标'],[FOLD,'手指','鼠标']]){
+      const v=await open(o,'?view=c-first'),said=await v.evaluate(()=>__rainSpider.screenText())||'';
+      rows.push({vp:tag(o),ok:said.includes(want)&&!said.includes(not),said});await v.close();}
+    check('23 the opening rule card speaks of the mouse (not a finger) on a computer, and of a finger (not the mouse) on a phone and a foldable',rows.every(r=>r.ok),rows.filter(r=>!r.ok).length?rows.filter(r=>!r.ok):rows.map(r=>r.vp));}
 }
 module.exports={run,badBreak};
 if(require.main===module){
