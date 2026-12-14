@@ -7,7 +7,7 @@
 <meta name="description" content="春节打年兽，三关连着玩：跟着锣鼓点去点、往上甩红纸打年兽、拖着火把躲爪子。全是方块和圆点的手感版，锣鼓用代码现场合成，每关三十多秒。">
 <style>
 html,body{margin:0;height:100%;background:#15110f;color:#eee;overflow:hidden;overscroll-behavior:none;touch-action:none;-webkit-user-select:none;user-select:none;-webkit-touch-callout:none;-webkit-tap-highlight-color:transparent;font-family:-apple-system,"PingFang SC","Noto Sans SC",sans-serif}
-#tip{position:fixed;top:0;left:0;right:0;padding:6px 10px;font-size:13px;line-height:1.3;text-align:center;color:#d8cfc8;background:#000b;z-index:2;pointer-events:none}
+#tip{position:fixed;top:0;left:0;right:0;padding:min(6px,1.2vh) 4px;font-size:min(13px,3.34vw);line-height:1.3;text-align:center;white-space:nowrap;overflow:hidden;text-overflow:ellipsis;color:#d8cfc8;background:#000b;z-index:2;pointer-events:none}
 canvas{position:fixed;left:0;top:0;width:100%;height:100%;display:block;touch-action:none}
 #over{position:fixed;inset:0;display:none;flex-direction:column;align-items:center;justify-content:center;gap:14px;background:#000d;z-index:3;touch-action:none;font-size:18px}
 #over b{font-weight:700}#tot{font-size:64px;font-weight:700;margin:6px 0 14px}
@@ -229,11 +229,11 @@ function Run(seed,H){
 }
 
 // ---- 每关的画法（只用方块、圆点、几行字）----
-let FX={};
+let FX={},HY=64;   // HY: baseline of the score line. The page lowers it when the tip bar on top would cover it (bar wraps on narrow screens, field scaled small on short ones)
 function resetFX(){FX={seen:0,flash:null,bursts:[],shakeT:-9};}
 function takeEvents(g,on){for(;FX.seen<g.events.length;FX.seen++)on(g.events[FX.seen]);}
-function hud(c,g,W,extra){c.fillStyle='#eee';c.font='bold 20px sans-serif';c.textAlign='left';c.fillText(String(g.score),14,64);
-  c.textAlign='right';c.fillText(Math.max(0,Math.ceil(g.end-g.t))+'s',W-14,64);if(extra){c.textAlign='center';extra();}}
+function hud(c,g,W,extra){c.fillStyle='#eee';c.font='bold 20px sans-serif';c.textAlign='left';c.fillText(String(g.score),14,HY);
+  c.textAlign='right';c.fillText(Math.max(0,Math.ceil(g.end-g.t))+'s',W-14,HY);if(extra){c.textAlign='center';extra();}}
 function drawA(c,g,W,H,tn){
   takeEvents(g,e=>{
     if(e.type==='perfect'||e.type==='good'){pop(e.type==='perfect');FX.flash={txt:(e.type==='perfect'?'正 +':'好 +')+e.pts,col:e.type==='perfect'?'#ffd84a':'#f2a65a',t:g.t,hit:1};for(let i=0;i<(e.acc?16:e.type==='perfect'?10:5);i++)FX.bursts.push({x:W/2,y:g.hitY,vx:(Math.random()-0.5)*(e.acc?520:360),vy:-Math.random()*300-60,t:g.t});}
@@ -248,7 +248,7 @@ function drawA(c,g,W,H,tn){
     if(n.acc&&n.st!==3){c.fillStyle='#200';c.font='bold 15px sans-serif';c.textAlign='center';c.fillText('仓',W/2,y+5);}}
   c.fillStyle='#ffffff10';c.fillRect(0,hy+40,W,H-hy-40);
   bursts(c,g);if(f&&g.t-f.t<0.35){c.fillStyle=f.col;c.font='bold 30px sans-serif';c.textAlign='center';c.fillText(f.txt,W/2,hy-34);}
-  hud(c,g,W,()=>{c.font='14px sans-serif';c.fillStyle='#aaa';if(g.combo>=4)c.fillText('连 '+g.combo+(g.combo>=20?' ×3':g.combo>=10?' ×2':''),W/2,64);});
+  hud(c,g,W,()=>{c.font='14px sans-serif';c.fillStyle='#aaa';if(g.combo>=4)c.fillText('连 '+g.combo+(g.combo>=20?' ×3':g.combo>=10?' ×2':''),W/2,HY);});
 }
 function drawB(c,g,W,H){
   takeEvents(g,e=>{
@@ -267,7 +267,7 @@ function drawB(c,g,W,H){
   if(g.touch&&g.touch.ok){const P=g.touch.pts,p=P[P.length-1],q=P[Math.max(0,P.length-8)];c.fillRect(p.x-13,p.y-13,26,26);c.strokeStyle='#d92b2b66';c.lineWidth=4;c.beginPath();c.moveTo(q.x,q.y);c.lineTo(p.x,p.y);c.stroke();c.lineWidth=1;}
   else c.fillRect(g.restX-13,g.restY-13,26,26);
   bursts(c,g);const f=FX.flash;if(f&&g.t-f.t<0.5){c.fillStyle=f.col;c.font='bold 22px sans-serif';c.textAlign='center';c.fillText(f.txt,Math.max(70,Math.min(W-70,f.x)),Math.max(100,f.y-30));}
-  hud(c,g,W,()=>{c.font='14px sans-serif';c.fillStyle='#aaa';if(g.combo>=3)c.fillText('连中 '+g.combo+' ×'+Math.min(4,1+Math.floor(g.combo/3)),W/2,64);});
+  hud(c,g,W,()=>{c.font='14px sans-serif';c.fillStyle='#aaa';if(g.combo>=3)c.fillText('连中 '+g.combo+' ×'+Math.min(4,1+Math.floor(g.combo/3)),W/2,HY);});
 }
 function drawC(c,g,W,H){
   takeEvents(g,e=>{
@@ -286,7 +286,7 @@ function drawC(c,g,W,H){
   if(!(g.inv>0&&Math.floor(g.t*12)%2)){c.fillStyle='#ff9a2a';c.beginPath();c.arc(g.p.x,g.p.y,11,0,6.283);c.fill();c.fillStyle='#ffe08a';c.beginPath();c.arc(g.p.x,g.p.y-2,5,0,6.283);c.fill();}
   c.restore();
   const f=FX.flash;if(f&&g.t-f.t<0.5){c.fillStyle=f.col;c.font='bold 20px sans-serif';c.textAlign='center';c.fillText(f.txt,Math.max(60,Math.min(W-60,f.x)),Math.max(g.top+20,f.y-22));}
-  hud(c,g,W,()=>{c.font='bold 20px sans-serif';c.fillStyle='#ff9a2a';c.fillText('●'.repeat(Math.max(0,g.lives))+'○'.repeat(Math.max(0,3-g.lives)),W/2,64);});
+  hud(c,g,W,()=>{c.font='bold 20px sans-serif';c.fillStyle='#ff9a2a';c.fillText('●'.repeat(Math.max(0,g.lives))+'○'.repeat(Math.max(0,3-g.lives)),W/2,HY);});
 }
 function nian(c,x,y,w,h,col){c.fillStyle=col||'#3a3330';c.fillRect(x-w/2,y-h/2,w,h);c.fillStyle='#c8282a';c.fillRect(x-w*0.33,y-h*0.2,w*0.12,h*0.15);c.fillRect(x+w*0.21,y-h*0.2,w*0.12,h*0.15);c.fillStyle='#ddd';c.font='13px sans-serif';c.textAlign='center';c.fillText('年',x,y+h*0.32);}
 function bursts(c,g){for(const b of FX.bursts){const dt=g.t-b.t;if(dt<0||dt>0.5)continue;c.fillStyle='#ffcf4a';c.fillRect(b.x+b.vx*dt-3,b.y+b.vy*dt+400*dt*dt-3,6,6);}}
@@ -298,11 +298,12 @@ const LW=360;let s=1,ox=0,oy=0,LH=640,dpr=1;
 function fit(keepH){const vw=innerWidth,vh=innerHeight;dpr=Math.min(3,devicePixelRatio||1);cv.width=Math.round(vw*dpr);cv.height=Math.round(vh*dpr);
   if(!keepH){s=Math.min(vw/LW,vh/600);LH=Math.max(600,Math.min(820,vh/s));}s=Math.min(vw/LW,vh/LH);ox=(vw-LW*s)/2;oy=(vh-LH*s)/2;}
 fit(false);
+function clearTip(){HY=Math.max(64,(tip.getBoundingClientRect().bottom-oy)/s+22);}
 let run=null,mode='ready',last=0,overAt=0,pid=null,held=null,asleepAt=0;
 window.G={get run(){return run},get mode(){return mode}};
 const toL=e=>({x:(e.clientX-ox)/s,y:(e.clientY-oy)/s});
 const lvT=()=>{const lv=run&&run.lv;if(!lv)return 0;const k=SND.clock(lv);return k!=null?Math.max(lv.t,k):lv.t;};
-function setTip(){tip.textContent=run.phase==='play'?LEVELS[run.li].tip:'年兽三关 · 怕响、怕红、怕火，一怕一关';}
+function setTip(){tip.textContent=run.phase==='play'?LEVELS[run.li].tip:'年兽三关 · 怕响、怕红、怕火，一怕一关';clearTip();}
 function newRun(){run=Run((Math.random()*1e9)|0,LH);resetFX();setTip();}
 function startLevel(){run.begin();resetFX();setTip();SND.start(run.lv);
   if(held&&run.li===2)run.lv.down(held.x,held.y,0);}   // a finger already resting on the glass picks up the torch at once
@@ -320,7 +321,7 @@ cv.addEventListener('pointercancel',e=>lift(e,true));
 cv.addEventListener('lostpointercapture',e=>{if(e.pointerId===pid)lift(e,true);});
 document.addEventListener('touchmove',e=>e.preventDefault(),{passive:false});
 document.addEventListener('gesturestart',e=>e.preventDefault());
-addEventListener('resize',()=>fit(true));
+addEventListener('resize',()=>{fit(true);clearTip();});
 // page hidden: pause the music so its clock, and the level with it, stops; shown again: carry on (if the browser wants a tap first, the level waits and says so)
 document.addEventListener('visibilitychange',()=>{if(!AC)return;if(document.hidden){if(AC.state==='running'){try{const p=AC.suspend();if(p&&p.catch)p.catch(()=>{});}catch(_){}}}else SND.wake();});
 again.addEventListener('click',()=>{if(performance.now()-overAt<700)return;over.style.display='none';again.classList.remove('on');newRun();mode='ready';pid=null;held=null;});
