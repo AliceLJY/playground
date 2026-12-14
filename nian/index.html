@@ -247,6 +247,8 @@ function drawA(c,g,W,H,tn){
     const w=n.acc?86:52,h=n.acc?26:16;c.fillStyle=n.st===3?'#553':(n.acc?'#ff3b30':'#b82424');c.fillRect(W/2-w/2,y-h/2,w,h);
     if(n.acc&&n.st!==3){c.fillStyle='#200';c.font='bold 15px sans-serif';c.textAlign='center';c.fillText('仓',W/2,y+5);}}
   c.fillStyle='#ffffff10';c.fillRect(0,hy+40,W,H-hy-40);
+  if(tn<g.notes[0].t-0.35){c.textAlign='center';c.fillStyle='#ffd84a';c.font='bold 24px sans-serif';c.fillText('先听两小节锣鼓',W/2,hy+82);   // a tap now still counts as a stray tap
+    c.fillStyle='#d8cfc8';c.font='15px sans-serif';c.fillText('红块落到白线再点',W/2,hy+108);}
   bursts(c,g);if(f&&g.t-f.t<0.35){c.fillStyle=f.col;c.font='bold 30px sans-serif';c.textAlign='center';c.fillText(f.txt,W/2,hy-34);}
   hud(c,g,W,()=>{c.font='14px sans-serif';c.fillStyle='#aaa';if(g.combo>=4)c.fillText('连 '+g.combo+(g.combo>=20?' ×3':g.combo>=10?' ×2':''),W/2,HY);});
 }
@@ -286,7 +288,7 @@ function drawC(c,g,W,H){
   if(!(g.inv>0&&Math.floor(g.t*12)%2)){c.fillStyle='#ff9a2a';c.beginPath();c.arc(g.p.x,g.p.y,11,0,6.283);c.fill();c.fillStyle='#ffe08a';c.beginPath();c.arc(g.p.x,g.p.y-2,5,0,6.283);c.fill();}
   c.restore();
   const f=FX.flash;if(f&&g.t-f.t<0.5){c.fillStyle=f.col;c.font='bold 20px sans-serif';c.textAlign='center';c.fillText(f.txt,Math.max(60,Math.min(W-60,f.x)),Math.max(g.top+20,f.y-22));}
-  hud(c,g,W,()=>{c.font='bold 20px sans-serif';c.fillStyle='#ff9a2a';c.fillText('●'.repeat(Math.max(0,g.lives))+'○'.repeat(Math.max(0,3-g.lives)),W/2,HY);});
+  hud(c,g,W,()=>{c.font='bold 16px sans-serif';c.fillStyle='#ff9a2a';c.textAlign='left';c.fillText('●'.repeat(Math.max(0,g.lives))+'○'.repeat(Math.max(0,3-g.lives)),14,HY+22);});   // lives under the score, clear of the nian's face
 }
 function nian(c,x,y,w,h,col){c.fillStyle=col||'#3a3330';c.fillRect(x-w/2,y-h/2,w,h);c.fillStyle='#c8282a';c.fillRect(x-w*0.33,y-h*0.2,w*0.12,h*0.15);c.fillRect(x+w*0.21,y-h*0.2,w*0.12,h*0.15);c.fillStyle='#ddd';c.font='13px sans-serif';c.textAlign='center';c.fillText('年',x,y+h*0.32);}
 function bursts(c,g){for(const b of FX.bursts){const dt=g.t-b.t;if(dt<0||dt>0.5)continue;c.fillStyle='#ffcf4a';c.fillRect(b.x+b.vx*dt-3,b.y+b.vy*dt+400*dt*dt-3,6,6);}}
@@ -342,10 +344,12 @@ function frame(now){
         if(run.li<LEVELS.length-1){run.li++;run.phase='card';run.ct=0;run.lv=null;setTip();}else finish();}
     }
   }
-  cx.setTransform(dpr,0,0,dpr,0,0);cx.fillStyle='#15110f';cx.fillRect(0,0,innerWidth,innerHeight);
+  cx.setTransform(dpr,0,0,dpr,0,0);cx.fillStyle='#0a0807';cx.fillRect(0,0,innerWidth,innerHeight);
   cx.setTransform(dpr*s,0,0,dpr*s,dpr*ox,dpr*oy);
+  cx.save();cx.beginPath();cx.rect(0,0,LW,LH);cx.clip();cx.fillStyle='#15110f';cx.fillRect(0,0,LW,LH);   // nothing is drawn outside the field
   asleepAt=mode==='play'&&run.phase==='play'&&SND.asleep()?(asleepAt||now):0;
-  if(run.phase==='play'&&run.lv){LEVELS[run.li].draw(cx,run.lv,LW,LH,lvT());
+  if(mode==='over'){}   // the result page sits on a clean field, not on the last frame of level 3
+  else if(run.phase==='play'&&run.lv){LEVELS[run.li].draw(cx,run.lv,LW,LH,lvT());
     if(asleepAt&&now-asleepAt>400){cx.fillStyle='#000c';cx.fillRect(0,LH*0.42,LW,64);cx.fillStyle='#fff';cx.font='bold 22px sans-serif';cx.textAlign='center';cx.fillText('声音停了，点一下继续',LW/2,LH*0.42+40);}}
   else{
     const L=LEVELS[run.li];cx.textAlign='center';
@@ -356,6 +360,8 @@ function frame(now){
       cx.fillStyle='#888';cx.font='14px sans-serif';cx.fillText('三关连着玩，开声音更好',LW/2,LH*0.62+90);}
     else{cx.fillStyle='#c8282a';cx.fillRect(LW/2-100,LH*0.62,200*Math.min(1,run.ct/CARD),6);}
   }
+  cx.restore();
+  if(ox>1||oy>1){cx.strokeStyle='#c8282a66';cx.lineWidth=1.5/s;cx.strokeRect(0,0,LW,LH);}   // landscape and desktop: show where the field ends
 }
 newRun();requestAnimationFrame(frame);
 })();
