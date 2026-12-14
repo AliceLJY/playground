@@ -1,0 +1,48 @@
+// Loads nian/index.html's one script into a stub DOM in Node, so the tests use the same code the page runs.
+// The three level rules (CoreA, CoreB, CoreC) come out as globals of that context; the page's own state is window.G.
+// Touch is simulated by calling the canvas's real pointer listeners with pointerType 'touch'.
+// Audio is optional: a fake AudioContext whose clock is the fake frame clock, or none at all.
+const fs = require('fs'), vm = require('vm'), path = require('path');
+const HTML = fs.readFileSync(path.join(__dirname, '..', 'index.html'), 'utf8');
+const SCRIPTS = [...HTML.matchAll(/<script[^>]*>([\s\S]*?)<\/script>/g)].map(m => m[1]);
+
+function page({ audio = true, latency = 0, width = 390, height = 664 } = {}) {
+  const mk = id => ({
+    id, style: {}, classList: { add() {}, remove() {} }, textContent: '', innerHTML: '', _h: {},
+    addEventListener(t, f) { (this._h[t] = this._h[t] || []).push(f); }, setPointerCapture() {},
+    getContext: () => new Proxy({}, { get: (t, k) => k in t ? t[k] : (() => {}), set: (t, k, v) => { t[k] = v; return true; } }),
+    width: 0, height: 0,
+  });
+  const els = {}; for (const id of ['c', 'over', 'again', 'tip', 'rows', 'tot']) els[id] = mk(id);
+  let now = 0, raf = null, started = 0, stopped = 0; const errors = [];
+  const param = () => ({ value: 0, setValueAtTime() {}, exponentialRampToValueAtTime() {}, linearRampToValueAtTime() {} });
+  const node = () => ({ connect() {}, start() { started++; }, stop() { stopped++; }, frequency: param(), gain: param(), Q: param(),
+    threshold: param(), ratio: param(), knee: param(), attack: param(), release: param(), type: '', buffer: null });
+  class AC {
+    constructor() { this.state = 'running'; this.sampleRate = 8000; this.destination = {}; this.outputLatency = latency; }
+    get currentTime() { return now / 1000; }
+    resume() {} createDynamicsCompressor() { return node(); } createGain() { return node(); } createOscillator() { return node(); }
+    createBiquadFilter() { return node(); } createBufferSource() { return node(); }
+    createBuffer(c, l) { return { getChannelData: () => new Float32Array(l) }; }
+  }
+  const win = {
+    innerWidth: width, innerHeight: height, devicePixelRatio: 3, addEventListener() {}, performance: { now: () => now },
+    requestAnimationFrame: f => { raf = f; }, document: { getElementById: id => els[id], addEventListener() {} },
+    navigator: { vibrate() {} }, setTimeout: f => f(), Math, console,
+  };
+  if (audio) win.AudioContext = AC;
+  win.window = win; win.self = win;
+  const ctx = vm.createContext(win);
+  for (const sc of SCRIPTS) vm.runInContext(sc, ctx);
+  // logical width is 360; this viewport is letterboxed by its own scale
+  const S = Math.min(width / 360, height / 600);
+  const fire = (type, x, y, id = 7) => { for (const f of els.c._h[type] || []) f({ type, clientX: x * S, clientY: y * S, pointerId: id, pointerType: 'touch', preventDefault() {} }); };
+  const frame = (ms = 1000 / 60) => { now += ms; const f = raf; raf = null; if (!f) return; try { f(now); } catch (e) { errors.push(e.stack); } };
+  return { ctx, G: ctx.G, els, fire, frame, errors, started: () => started, stopped: () => stopped, now: () => now, wait: ms => { now += ms; } };
+}
+
+// the rules only, for the bots: one stub page is enough
+let cores = null;
+function rules() { if (!cores) { const p = page({ audio: false }); cores = { CoreA: p.ctx.CoreA, CoreB: p.ctx.CoreB, CoreC: p.ctx.CoreC }; } return cores; }
+
+module.exports = { page, rules, SCRIPTS };

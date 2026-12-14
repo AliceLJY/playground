@@ -1,0 +1,348 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1,maximum-scale=1,user-scalable=no">
+<title>年兽三关</title>
+<meta name="description" content="春节打年兽，三关连着玩：跟着锣鼓点去点、往上甩红纸打年兽、拖着火把躲爪子。全是方块和圆点的手感版，锣鼓用代码现场合成，每关三十多秒。">
+<style>
+html,body{margin:0;height:100%;background:#15110f;color:#eee;overflow:hidden;overscroll-behavior:none;touch-action:none;-webkit-user-select:none;user-select:none;-webkit-touch-callout:none;-webkit-tap-highlight-color:transparent;font-family:-apple-system,"PingFang SC","Noto Sans SC",sans-serif}
+#tip{position:fixed;top:0;left:0;right:0;padding:6px 10px;font-size:13px;line-height:1.3;text-align:center;color:#d8cfc8;background:#000b;z-index:2;pointer-events:none}
+canvas{position:fixed;left:0;top:0;width:100%;height:100%;display:block;touch-action:none}
+#over{position:fixed;inset:0;display:none;flex-direction:column;align-items:center;justify-content:center;gap:14px;background:#000d;z-index:3;touch-action:none;font-size:18px}
+#over b{font-weight:700}#tot{font-size:64px;font-weight:700;margin:6px 0 14px}
+#again{font-size:26px;padding:18px 56px;border:0;border-radius:14px;background:#c8282a;color:#fff;opacity:.35;font-family:inherit}
+#again.on{opacity:1}
+</style></head><body>
+<div id="tip"></div><canvas id="c"></canvas>
+<div id="over"><div id="rows"></div><div>总分</div><div id="tot">0</div><button id="again">再来</button></div>
+<script>
+// A · 响：跟着锣鼓点。规则全在这里，不碰页面，Node 里也能跑。
+// 谱子：每小节 16 格（十六分音符）。notes 行：x 鼓点、X 重音（鼓加大锣「仓」），玩家要点的就是这两种。
+// bg 行只是伴奏，不用点：c 铙钹「才」、t 小锣「台」、k 大锣「仓」。
+const CHART=[
+ ['................','k...c...k...c...'], // 起：开场两小节，只听不点
+ ['................','k...c...t.t.c...'],
+ ['X.......x.......','....c...t...c...'], // 慢板：一小节两三下
+ ['x.......x...x...','....c...t...c...'],
+ ['X.......x.......','....c...t.t.c...'],
+ ['x...x...x...X...','..c...c...c.....'],
+ ['X...x.x.x.......','....c.......c.t.'], // 紧起来，有切分
+ ['x...x...x.x.x...','..t...c...t.....'],
+ ['X.....x.x...x...','....c...t...c...'],
+ ['x.x.x...X...X...','......c...t.....'],
+ ['x...............','t...t...t...t...'], // 换气：只剩小锣
+ ['x.......x.......','t...t...t...t...'],
+ ['X...x.x.x.x.X...','....c.......c...'], // 再起
+ ['x.x.x.x.X...x...','..c...c.....c...'],
+ ['X..x..x.X..x..x.','........c.......'], // 三三二
+ ['X..x..x.X...X...','....c...........'],
+ ['x.x.x.x.x.x.x.x.','c...c...c...c...'], // 急急风
+ ['x.x.x.x.X.X.X...','c...c...........'],
+ ['X.......X.......','....c.......c...'], // 收
+ ['X...............','................']
+];
+function CoreA(seed,H){
+  const BPM=132,SIX=60/BPM/4,LEAD=0.4,TRAVEL=1.5,PERF=0.055,GOOD=0.13;
+  const notes=[],music=[];
+  CHART.forEach((bar,b)=>{for(let i=0;i<16;i++){const t=LEAD+(b*16+i)*SIX,n=bar[0][i],m=bar[1][i];
+    if(n==='x'||n==='X'){notes.push({t,st:0,acc:n==='X'});music.push({t,k:n==='X'?'K':'d'});}
+    if(m!=='.')music.push({t,k:m});}});
+  const END=LEAD+CHART.length*16*SIX+1.2;
+  const g={t:0,H,score:0,combo:0,best:0,over:false,notes,music,events:[],threat:0.35,hitY:H-160,travel:TRAVEL,end:END,
+    stats:{perfect:0,good:0,miss:0,extra:0},startsOnFirstTouch:false,readyText:'点一下开始，第一下不算'};
+  const mult=()=>g.combo>=20?3:g.combo>=10?2:1;
+  const ev=(type,x)=>g.events.push(Object.assign({type,t:g.t},x||{}));
+  g.step=function(dt){
+    if(g.over)return;g.t+=dt;
+    for(const n of notes)if(n.st===0&&g.t>n.t+GOOD){n.st=3;g.combo=0;g.stats.miss++;g.threat=Math.min(1,g.threat+0.08);ev('miss');}
+    g.threat=Math.min(1,g.threat+dt*0.01);
+    if(g.t>=END){g.over=true;ev('over');}
+  };
+  g.down=function(x,y,t){
+    if(g.over)return;if(t==null)t=g.t;
+    let best=null,bd=1e9;
+    for(const n of notes){if(n.st!==0)continue;const d=Math.abs(n.t-t);if(d<bd){bd=d;best=n;}if(n.t>t+1)break;}
+    if(best&&bd<=GOOD){
+      const p=bd<=PERF;best.st=p?1:2;g.combo++;g.best=Math.max(g.best,g.combo);
+      const pts=(p?3:1)*(best.acc?2:1)*mult();g.score+=pts;g.stats[p?'perfect':'good']++;g.threat=Math.max(0,g.threat-(p?0.06:0.03)*(best.acc?2:1));
+      ev(p?'perfect':'good',{pts,acc:best.acc,dt:t-best.t});
+    }else{g.combo=0;g.score=Math.max(0,g.score-2);g.stats.extra++;g.threat=Math.min(1,g.threat+0.1);ev('extra');}
+  };
+  g.move=function(){};g.up=function(){};
+  return g;
+}
+
+// 第 2 关 · 怕红：往上甩红纸打年兽。年兽的动作全跟着锣鼓走：
+// 每小节第一拍大锣「仓」，年兽吓一跳停 0.35 秒；小锣「台」响，它掉头；一串铙钹「才才才」之后它冲一拍。
+function CoreB(seed,H){
+  let a=seed>>>0;const rand=()=>{a=(a+0x6D2B79F5)>>>0;let t=a;t=Math.imul(t^(t>>>15),t|1);t^=t+Math.imul(t^(t>>>7),t|61);return((t^(t>>>14))>>>0)/4294967296;};
+  const W=360,BEAT=0.5,BARS=18,END=BARS*4*BEAT+0.3,COOL=0.3,MINV=380,R=13;
+  // the whole bar plan is fixed at the start, so the music can be laid out ahead and the nian obeys it
+  const acts=[],music=[];
+  for(let b=0;b<BARS;b++){
+    const t0=b*4*BEAT;acts.push({t:t0,a:'flinch'});music.push({t:t0,k:'K'});
+    for(let i=1;i<4;i++)music.push({t:t0+i*BEAT,k:'p'});
+    music.push({t:t0+1.5*BEAT,k:'c'},{t:t0+3.5*BEAT,k:'c'});
+    const r=rand();
+    if(b>=4&&r<0.32){ // dash on beat 2, rolled in on the 16ths before it
+      for(const x of [1.25,1.5,1.75])music.push({t:t0+x*BEAT,k:'c'});
+      acts.push({t:t0+2*BEAT,a:'dash'});music.push({t:t0+2*BEAT,k:'d'});
+    }else if(b>=1&&r<0.75){acts.push({t:t0+2*BEAT,a:'turn'});music.push({t:t0+2*BEAT,k:'t'});}
+  }
+  music.push({t:BARS*4*BEAT,k:'K'});
+  acts.sort((x,y)=>x.t-y.t);music.sort((x,y)=>x.t-y.t);
+  const g={t:0,H,W,score:0,combo:0,best:0,over:false,end:END,events:[],shots:[],touch:null,ready:0,music,acts,ai:0,
+    nian:{x:180,y:150,w:72,h:46,vx:1,dash:0,pause:0},lamp:null,lampNext:9,
+    restX:180,restY:H-120,zoneY:H*0.45,stats:{throws:0,hits:0,center:0,miss:0,fizzle:0,lamp:0}};
+  const ev=(type,x)=>g.events.push(Object.assign({type,t:g.t},x||{}));
+  const mult=()=>Math.min(4,1+Math.floor(g.combo/3));
+  g.speed=()=>{const n=g.nian;return n.pause>0?0:(90+90*Math.min(1,g.t/END))*(n.dash>0?2.4:1);};
+  g.step=function(dt){
+    if(g.over)return;g.t+=dt;const n=g.nian,p=Math.min(1,g.t/END);
+    while(g.ai<acts.length&&acts[g.ai].t<=g.t){const A=acts[g.ai++];
+      if(A.a==='flinch')n.pause=0.35;else if(A.a==='turn')n.vx=-n.vx;else if(A.a==='dash'){n.dash=BEAT;n.pause=0;}}
+    const sp=g.speed();n.pause=Math.max(0,n.pause-dt);n.dash=Math.max(0,n.dash-dt);
+    n.x+=Math.sign(n.vx)*sp*dt;
+    if(n.x<50){n.x=50;n.vx=1;}if(n.x>W-50){n.x=W-50;n.vx=-1;}
+    n.y=150+Math.sin(g.t*1.3)*14*p;
+    if(!g.lamp&&g.t>=g.lampNext){const d=rand()<0.5?1:-1;g.lamp={x:d>0?-30:W+30,y:250+rand()*90,vx:d*(70+60*rand()),w:34,h:44};}
+    if(g.lamp){g.lamp.x+=g.lamp.vx*dt;if(g.lamp.x<-50||g.lamp.x>W+50){g.lamp=null;g.lampNext=g.t+2+rand()*4;}}
+    for(const s of g.shots){
+      if(s.done)continue;s.x+=s.vx*dt;s.y+=s.vy*dt;const L=g.lamp;
+      if(L&&Math.abs(s.x-L.x)<L.w/2+R&&Math.abs(s.y-L.y)<L.h/2+R){s.done=true;g.combo=0;g.score=Math.max(0,g.score-20);g.stats.lamp++;ev('lamp',{x:s.x,y:s.y});continue;}
+      if(Math.abs(s.x-n.x)<n.w/2+R&&Math.abs(s.y-n.y)<n.h/2+R){
+        s.done=true;const c=Math.abs(s.x-n.x)<n.w*0.17;g.combo++;g.best=Math.max(g.best,g.combo);
+        const pts=(10+(c?10:0))*mult();g.score+=pts;g.stats.hits++;if(c)g.stats.center++;
+        ev(c?'center':'hit',{pts,x:s.x,y:s.y});continue;}
+      if(s.y<-30||s.x<-30||s.x>W+30||s.y>H+30){s.done=true;g.combo=0;g.stats.miss++;ev('miss');}
+    }
+    g.shots=g.shots.filter(s=>!s.done);
+    if(g.t>=END){g.over=true;ev('over');}
+  };
+  g.down=function(x,y,t){if(g.over)return;g.touch={pts:[{x,y,t:t==null?g.t:t}],ok:y>=g.zoneY&&g.t>=g.ready};};
+  g.move=function(x,y,t){if(!g.touch)return;const P=g.touch.pts;P.push({x,y,t:t==null?g.t:t});if(P.length>40)P.shift();};
+  g.up=function(x,y,t,cancel){
+    const T=g.touch;g.touch=null;if(!T||cancel||g.over)return;if(t==null)t=g.t;T.pts.push({x,y,t});
+    if(!T.ok){ev('nozone');return;}
+    const P=T.pts,e=P[P.length-1];let b=P[0];for(let i=P.length-1;i>=0;i--){if(e.t-P[i].t>0.09)break;b=P[i];}
+    const dt=Math.max(0.016,e.t-b.t),vx=(e.x-b.x)/dt,vy=(e.y-b.y)/dt,sp=Math.hypot(vx,vy);
+    if(sp<MINV||vy>-MINV*0.5){g.stats.fizzle++;ev('fizzle');return;}
+    const k=Math.min(1500,Math.max(650,sp*1.1))/sp;
+    g.shots.push({x:e.x,y:e.y,vx:vx*k,vy:vy*k});g.stats.throws++;g.ready=g.t+COOL;ev('throw');
+  };
+  return g;
+}
+
+// 第 3 关 · 怕火：拖着火把躲年兽。爪子和横扫都落在锣鼓点上：
+// 小锣「台」一响，红框开始亮；一拍半后大锣「仓」（竖爪）或重鼓加钹（横扫）落下，就是拍下来的那一刻。石块随铙钹「才」落。
+function CoreC(seed,H){
+  let a=seed>>>0;const rand=()=>{a=(a+0x6D2B79F5)>>>0;let t=a;t=Math.imul(t^(t>>>15),t|1);t^=t+Math.imul(t^(t>>>7),t|61);return((t^(t>>>14))>>>0)/4294967296;};
+  const W=360,BEAT=0.5,EI=BEAT/2,END=36,TOP=100,BOT=H-40,PR=11,LIVES=3,INV=1.0,ACT=0.28;
+  const clamp=(v,a,b)=>v<a?a:v>b?b:v;
+  // the attack plan: strike times sit on the eighth-note grid; where each lands is chosen when its warning starts
+  const plan=[],music=[];let s=2*BEAT+1.5*BEAT;
+  while(s<END-0.3){
+    const p=s/END,r=rand(),warn=(p<0.5?3:2.5)*EI;   // 1.5 beats of warning, 1.25 near the end
+    if(r<0.38){plan.push({k:'claw',at:s-warn,warn});music.push({t:s-warn,k:'t'},{t:s,k:'K'});}
+    else if(r<0.7){plan.push({k:'sweep',at:s-warn,warn});music.push({t:s-warn,k:'t'},{t:s,k:'S'});}
+    else{plan.push({k:'rock',at:s,n:1+(rand()<p?1:0)+(rand()<p*0.5?1:0)});music.push({t:s,k:'c'});}
+    const gap=Math.max(2,Math.round((5-2.5*p)*(0.75+rand()*0.5)));s+=gap*EI;   // 2.5 beats apart at first, down to about 1.25
+  }
+  for(let b=0;b*BEAT<END;b++)music.push({t:b*BEAT,k:b%4===0?'d':'p'});
+  music.sort((x,y)=>x.t-y.t);plan.sort((x,y)=>x.at-y.at);
+  const g={t:0,H,W,top:TOP,bot:BOT,score:0,over:false,end:END,events:[],lives:LIVES,inv:0,music,pi:0,
+    p:{x:180,y:H*0.72},haz:[],picks:[],nextPick:0.8,got:0,drag:null,stats:{hits:0,picks:0,claw:0,sweep:0,rock:0}};
+  const ev=(type,x)=>g.events.push(Object.assign({type,t:g.t},x||{}));
+  function launch(P){
+    const p=Math.min(1,g.t/END);g.stats[P.k]++;
+    if(P.k==='claw'){const w=64,aim=rand()<0.5;const x=aim?clamp(g.p.x+(rand()-0.5)*40,w/2,W-w/2):w/2+rand()*(W-w);g.haz.push({k:'claw',x,w,t0:P.at,warn:P.warn,act:ACT});}
+    else if(P.k==='sweep'){const h=56,aim=rand()<0.5;const y=aim?clamp(g.p.y+(rand()-0.5)*40,TOP+h/2,BOT-h/2):TOP+h/2+rand()*(BOT-TOP-h);g.haz.push({k:'sweep',y,h,t0:P.at,warn:P.warn,act:ACT});}
+    else for(let i=0;i<P.n;i++){const x=i===0&&rand()<0.5?clamp(g.p.x,20,W-20):20+rand()*(W-40);g.haz.push({k:'rock',x,y:TOP-20-i*60,s:24,vy:230+rand()*150+120*p});}
+  }
+  function hit(){g.lives--;g.inv=INV;g.stats.hits++;ev('hurt');if(g.lives<=0){g.over=true;ev('over',{dead:true});}}
+  g.step=function(dt){
+    if(g.over)return;g.t+=dt;g.inv=Math.max(0,g.inv-dt);
+    while(g.pi<plan.length&&plan[g.pi].at<=g.t)launch(plan[g.pi++]);
+    if(g.t>=g.nextPick&&g.picks.length<3){g.picks.push({x:24+rand()*(W-48),y:TOP+30+rand()*(BOT-TOP-60),t0:g.t,life:4.5});g.nextPick=g.t+0.9+rand()*0.6;}
+    for(const h of g.haz){
+      if(h.k==='rock'){h.y+=h.vy*dt;if(h.y>H+40)h.gone=true;if(!g.inv&&Math.abs(h.x-g.p.x)<h.s/2+PR-2&&Math.abs(h.y-g.p.y)<h.s/2+PR-2){hit();h.gone=true;}}
+      else{const age=g.t-h.t0;if(age>h.warn+h.act)h.gone=true;else if(age>=h.warn&&!g.inv){
+        const inside=h.k==='claw'?Math.abs(g.p.x-h.x)<h.w/2+PR-3:Math.abs(g.p.y-h.y)<h.h/2+PR-3;if(inside)hit();}}
+      if(g.over)break;
+    }
+    g.haz=g.haz.filter(h=>!h.gone);
+    for(const k of g.picks){if(g.t-k.t0>k.life)k.gone=true;else if(Math.hypot(k.x-g.p.x,k.y-g.p.y)<PR+12){k.gone=true;g.got++;g.stats.picks++;ev('pick',{x:k.x,y:k.y});}}
+    g.picks=g.picks.filter(k=>!k.gone);
+    if(g.t>=END&&!g.over){g.over=true;ev('over',{dead:false});}
+    g.score=Math.floor(Math.min(g.t,END)*5)+g.got*25;
+  };
+  g.down=function(x,y){if(g.over)return;g.drag={x,y};};
+  g.move=function(x,y){if(!g.drag||g.over)return;g.p.x=clamp(g.p.x+(x-g.drag.x),PR,W-PR);g.p.y=clamp(g.p.y+(y-g.drag.y),TOP+PR,BOT-PR);g.drag={x,y};};
+  g.up=function(){g.drag=null;};
+  return g;
+}
+
+// ---- 声音：全部用 Web Audio 现场合成，不加载外部音频 ----
+let AC=null,OUT=null,NB=null,audioStart=0,startedAt=0,srcs=[];
+const SND={
+  unlock(){if(!AC){try{AC=new (window.AudioContext||window.webkitAudioContext)();OUT=AC.createDynamicsCompressor();const m=AC.createGain();m.gain.value=0.8;OUT.connect(m);m.connect(AC.destination);
+    const len=AC.sampleRate*2;NB=AC.createBuffer(1,len,AC.sampleRate);const d=NB.getChannelData(0);for(let i=0;i<len;i++)d[i]=Math.random()*2-1;}catch(_){AC=null;}}
+    if(AC&&AC.state==='suspended')AC.resume();},
+  stop(){for(const s of srcs){try{s.stop(0);}catch(_){}}srcs=[];},
+  // a level starts: its whole track goes onto the audio clock, and the level's time follows that clock
+  start(lv){SND.stop();startedAt=performance.now();if(!AC)return;audioStart=AC.currentTime+0.12;for(const e of lv.music)play(e.k,audioStart+e.t);},
+  clock(){if(!AC)return null;if(AC.state!=='running'&&performance.now()-startedAt>800)return null;return AC.currentTime-audioStart-(AC.outputLatency||AC.baseLatency||0);}
+};
+function env(node,when,peak,dur){const gn=AC.createGain();gn.gain.setValueAtTime(0.0001,when);gn.gain.exponentialRampToValueAtTime(peak,when+0.004);gn.gain.exponentialRampToValueAtTime(0.0001,when+dur);node.connect(gn);gn.connect(OUT);}
+function osc(type,f0,f1,when,peak,dur){const o=AC.createOscillator();o.type=type;o.frequency.setValueAtTime(f0,when);o.frequency.exponentialRampToValueAtTime(f1,when+dur);env(o,when,peak,dur);o.start(when);o.stop(when+dur+0.05);srcs.push(o);}
+function noise(when,peak,dur,ftype,freq,q){const s=AC.createBufferSource();s.buffer=NB;const f=AC.createBiquadFilter();f.type=ftype;f.frequency.value=freq;f.Q.value=q||1;s.connect(f);env(f,when,peak,dur);s.start(when,Math.random()*1.5);s.stop(when+dur+0.05);srcs.push(s);}
+const drum=(w,v)=>{osc('sine',120,50,w,0.9*(v||1),0.22);noise(w,0.25*(v||1),0.04,'lowpass',900);};   // 鼓「冬」
+const bigGong=w=>{[1,1.42,1.86,2.31].forEach((r,i)=>osc('triangle',200*r,200*r*0.82,w,0.22/(i+1),1.3));noise(w,0.18,0.5,'bandpass',4500,0.8);}; // 大锣「仓」
+const cymbal=w=>noise(w,0.22,0.32,'highpass',5000);                                                // 铙钹「才」
+const smallGong=w=>{osc('sine',820,1050,w,0.22,0.35);osc('sine',1240,1580,w,0.07,0.25);};             // 小锣「台」
+function play(k,w){({d:()=>drum(w),p:()=>drum(w,0.35),K:()=>{drum(w);bigGong(w);},k:()=>bigGong(w),c:()=>cymbal(w),t:()=>smallGong(w),S:()=>{drum(w,1.2);noise(w,0.35,0.25,'bandpass',2500,0.7);}})[k]();}
+function fx(f0,f1,dur,gain,type){if(!AC)return;osc(type||'square',f0,f1,AC.currentTime,gain,dur);}
+function pop(big){if(!AC)return;noise(AC.currentTime,big?0.7:0.4,big?0.14:0.09,'highpass',big?700:1500);}
+
+// ---- 三关 ----
+const LEVELS=[
+  {name:'第一关 · 怕响',make:CoreA,tip:'第一关 · 这关只看：跟着锣鼓点去点（哪里都能点），爽不爽',how:'红块落到白线时点屏幕，哪里都行\n大块是重音「仓」，分翻倍',draw:drawA},
+  {name:'第二关 · 怕红',make:CoreB,tip:'第二关 · 这关只看：往上一甩把红纸砸中年兽，顺不顺手',how:'下半屏按住，往年兽方向一甩\n大锣一响它会愣一下，那时最好打',draw:drawB},
+  {name:'第三关 · 怕火',make:CoreC,tip:'第三关 · 这关只看：拖着火把躲开年兽的爪子，紧不紧张',how:'手指按住任意处拖，火把跟着走\n小锣一响红框亮起，锣鼓一落就拍下来',draw:drawC}
+];
+const CARD=2.6;
+function Run(seed,H){
+  const r={phase:'card',li:0,ct:0,lv:null,scores:[],H,seed};
+  r.begin=()=>{r.lv=LEVELS[r.li].make(seed+r.li*7919,H);r.phase='play';};
+  return r;
+}
+
+// ---- 每关的画法（只用方块、圆点、几行字）----
+let FX={};
+function resetFX(){FX={seen:0,flash:null,bursts:[],shakeT:-9};}
+function takeEvents(g,on){for(;FX.seen<g.events.length;FX.seen++)on(g.events[FX.seen]);}
+function hud(c,g,W,extra){c.fillStyle='#eee';c.font='bold 20px sans-serif';c.textAlign='left';c.fillText(String(g.score),14,64);
+  c.textAlign='right';c.fillText(Math.max(0,Math.ceil(g.end-g.t))+'s',W-14,64);if(extra){c.textAlign='center';extra();}}
+function drawA(c,g,W,H,tn){
+  takeEvents(g,e=>{
+    if(e.type==='perfect'||e.type==='good'){pop(e.type==='perfect');FX.flash={txt:(e.type==='perfect'?'正 +':'好 +')+e.pts,col:e.type==='perfect'?'#ffd84a':'#f2a65a',t:g.t,hit:1};for(let i=0;i<(e.acc?16:e.type==='perfect'?10:5);i++)FX.bursts.push({x:W/2,y:g.hitY,vx:(Math.random()-0.5)*(e.acc?520:360),vy:-Math.random()*300-60,t:g.t});}
+    if(e.type==='extra'){FX.flash={txt:'空',col:'#8a8a8a',t:g.t};fx(110,80,0.12,0.15,'sine');}
+    if(e.type==='miss')FX.flash={txt:'漏',col:'#777',t:g.t};});
+  const hy=g.hitY,top=90,lx=W/2-46,f=FX.flash;
+  const ny=top+20+g.threat*(hy-top-170),sh=f&&f.hit&&g.t-f.t<0.15?(Math.random()-0.5)*8:0;
+  nian(c,W/2+sh,ny+35,120,70);
+  c.fillStyle='#221c19';c.fillRect(lx,top,92,hy-top+30);c.fillStyle='#fff';c.fillRect(lx-30,hy-2,152,4);
+  for(const n of g.notes){if(n.st===1||n.st===2)continue;const y=hy-(n.t-tn)/g.travel*(hy-top);if(y<top-20||y>hy+60)continue;
+    const w=n.acc?86:52,h=n.acc?26:16;c.fillStyle=n.st===3?'#553':(n.acc?'#ff3b30':'#b82424');c.fillRect(W/2-w/2,y-h/2,w,h);
+    if(n.acc&&n.st!==3){c.fillStyle='#200';c.font='bold 15px sans-serif';c.textAlign='center';c.fillText('仓',W/2,y+5);}}
+  c.fillStyle='#ffffff10';c.fillRect(0,hy+40,W,H-hy-40);
+  bursts(c,g);if(f&&g.t-f.t<0.35){c.fillStyle=f.col;c.font='bold 30px sans-serif';c.textAlign='center';c.fillText(f.txt,W/2,hy-34);}
+  hud(c,g,W,()=>{c.font='14px sans-serif';c.fillStyle='#aaa';if(g.combo>=4)c.fillText('连 '+g.combo+(g.combo>=20?' ×3':g.combo>=10?' ×2':''),W/2,64);});
+}
+function drawB(c,g,W,H){
+  takeEvents(g,e=>{
+    if(e.type==='throw')fx(700,350,0.08,0.05,'triangle');
+    if(e.type==='hit'||e.type==='center'){pop(e.type==='center');FX.flash={txt:(e.type==='center'?'正中 +':'+')+e.pts,col:e.type==='center'?'#ffd84a':'#f2a65a',t:g.t,x:e.x,y:e.y};for(let i=0;i<10;i++)FX.bursts.push({x:e.x,y:e.y,vx:(Math.random()-0.5)*300,vy:(Math.random()-0.5)*300,t:g.t});}
+    if(e.type==='lamp'){fx(140,70,0.2,0.12,'sawtooth');FX.flash={txt:'打到灯笼 -20',col:'#9ab',t:g.t,x:e.x,y:e.y};}
+    if(e.type==='miss')FX.flash={txt:'空了',col:'#888',t:g.t,x:W/2,y:110};
+    if(e.type==='fizzle')FX.flash={txt:'甩快一点、往上甩',col:'#888',t:g.t,x:W/2,y:g.zoneY-20};
+    if(e.type==='nozone')FX.flash={txt:'从下半屏起手',col:'#888',t:g.t,x:W/2,y:g.zoneY-20};});
+  c.fillStyle='#ffffff0c';c.fillRect(0,g.zoneY,W,H-g.zoneY);c.fillStyle='#ffffff22';c.fillRect(0,g.zoneY,W,1);
+  const n=g.nian;nian(c,n.x,n.y,n.w,n.h,n.pause>0?'#5a2a26':n.dash>0?'#4a3a20':null);
+  c.fillStyle='#4d4440';c.fillRect(n.x-n.w*0.17,n.y+n.h/2-6,n.w*0.34,6);
+  if(g.lamp){const L=g.lamp;c.fillStyle='#e8b23a';c.fillRect(L.x-L.w/2,L.y-L.h/2,L.w,L.h);c.fillStyle='#5a3d10';c.font='12px sans-serif';c.textAlign='center';c.fillText('灯',L.x,L.y+4);}
+  for(const s of g.shots){c.fillStyle='#d92b2b';c.fillRect(s.x-13,s.y-13,26,26);}
+  const ready=g.t>=g.ready;c.fillStyle=ready?'#d92b2b':'#d92b2b55';
+  if(g.touch&&g.touch.ok){const P=g.touch.pts,p=P[P.length-1],q=P[Math.max(0,P.length-8)];c.fillRect(p.x-13,p.y-13,26,26);c.strokeStyle='#d92b2b66';c.lineWidth=4;c.beginPath();c.moveTo(q.x,q.y);c.lineTo(p.x,p.y);c.stroke();c.lineWidth=1;}
+  else c.fillRect(g.restX-13,g.restY-13,26,26);
+  bursts(c,g);const f=FX.flash;if(f&&g.t-f.t<0.5){c.fillStyle=f.col;c.font='bold 22px sans-serif';c.textAlign='center';c.fillText(f.txt,Math.max(70,Math.min(W-70,f.x)),Math.max(100,f.y-30));}
+  hud(c,g,W,()=>{c.font='14px sans-serif';c.fillStyle='#aaa';if(g.combo>=3)c.fillText('连中 '+g.combo+' ×'+Math.min(4,1+Math.floor(g.combo/3)),W/2,64);});
+}
+function drawC(c,g,W,H){
+  takeEvents(g,e=>{
+    if(e.type==='pick'){fx(900,450,0.07,0.06,'triangle');FX.flash={txt:'+25',col:'#ffd84a',t:g.t,x:e.x,y:e.y};}
+    if(e.type==='hurt'){fx(90,45,0.3,0.2,'sawtooth');FX.shakeT=g.t;FX.flash={txt:'被拍到了',col:'#ff6b6b',t:g.t,x:g.p.x,y:g.p.y};try{navigator.vibrate&&navigator.vibrate(80);}catch(_){}}});
+  const sh=g.t-FX.shakeT<0.2?(Math.random()-0.5)*10:0;c.save();c.translate(sh,0);
+  c.fillStyle='#1c1715';c.fillRect(0,g.top,W,g.bot-g.top);
+  nian(c,W/2,g.top-26,140,40,g.haz.some(h=>h.k!=='rock'&&g.t-h.t0>=h.warn)?'#5a2a26':null);
+  for(const h of g.haz){
+    if(h.k==='rock'){c.fillStyle='#8a817a';c.fillRect(h.x-h.s/2,h.y-h.s/2,h.s,h.s);continue;}
+    const age=g.t-h.t0,on=age>=h.warn,k=Math.min(1,age/h.warn),a='rgba(200,40,42,'+(0.08+0.2*k)+')';
+    if(h.k==='claw'){c.fillStyle=on?'#c8282acc':a;c.fillRect(h.x-h.w/2,g.top,h.w,g.bot-g.top);if(!on){c.strokeStyle='#c8282a';c.strokeRect(h.x-h.w/2,g.top,h.w,(g.bot-g.top)*k);}}
+    else{c.fillStyle=on?'#c8282acc':a;c.fillRect(0,h.y-h.h/2,W,h.h);if(!on){c.strokeStyle='#c8282a';c.strokeRect(0,h.y-h.h/2,W*k,h.h);}}
+  }
+  for(const k of g.picks){const left=k.t0+k.life-g.t;if(left<1&&Math.floor(left*8)%2)continue;c.fillStyle='#e0402a';c.fillRect(k.x-7,k.y-9,14,18);c.fillStyle='#ffd84a';c.fillRect(k.x-1,k.y-13,2,5);}
+  if(!(g.inv>0&&Math.floor(g.t*12)%2)){c.fillStyle='#ff9a2a';c.beginPath();c.arc(g.p.x,g.p.y,11,0,6.283);c.fill();c.fillStyle='#ffe08a';c.beginPath();c.arc(g.p.x,g.p.y-2,5,0,6.283);c.fill();}
+  c.restore();
+  const f=FX.flash;if(f&&g.t-f.t<0.5){c.fillStyle=f.col;c.font='bold 20px sans-serif';c.textAlign='center';c.fillText(f.txt,Math.max(60,Math.min(W-60,f.x)),Math.max(g.top+20,f.y-22));}
+  hud(c,g,W,()=>{c.font='bold 20px sans-serif';c.fillStyle='#ff9a2a';c.fillText('●'.repeat(Math.max(0,g.lives))+'○'.repeat(Math.max(0,3-g.lives)),W/2,64);});
+}
+function nian(c,x,y,w,h,col){c.fillStyle=col||'#3a3330';c.fillRect(x-w/2,y-h/2,w,h);c.fillStyle='#c8282a';c.fillRect(x-w*0.33,y-h*0.2,w*0.12,h*0.15);c.fillRect(x+w*0.21,y-h*0.2,w*0.12,h*0.15);c.fillStyle='#ddd';c.font='13px sans-serif';c.textAlign='center';c.fillText('年',x,y+h*0.32);}
+function bursts(c,g){for(const b of FX.bursts){const dt=g.t-b.t;if(dt<0||dt>0.5)continue;c.fillStyle='#ffcf4a';c.fillRect(b.x+b.vx*dt-3,b.y+b.vy*dt+400*dt*dt-3,6,6);}}
+
+// ---- 页面：缩放、触摸、主循环、过场和结算 ----
+(function(){
+const cv=document.getElementById('c'),cx=cv.getContext('2d'),over=document.getElementById('over'),again=document.getElementById('again'),tip=document.getElementById('tip'),rows=document.getElementById('rows'),tot=document.getElementById('tot');
+const LW=360;let s=1,ox=0,oy=0,LH=640,dpr=1;
+function fit(keepH){const vw=innerWidth,vh=innerHeight;dpr=Math.min(3,devicePixelRatio||1);cv.width=Math.round(vw*dpr);cv.height=Math.round(vh*dpr);
+  if(!keepH){s=Math.min(vw/LW,vh/600);LH=Math.max(600,Math.min(820,vh/s));}s=Math.min(vw/LW,vh/LH);ox=(vw-LW*s)/2;oy=(vh-LH*s)/2;}
+fit(false);
+let run=null,mode='ready',last=0,overAt=0,pid=null,held=null;
+window.G={get run(){return run},get mode(){return mode}};
+const toL=e=>({x:(e.clientX-ox)/s,y:(e.clientY-oy)/s});
+const lvT=()=>{const lv=run&&run.lv;if(!lv)return 0;const k=SND.clock();return k!=null?Math.max(lv.t,k):lv.t;};
+function setTip(){tip.textContent=run.phase==='play'?LEVELS[run.li].tip:'年兽三关 · 怕响、怕红、怕火，一怕一关';}
+function newRun(){run=Run((Math.random()*1e9)|0,LH);resetFX();setTip();}
+function startLevel(){run.begin();resetFX();setTip();SND.start(run.lv);
+  if(held&&run.li===2)run.lv.down(held.x,held.y,0);}   // a finger already resting on the glass picks up the torch at once
+cv.addEventListener('pointerdown',e=>{
+  e.preventDefault();if(mode==='over')return;if(pid!==null&&pid!==e.pointerId)return;
+  pid=e.pointerId;try{cv.setPointerCapture(e.pointerId);}catch(_){}
+  SND.unlock();const p=toL(e);held=p;
+  if(mode==='ready'){mode='play';last=performance.now();return;}
+  if(run.phase==='play')run.lv.down(p.x,p.y,lvT());
+},{passive:false});
+cv.addEventListener('pointermove',e=>{if(e.pointerId!==pid)return;e.preventDefault();const p=toL(e);held=p;if(mode==='play'&&run.phase==='play')run.lv.move(p.x,p.y,lvT());},{passive:false});
+function lift(e,cancel){if(e.pointerId!==pid)return;pid=null;held=null;if(mode!=='play'||run.phase!=='play')return;const p=toL(e);run.lv.up(p.x,p.y,lvT(),cancel);}
+cv.addEventListener('pointerup',e=>lift(e,false));
+cv.addEventListener('pointercancel',e=>lift(e,true));
+cv.addEventListener('lostpointercapture',e=>{if(e.pointerId===pid)lift(e,true);});
+document.addEventListener('touchmove',e=>e.preventDefault(),{passive:false});
+document.addEventListener('gesturestart',e=>e.preventDefault());
+addEventListener('resize',()=>fit(true));
+again.addEventListener('click',()=>{if(performance.now()-overAt<700)return;over.style.display='none';again.classList.remove('on');newRun();mode='ready';pid=null;held=null;});
+function finish(){
+  mode='over';overAt=performance.now();SND.stop();
+  const total=run.scores.reduce((a,b)=>a+b,0);
+  rows.innerHTML=LEVELS.map((L,i)=>'<div>'+L.name+'　<b>'+(run.scores[i]==null?'—':run.scores[i])+'</b></div>').join('');
+  tot.textContent=String(total);over.style.display='flex';setTimeout(()=>again.classList.add('on'),700);
+}
+function frame(now){
+  requestAnimationFrame(frame);
+  const fdt=Math.min(0.05,(now-last)/1000);last=now;
+  if(mode==='play'){
+    if(run.phase==='card'){run.ct+=fdt;if(run.ct>=CARD)startLevel();}
+    else{
+      const lv=run.lv,k=SND.clock();lv.step(k!=null?Math.max(0,Math.min(0.1,k-lv.t)):fdt);
+      if(lv.over){run.scores[run.li]=lv.score;SND.stop();if(AC)bigGong(AC.currentTime);
+        if(run.li<LEVELS.length-1){run.li++;run.phase='card';run.ct=0;run.lv=null;setTip();}else finish();}
+    }
+  }
+  cx.setTransform(dpr,0,0,dpr,0,0);cx.fillStyle='#15110f';cx.fillRect(0,0,innerWidth,innerHeight);
+  cx.setTransform(dpr*s,0,0,dpr*s,dpr*ox,dpr*oy);
+  if(run.phase==='play'&&run.lv)LEVELS[run.li].draw(cx,run.lv,LW,LH,lvT());
+  else{
+    const L=LEVELS[run.li];cx.textAlign='center';
+    if(run.li>0){cx.fillStyle='#aaa';cx.font='16px sans-serif';cx.fillText(LEVELS[run.li-1].name+'　'+run.scores[run.li-1]+' 分',LW/2,LH*0.28);}
+    cx.fillStyle='#fff';cx.font='bold 34px sans-serif';cx.fillText(L.name,LW/2,LH*0.4);
+    cx.fillStyle='#d8cfc8';cx.font='17px sans-serif';L.how.split('\n').forEach((t,i)=>cx.fillText(t,LW/2,LH*0.4+44+i*28));
+    if(mode==='ready'){cx.fillStyle='#c8282a';cx.fillRect(LW/2-110,LH*0.62,220,60);cx.fillStyle='#fff';cx.font='bold 24px sans-serif';cx.fillText('点一下开始',LW/2,LH*0.62+39);
+      cx.fillStyle='#888';cx.font='14px sans-serif';cx.fillText('三关连着玩，开声音更好',LW/2,LH*0.62+90);}
+    else{cx.fillStyle='#c8282a';cx.fillRect(LW/2-100,LH*0.62,200*Math.min(1,run.ct/CARD),6);}
+  }
+}
+newRun();requestAnimationFrame(frame);
+})();
+</script>
+</body></html>
