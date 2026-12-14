@@ -40,6 +40,27 @@ async function run(b,base,check){
       const v=await open(o,'?view=c-first'),said=await v.evaluate(()=>__rainSpider.screenText())||'';
       rows.push({vp:tag(o),ok:said.includes(want)&&!said.includes(not),said});await v.close();}
     check('23 the opening rule card speaks of the mouse (not a finger) on a computer, and of a finger (not the mouse) on a phone and a foldable',rows.every(r=>r.ok),rows.filter(r=>!r.ok).length?rows.filter(r=>!r.ok):rows.map(r=>r.vp));}
+
+  // 24: the strip never lies on the way-forward label or its arrow, stays on screen and off the turn-back button, on
+  // computers down to a short 1280x600 window, a foldable and phones. Three lengths: the rule card, the longest
+  // "you missed ..." line and the one line after a right call. One exception, written down rather than hidden: on a
+  // short phone (390x664) the four-line rule card has 106 px between the arrow and the button and needs 104 plus gaps,
+  // so it may cover up to 8 px of the arrow's stem; the label stays clear.
+  {const bad=[],seen=[];const cut=(a,b)=>Math.min(a.x1,b.x1)>Math.max(a.x0,b.x0)?Math.max(0,Math.round(Math.min(a.y1,b.y1)-Math.max(a.y0,b.y0))):0;
+    const SHORT={viewport:{width:1280,height:600}},LAPTOP={viewport:{width:1366,height:650}},WIDE={viewport:{width:1440,height:900}};
+    for(const o of [DESK,WIDE,LAPTOP,SHORT,FOLD,TALL,PHONE]){
+      const v=await open(o,'?view=c-first');
+      const texts=await v.evaluate(()=>[['rule',__rainSpider.screenText()],['missed',SpiderCorridor.ANOMALIES.map(a=>SpiderCorridor.wrongText(a.id)).sort((a,b)=>b.length-a.length)[0]],['right',SpiderCorridor.rightText({count:1,need:6})]]);
+      for(const [kind,t] of texts){
+        const s=await show(v,t),g=await v.evaluate(()=>({pill:__rainSpider.forwardPill(),hs:__rainSpider.hotspots()[0],back:__rainSpider.backButton(),W:innerWidth,H:innerHeight}));
+        const label={x0:g.pill.x0+8,x1:g.pill.x1-8,y0:g.pill.y0+10,y1:g.pill.y1-10},arrow={x0:g.hs.x-15,x1:g.hs.x+15,y0:g.hs.y-16,y1:g.hs.y+16};
+        const r={vp:tag(o),kind,lines:s.lines.length,y:[Math.round(s.y0),Math.round(s.y1)],onLabel:cut(s,label),onArrow:cut(s,arrow),onButton:cut(s,g.back),on:s.x0>=0&&s.x1<=g.W&&s.y0>=70&&s.y1<=g.H-6};
+        // at 16:9 and 16:10 the one line after a right call stays above the button row: the slipper and the eyes lie in that row
+        r.row=!(kind==='right'&&(o===DESK||o===WIDE))||s.y1<=g.back.y0-8;
+        const stem=o===PHONE&&kind==='rule'?8:0;
+        r.ok=r.onLabel===0&&r.onArrow<=stem&&r.onButton===0&&r.on&&r.row;seen.push(r);if(!r.ok)bad.push(r);}
+      await v.close();}
+    check('24 the text strip keeps off the way-forward label and arrow, the turn-back button and the screen edge on computers (down to 1280x600), a foldable and phones; on a short phone the rule card may cover at most 8 px of the arrow stem',bad.length===0,bad.length?bad:seen.map(r=>r.vp+' '+r.kind+':'+r.lines+'@'+r.y[0]+(r.onArrow?' stem'+r.onArrow:'')));}
 }
 module.exports={run,badBreak};
 if(require.main===module){

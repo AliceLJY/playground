@@ -808,7 +808,16 @@ function drawExploreHud(){
     ctx.font='600 15px -apple-system,"PingFang SC","Noto Sans SC",sans-serif';ctx.lineWidth=4;ctx.strokeText(flash.sub,W/2,y+30);ctx.fillStyle='rgba(255,236,206,0.95)';ctx.fillText(flash.sub,W/2,y+30);ctx.restore();}
   const line=corridorLine();stripBox=null;
   if(line){const a=msg?clamp(Math.min(msg.t*4,(msg.dur-msg.t)*2),0,1):0.92;ctx.save();ctx.globalAlpha=a;ctx.font='15px -apple-system,"PingFang SC","Noto Sans SC",sans-serif';
-    const maxW=Math.min(W-40,520),lines=wrap(line,maxW);const lh=22,bh2=lines.length*lh+16,y0=by-14-bh2;
+    // above the turn-back button. Where that would lay it on the way-forward arrow or its label (a short, wide window),
+    // it drops just below them: in landscape the button is off to the right, so the strip may use the bottom row, on
+    // wider lines if that saves one. The test is on height alone, so the strip does not jump as you look round.
+    let maxW=Math.min(W-40,520),lines=wrap(line,maxW);const lh=22,mark=hotspots()[0],m0=mark.y-50,m1=mark.y+24;
+    let bh2=lines.length*lh+16,y0=by-14-bh2;
+    if(y0<m1&&y0+bh2>m0){
+      const low=()=>W>H&&W/2+maxW/2+10<=bx-8?H-bottomInset()-10:by-8,room=Math.min(W-40,2*(bx-18-W/2));
+      if(W>H&&room>maxW&&m1+bh2>low()){const wider=wrap(line,room);if(wider.length<lines.length){maxW=room;lines=wider;bh2=lines.length*lh+16;}}
+      y0=Math.max(y0,Math.min(m1,low()-bh2));
+    }
     stripBox={x0:W/2-maxW/2-10,y0,x1:W/2+maxW/2+10,y1:y0+bh2,lines};
     ctx.fillStyle='rgba(10,8,6,0.74)';ctx.beginPath();ctx.roundRect(W/2-maxW/2-10,y0,maxW+20,bh2,12);ctx.fill();
     ctx.fillStyle='rgba(255,236,206,0.96)';ctx.textAlign='center';lines.forEach((l,i)=>ctx.fillText(l,W/2,y0+8+lh/2+i*lh));ctx.restore();}
