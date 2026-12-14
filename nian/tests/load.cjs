@@ -10,7 +10,7 @@ function page({ audio = true, latency = 0, width = 390, height = 664 } = {}) {
   const mk = id => ({
     id, style: {}, classList: { add() {}, remove() {} }, textContent: '', innerHTML: '', _h: {},
     addEventListener(t, f) { (this._h[t] = this._h[t] || []).push(f); }, setPointerCapture() {}, getBoundingClientRect: () => ({ top: 0, bottom: 29, left: 0, right: 0 }),
-    getContext: () => new Proxy({}, { get: (t, k) => k in t ? t[k] : (() => {}), set: (t, k, v) => { t[k] = v; return true; } }),
+    getContext: () => new Proxy({}, { get: (t, k) => k in t ? t[k] : /^create(Linear|Radial)Gradient$/.test(k) ? (() => ({ addColorStop() {} })) : (() => {}), set: (t, k, v) => { t[k] = v; return true; } }),
     width: 0, height: 0,
   });
   const els = {}; for (const id of ['c', 'over', 'again', 'tip', 'rows', 'tot']) els[id] = mk(id);
