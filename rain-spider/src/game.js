@@ -456,7 +456,7 @@ function toAct3(){
 }
 function startFromAct3(){ensureAudio();explore=false;story=false;cor=null;rainDir=1;act1Stats=null;act2Stats=null;state=null;st2=null;started=true;startAct3();say3(RULE3,5.5);$('cover').classList.add('hidden');$('end').classList.add('hidden');}
 const RULE3='衫后面透着光，影子个个都像长了腿。风一吹，整件衫连影子一起晃；哪件后面的腿自己动了一下，就往哪件扔。扔中了它会窜出去，在天台别处冒头，手要快。';
-let msg3=null;function say3(text,dur){msg3={text,t:0,dur:dur||3};}
+let msg3=null,strip3Box=null;function say3(text,dur){msg3={text,t:0,dur:dur||3};}
 function sway(c,t,i){
   // the wind moves every piece the same way, and what is behind it moves with it
   const gust=0.75+0.25*Math.sin(t*0.45);
@@ -547,8 +547,10 @@ function drawHud3(){
   ctx.textAlign='center';ctx.font='12px -apple-system,"PingFang SC","Noto Sans SC",sans-serif';ctx.fillStyle='rgba(240,222,196,0.7)';ctx.fillText(d?(d.got===0&&st3.finds===1?'它窜出去了：在天台哪里冒头就拍哪里 · ':'它在天台乱窜 · 冒头就拍 · ')+'拍中 '+d.got+'/'+d.need:'第三幕 · 天台 · 找出它躲在哪件衫后面',W/2,top+22);
   const n=A3.CFG.finds,gap=22,x0=W/2-(n-1)*gap/2,y=top+42;
   for(let i=0;i<n;i++){const on=i<st3.finds;ctx.beginPath();ctx.arc(x0+i*gap,y,on?6:5,0,6.283);ctx.fillStyle=on?'rgba(255,178,90,0.95)':'rgba(255,230,190,0.14)';ctx.fill();ctx.strokeStyle='rgba(255,220,170,0.45)';ctx.stroke();}
+  strip3Box=null;
   if(msg3){const a=clamp(Math.min(msg3.t*4,(msg3.dur-msg3.t)*2),0,1);ctx.save();ctx.globalAlpha=a;ctx.font='15px -apple-system,"PingFang SC","Noto Sans SC",sans-serif';
     const maxW=Math.min(W-40,520),lines=wrap(msg3.text,maxW),lh=22,bh=lines.length*lh+16,y0=H-(parseFloat(getComputedStyle($('safe')).paddingBottom)||0)-24-bh;
+    strip3Box={x0:W/2-maxW/2-10,y0,x1:W/2+maxW/2+10,y1:y0+bh,lines};
     ctx.fillStyle='rgba(10,8,6,0.72)';ctx.beginPath();ctx.roundRect(W/2-maxW/2-10,y0,maxW+20,bh,12);ctx.fill();ctx.fillStyle='rgba(255,236,206,0.96)';lines.forEach((l,i)=>ctx.fillText(l,W/2,y0+8+lh/2+i*lh));ctx.restore();}
   ctx.textBaseline='alphabetic';
 }
@@ -628,7 +630,7 @@ const SPOTS={tube:[0.5,0.13],end:[0.5,0.525],lamp:[0.156,0.15],
   tactile:[[0.4395,0.684],[0.4521,0.684],[0.4248,0.781],[0.3984,0.781]],
   gap:[0.3066,0.3477,0.2,0.5],slit:[[0.754,0.825],[0.8125,0.8847]],hang:[0.52,0.425],slipper:[0.62,0.865]};
 let ODD={};
-let flash=null,fwdPill=null,explore=false,story=false,cor=null,pano=null,look=0.5,lookTarget=null,keyLook=0,trans=null,msg=null,mouseLook=false,firstHint=12,drag=null,backBtn=null,rainDir=1,ambT=8;
+let flash=null,fwdPill=null,stripBox=null,explore=false,story=false,cor=null,pano=null,look=0.5,lookTarget=null,keyLook=0,trans=null,msg=null,mouseLook=false,firstHint=12,drag=null,backBtn=null,rainDir=1,ambT=8;
 
 function layoutExplore(){
   const img=IMG['pano-arcade'],iw=img.width,ih=img.height;
@@ -804,9 +806,10 @@ function drawExploreHud(){
   if(flash){const a=clamp(Math.min(flash.t*5,(flash.dur-flash.t)*2.5),0,1),y=H*0.3;ctx.save();ctx.globalAlpha=a;ctx.textAlign='center';ctx.textBaseline='middle';
     ctx.font='700 32px -apple-system,"PingFang SC","Noto Sans SC",sans-serif';ctx.lineWidth=5;ctx.strokeStyle='rgba(0,0,0,0.6)';ctx.strokeText(flash.text,W/2,y);ctx.fillStyle='rgba('+flash.col+',0.98)';ctx.fillText(flash.text,W/2,y);
     ctx.font='600 15px -apple-system,"PingFang SC","Noto Sans SC",sans-serif';ctx.lineWidth=4;ctx.strokeText(flash.sub,W/2,y+30);ctx.fillStyle='rgba(255,236,206,0.95)';ctx.fillText(flash.sub,W/2,y+30);ctx.restore();}
-  const line=corridorLine();
+  const line=corridorLine();stripBox=null;
   if(line){const a=msg?clamp(Math.min(msg.t*4,(msg.dur-msg.t)*2),0,1):0.92;ctx.save();ctx.globalAlpha=a;ctx.font='15px -apple-system,"PingFang SC","Noto Sans SC",sans-serif';
     const maxW=Math.min(W-40,520),lines=wrap(line,maxW);const lh=22,bh2=lines.length*lh+16,y0=by-14-bh2;
+    stripBox={x0:W/2-maxW/2-10,y0,x1:W/2+maxW/2+10,y1:y0+bh2,lines};
     ctx.fillStyle='rgba(10,8,6,0.74)';ctx.beginPath();ctx.roundRect(W/2-maxW/2-10,y0,maxW+20,bh2,12);ctx.fill();
     ctx.fillStyle='rgba(255,236,206,0.96)';ctx.textAlign='center';lines.forEach((l,i)=>ctx.fillText(l,W/2,y0+8+lh/2+i*lh));ctx.restore();}
   ctx.textBaseline='alphabetic';
@@ -818,7 +821,31 @@ function corridorLine(){
   if(cor.seg.first&&!cor.decisions)return RULE;
   return firstHint>0?(W>H?'移动鼠标看四周 · W 往前走 · S 回头':'手指拖动看四周 · 点地上的箭头往前走'):null;
 }
-function wrap(text,maxW){const out=[];let cur='';for(const ch of text){if(ctx.measureText(cur+ch).width>maxW&&cur){out.push(cur);cur=ch;}else cur+=ch;}if(cur)out.push(cur);return out;}
+// Break a line of text to a width. No line starts with a comma, a full stop or a closing bracket, none ends with an
+// opening bracket (the character before is carried down with it), and the lines come out about the same length, so the
+// last one is never a lone full stop: the fewest lines that fit, then as narrow as those lines will go.
+const NO_START='，。、；：！？）》」』',NO_END='（《「『';
+function breakAt(text,maxW){
+  const out=[];let cur=[];
+  for(const ch of text){
+    if(cur.length&&ctx.measureText(cur.join('')+ch).width>maxW){
+      let cut=cur.length;
+      while(cut>1&&(NO_START.includes(cut<cur.length?cur[cut]:ch)||NO_END.includes(cur[cut-1])))cut--;
+      if(cut<=1&&(NO_START.includes(cur[1]||ch)||NO_END.includes(cur[0])))cut=cur.length;
+      out.push(cur.slice(0,cut).join(''));cur=cur.slice(cut);
+    }
+    cur.push(ch);
+  }
+  if(cur.length)out.push(cur.join(''));return out;
+}
+const wrapped=new Map();
+function wrap(text,maxW){
+  const key=ctx.font+'|'+maxW+'|'+text;let lines=wrapped.get(key);if(lines)return lines;
+  lines=breakAt(text,maxW);
+  if(lines.length>1){let lo=maxW/lines.length,hi=maxW;
+    for(let i=0;i<10;i++){const mid=(lo+hi)/2,l=breakAt(text,mid);if(l.length<=lines.length){hi=mid;lines=l;}else lo=mid;}}
+  if(wrapped.size>200)wrapped.clear();wrapped.set(key,lines);return lines;
+}
 function exploreKey(e,down){
   const k=e.key.toLowerCase();
   if(k==='a'||k==='arrowleft'){keyLook=down?-1:(keyLook<0?0:keyLook);mouseLook=false;e.preventDefault();}
@@ -1056,7 +1083,7 @@ window.__PLAYTEST__={ready:false,
   step:ms=>{const n=Math.round(ms/1000*60);for(let i=0;i<n;i++){if(act===3){A3.step(st3,1/60);handleEvents3();}else if(act===2){A2.step(st2,1/60);handleEvents2();}else{C.step(state,1/60);handleEvents();}}return window.__PLAYTEST__.snapshot();}
 };
 window.__rainSpider={screenText:()=>explore&&cor?corridorLine():null,get cor(){return cor;},get explore(){return explore;},
-  hotspots:()=>explore&&cor?hotspots().map(h=>({kind:h.kind,id:h.id,x:Math.round(h.x),y:Math.round(h.y)})):[],backButton:()=>backBtn,forwardPill:()=>fwdPill,msg3:()=>msg3&&msg3.text,popScreen:()=>{const p=popNow();if(!p)return null;const g=popGeom(p.spot,1);return {spot:p.spot,x:Math.round(g.tx),y:Math.round(g.ty),r:Math.round(g.r),showing:A3.showing(st3)};},popTargets:()=>P.plate.spots.map((sp,i)=>{const g=popGeom(i,1);return {i,kind:sp.kind,x:Math.round(g.tx),y:Math.round(g.ty),r:Math.round(g.r),w:Math.round(g.w)};}),flash:()=>flash&&flash.text,
+  hotspots:()=>explore&&cor?hotspots().map(h=>({kind:h.kind,id:h.id,x:Math.round(h.x),y:Math.round(h.y)})):[],backButton:()=>backBtn,forwardPill:()=>fwdPill,strip:()=>stripBox,strip3:()=>strip3Box,showLine:text=>{say(text,999);msg.t=1;},msg3:()=>msg3&&msg3.text,popScreen:()=>{const p=popNow();if(!p)return null;const g=popGeom(p.spot,1);return {spot:p.spot,x:Math.round(g.tx),y:Math.round(g.ty),r:Math.round(g.r),showing:A3.showing(st3)};},popTargets:()=>P.plate.spots.map((sp,i)=>{const g=popGeom(i,1);return {i,kind:sp.kind,x:Math.round(g.tx),y:Math.round(g.ty),r:Math.round(g.r),w:Math.round(g.w)};}),flash:()=>flash&&flash.text,
   rainMotion:()=>{const y0=fx.rain.map(d=>d.y);stepRain(0.02);const dy=fx.rain.reduce((a,d,i)=>a+(d.y-y0[i]),0)/fx.rain.length;return {dir:rainDir,dy:Math.round(dy*100)/100};},pool,odd:()=>ODD,
   lookAt:u=>{mouseLook=false;look=clampLook(u);return look;},
   faceOdd:id=>{const a=K.BY_ID[id];if(a){mouseLook=false;keyLook=0;look=clampLook(a.at[0]);}return look;},get state(){return state;},get st2(){return st2;},get st3(){return st3;},cloths:()=>cloths.map(c=>({name:c.name,x:Math.round(c.x),top:Math.round(c.top),w:Math.round(c.cw),h:Math.round(c.ch),sw:Math.round(c.sw)})),get act(){return act;},get switching(){return switching;},get view(){return view;},get plate(){return P;},get stage(){return stage;},

@@ -177,6 +177,9 @@ const results=[];const check=(name,ok,info)=>{results.push({name,ok:!!ok,info});
     }
     check('13b on phone, foldable and desktop each odd thing is on screen in its fixed view and not under the title, the button or the arrow',bad.length===0,bad);}
 
+  // the text strips: line breaks, words that fit the device, and keeping off the way-forward arrow (tools/display-check.cjs)
+  await require('./display-check.cjs').run(b,base,check);
+
   // the plain path: no exploring, straight into the two fights
   await p.goto(base);await ready();await p.tap('#skip');await p.waitForTimeout(600);s=await snap();
   check('14 skip starts the street fight straight away',s.act===1&&s.phase==='play'&&!s.over,s);
