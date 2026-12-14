@@ -241,8 +241,8 @@ function drawA(c,g,W,H,tn){
     if(e.type==='miss')FX.flash={txt:'漏',col:'#777',t:g.t};});
   const hy=g.hitY,top=90,lx=W/2-46,f=FX.flash;
   const ny=top+20+g.threat*(hy-top-170),sh=f&&f.hit&&g.t-f.t<0.15?(Math.random()-0.5)*8:0;
-  nian(c,W/2+sh,ny+35,120,70);
   c.fillStyle='#221c19';c.fillRect(lx,top,92,hy-top+30);c.fillStyle='#fff';c.fillRect(lx-30,hy-2,152,4);
+  nian(c,W/2+sh,ny+35,120,70);   // after the lane, so its face shows; the falling blocks are drawn after it and pass over it
   for(const n of g.notes){if(n.st===1||n.st===2)continue;const y=hy-(n.t-tn)/g.travel*(hy-top);if(y<top-20||y>hy+60)continue;
     const w=n.acc?86:52,h=n.acc?26:16;c.fillStyle=n.st===3?'#553':(n.acc?'#ff3b30':'#b82424');c.fillRect(W/2-w/2,y-h/2,w,h);
     if(n.acc&&n.st!==3){c.fillStyle='#200';c.font='bold 15px sans-serif';c.textAlign='center';c.fillText('仓',W/2,y+5);}}
