@@ -33,7 +33,7 @@ test('租金：0–3 层按倍率，整片无楼翻倍，盖楼后不再翻倍',
   g.level[tower] = 0;
   g.owner[idx('天河路')] = 1;
   g.owner[idx('珠江新城')] = 1;
-  assert.equal(M.rentFor(g, tower), Math.round(220 * M.RENT_MULT[0]) * 2, '整片天河在手、无楼应翻倍');
+  assert.equal(M.rentFor(g, tower), Math.round(220 * M.RENT_MULT[0]) * 2, '整片新中轴在手、无楼应翻倍');
   g.level[tower] = 1;
   assert.equal(M.rentFor(g, tower), Math.round(220 * M.RENT_MULT[1]), '有楼按楼层算，不再翻倍');
 });

@@ -15,7 +15,7 @@
     xiguan: { name: '西关', color: '#c27b3c' },
     laocheng: { name: '老城', color: '#d77a8a' },
     yanglou: { name: '洋楼', color: '#4f8f86' },
-    tianhe: { name: '天河', color: '#5b7fb0' },
+    tianhe: { name: '新中轴', color: '#5b7fb0' },
     jiaowai: { name: '郊外', color: '#6f9a4c' },
   };
 
