@@ -10,7 +10,7 @@ Scare off the Nian, the beast of Chinese New Year folklore, in three short level
 
 Each level runs a little over 30 seconds with a short card between levels. The last screen shows each level's score and the total, with a 再来 (again) button.
 
-This is a feel prototype: blocks, dots and a line of text at the top saying what the level is testing. Portrait phone, one thumb, better with sound on. All drums and gongs are synthesised with Web Audio; nothing is loaded from outside the page.
+This is a feel prototype: blocks, dots and a line of text at the top saying what the level is testing. Portrait phone, one thumb, better with sound on. All drums and gongs are synthesised with Web Audio; nothing is loaded from outside the page. It also plays on a phone held sideways and on a desktop (click, flick and drag with the mouse), with the field as a strip in the middle. When the page goes to the background or the sound is interrupted, the level stops and waits; tap once to go on.
 
 ## Run locally
 
@@ -18,7 +18,7 @@ This is a feel prototype: blocks, dots and a line of text at the top saying what
 cd nian && python3 -m http.server 8973 --bind 127.0.0.1
 ```
 
-Open `http://127.0.0.1:8973/`. Tests: `node --test tests/*.test.cjs`. The whole game is one `index.html` with no build step; it is published as it is. Spec in [SPEC.md](SPEC.md), verification notes in [VERIFICATION.md](VERIFICATION.md).
+Open `http://127.0.0.1:8973/`. Tests: `node --test tests/*.test.cjs`. Browser check: `NODE_PATH="$(npm root -g)" node tools/browser-check.cjs <url> <out-dir>` (plays all three levels with real touch and mouse input in four viewports, about five minutes; its two home page lines need the server started at the repository root and the URL ending in `/nian/`). The whole game is one `index.html` with no build step; it is published as it is. Spec in [SPEC.md](SPEC.md), verification notes in [VERIFICATION.md](VERIFICATION.md).
 
 ## Sources
 
