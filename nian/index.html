@@ -313,7 +313,7 @@ document.addEventListener('gesturestart',e=>e.preventDefault());
 addEventListener('resize',()=>fit(true));
 again.addEventListener('click',()=>{if(performance.now()-overAt<700)return;over.style.display='none';again.classList.remove('on');newRun();mode='ready';pid=null;held=null;});
 function finish(){
-  mode='over';overAt=performance.now();SND.stop();
+  mode='over';overAt=performance.now();   // the music was stopped when the level ended; the closing gong after it is left to ring
   const total=run.scores.reduce((a,b)=>a+b,0);
   rows.innerHTML=LEVELS.map((L,i)=>'<div>'+L.name+'　<b>'+(run.scores[i]==null?'—':run.scores[i])+'</b></div>').join('');
   tot.textContent=String(total);over.style.display='flex';setTimeout(()=>again.classList.add('on'),700);

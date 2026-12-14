@@ -58,3 +58,10 @@ test('page 3: on level 3 the torch follows the finger one-to-one, at a 390x664 p
   assert.ok(Math.abs(lv.p.x - x0 - 50) < 0.5, 'after pointercancel the torch still follows a finger that is no longer down');
   assert.deepEqual(P.errors, []);
 });
+
+test('page 4: the closing gong after the last level is left to ring under the result page', () => {
+  const P = page({ audio: true }); playAll(P);
+  assert.equal(P.G.mode, 'over');
+  assert.ok(P.sounding() >= 5, `only ${P.sounding()} sources still sounding as the result page appears: the gong was cut off`);
+  P.wait(3000); assert.equal(P.sounding(), 0, 'something is still sounding 3 s after the run ended');
+});

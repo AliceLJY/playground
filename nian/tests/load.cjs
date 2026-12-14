@@ -14,10 +14,11 @@ function page({ audio = true, latency = 0, width = 390, height = 664 } = {}) {
     width: 0, height: 0,
   });
   const els = {}; for (const id of ['c', 'over', 'again', 'tip', 'rows', 'tot']) els[id] = mk(id);
-  let now = 0, raf = null, started = 0, stopped = 0; const errors = [];
+  let now = 0, raf = null, started = 0, stopped = 0; const errors = [], sources = [];
   const param = () => ({ value: 0, setValueAtTime() {}, exponentialRampToValueAtTime() {}, linearRampToValueAtTime() {} });
-  const node = () => ({ connect() {}, start() { started++; }, stop() { stopped++; }, frequency: param(), gain: param(), Q: param(),
-    threshold: param(), ratio: param(), knee: param(), attack: param(), release: param(), type: '', buffer: null });
+  // a source remembers when it starts and the last time it was told to stop, so a test can ask what is still sounding
+  const node = () => { const n = { connect() {}, start(w) { started++; n.from = w || 0; sources.push(n); }, stop(w) { stopped++; n.to = w || 0; }, frequency: param(), gain: param(), Q: param(),
+    threshold: param(), ratio: param(), knee: param(), attack: param(), release: param(), type: '', buffer: null }; return n; };
   class AC {
     constructor() { this.state = 'running'; this.sampleRate = 8000; this.destination = {}; this.outputLatency = latency; }
     get currentTime() { return now / 1000; }
@@ -38,7 +39,7 @@ function page({ audio = true, latency = 0, width = 390, height = 664 } = {}) {
   const S = Math.min(width / 360, height / 600);
   const fire = (type, x, y, id = 7) => { for (const f of els.c._h[type] || []) f({ type, clientX: x * S, clientY: y * S, pointerId: id, pointerType: 'touch', preventDefault() {} }); };
   const frame = (ms = 1000 / 60) => { now += ms; const f = raf; raf = null; if (!f) return; try { f(now); } catch (e) { errors.push(e.stack); } };
-  return { ctx, G: ctx.G, els, fire, frame, errors, started: () => started, stopped: () => stopped, now: () => now, wait: ms => { now += ms; } };
+  return { ctx, G: ctx.G, els, fire, frame, errors, started: () => started, stopped: () => stopped, sounding: () => sources.filter(n => n.from <= now / 1000 + 0.01 && n.to > now / 1000).length, now: () => now, wait: ms => { now += ms; } };
 }
 
 // the rules only, for the bots: one stub page is enough
