@@ -232,6 +232,10 @@ function Run(seed,H){
 let FX={},HY=64;   // HY: baseline of the score line. The page lowers it when the tip bar on top would cover it (bar wraps on narrow screens, field scaled small on short ones)
 function resetFX(){FX={seen:0,flash:null,bursts:[],shakeT:-9};}
 function takeEvents(g,on){for(;FX.seen<g.events.length;FX.seen++)on(g.events[FX.seen]);}
+// a head of half-height up to ryMax whose horn and mane tips (1.7 ry above its centre) stay 4 px under the tip bar, and whose chin stays above bottom
+function headUnder(bottom,ryMax){const top=HY-18,ry=Math.max(14,Math.min(ryMax,(bottom-top)/2.7));return{ry,y:top+1.7*ry};}
+// floating score text with a dark outline
+function label(c,txt,x,y,col){c.lineJoin='round';c.lineWidth=5;c.strokeStyle='rgba(18,8,10,0.9)';c.strokeText(txt,x,y);c.fillStyle=col;c.fillText(txt,x,y);c.lineJoin='miter';}
 function hud(c,g,W,extra){c.fillStyle='#eee';c.font='bold 20px sans-serif';c.textAlign='left';c.fillText(String(g.score),14,HY);
   c.textAlign='right';c.fillText(Math.max(0,Math.ceil(g.end-g.t))+'s',W-14,HY);if(extra){c.textAlign='center';extra();}}
 function drawA(c,g,W,H,tn){
@@ -255,7 +259,7 @@ function drawA(c,g,W,H,tn){
   if(tn<g.notes[0].t-0.35){c.textAlign='center';c.fillStyle='rgba(10,6,12,0.7)';c.fillRect(W/2-110,hy+56,220,62);
     c.fillStyle='#ffd84a';c.font='bold 24px sans-serif';c.fillText('先听两小节锣鼓',W/2,hy+84);   // a tap now still counts as a stray tap
     c.fillStyle='#e6dccf';c.font='15px sans-serif';c.fillText('鞭炮落到金线再点',W/2,hy+108);}
-  bursts(c,g);if(f&&t-f.t<0.35){c.fillStyle=f.col;c.font='bold 30px sans-serif';c.textAlign='center';c.fillText(f.txt,W/2,hy-34);}
+  bursts(c,g);if(f&&t-f.t<0.35){c.font='bold 30px sans-serif';c.textAlign='center';label(c,f.txt,W/2,hy-34,f.col);}
   hud(c,g,W,()=>{c.font='14px sans-serif';c.fillStyle='#c9bfae';if(g.combo>=4)c.fillText('连 '+g.combo+(g.combo>=20?' ×3':g.combo>=10?' ×2':''),W/2,HY);});
 }
 function drawB(c,g,W,H){
@@ -277,7 +281,7 @@ function drawB(c,g,W,H){
   const ready=t>=g.ready;
   if(g.touch&&g.touch.ok){const P=g.touch.pts,q0=P[P.length-1],q=P[Math.max(0,P.length-8)];c.strokeStyle='rgba(214,38,32,0.35)';c.lineWidth=6;c.lineCap='round';c.beginPath();c.moveTo(q.x,q.y);c.lineTo(q0.x,q0.y);c.stroke();c.lineCap='butt';c.lineWidth=1;paper(c,q0.x,q0.y,0,1);}
   else paper(c,g.restX,g.restY,Math.sin(t*2)*0.15,ready?1:0.35);
-  bursts(c,g);const f=FX.flash;if(f&&t-f.t<0.5){c.fillStyle=f.col;c.font='bold 22px sans-serif';c.textAlign='center';c.fillText(f.txt,Math.max(70,Math.min(W-70,f.x)),Math.max(100,f.y-30));}
+  bursts(c,g);const f=FX.flash;if(f&&t-f.t<0.5){c.font='bold 22px sans-serif';c.textAlign='center';label(c,f.txt,Math.max(70,Math.min(W-70,f.x)),Math.max(100,f.y-30),f.col);}
   hud(c,g,W,()=>{c.font='14px sans-serif';c.fillStyle='#c9bfae';if(g.combo>=3)c.fillText('连中 '+g.combo+' ×'+Math.min(4,1+Math.floor(g.combo/3)),W/2,HY);});
 }
 function drawC(c,g,W,H){
@@ -288,7 +292,7 @@ function drawC(c,g,W,H){
   night(c,W,H,t,H-130,sh!==0);
   c.fillStyle='rgba(6,3,8,0.35)';c.fillRect(0,g.top,W,g.bot-g.top);c.fillStyle='rgba(224,168,58,0.3)';c.fillRect(0,g.top,W,1);c.fillRect(0,g.bot,W,1);
   const striking=g.haz.some(h=>h.k!=='rock'&&t-h.t0>=h.warn),warning=g.haz.some(h=>h.k!=='rock');
-  beast(c,W/2,g.top-30,124,62,striking?'angry':warning?'angry':t-FX.shakeT<0.6?'calm':'calm',t);   // drawn before the attacks, so a strike near the top still shows
+  {const hd=headUnder(g.top+32,31);beast(c,W/2,hd.y,hd.ry*4,hd.ry*2,striking||warning?'angry':'calm',t);}   // under the tip bar; drawn before the attacks, so a strike near the top still shows
   for(const h of g.haz){
     if(h.k==='rock'){rock(c,h.x,h.y,h.s,t);continue;}
     const age=t-h.t0,on=age>=h.warn,k=Math.min(1,age/h.warn),a='rgba(200,40,42,'+(0.08+0.2*k)+')';
@@ -302,7 +306,7 @@ function drawC(c,g,W,H){
   for(const k of g.picks){const left=k.t0+k.life-t;if(left<1&&Math.floor(left*8)%2)continue;hongbao(c,k.x,k.y,t);}
   if(!(g.inv>0&&Math.floor(t*12)%2))torch(c,g.p.x,g.p.y,t);
   c.restore();
-  const f=FX.flash;if(f&&t-f.t<0.5){c.fillStyle=f.col;c.font='bold 20px sans-serif';c.textAlign='center';c.fillText(f.txt,Math.max(60,Math.min(W-60,f.x)),Math.max(g.top+20,f.y-22));}
+  const f=FX.flash;if(f&&t-f.t<0.5){c.font='bold 20px sans-serif';c.textAlign='center';label(c,f.txt,Math.max(60,Math.min(W-60,f.x)),Math.max(g.top+20,f.y-22),f.col);}
   hud(c,g,W,()=>{c.font='bold 16px sans-serif';c.fillStyle='#ff9a2a';c.textAlign='left';c.fillText('●'.repeat(Math.max(0,g.lives))+'○'.repeat(Math.max(0,3-g.lives)),14,HY+22);});   // lives under the score, clear of the nian's face
 }
 // sparks and red paper scraps; every third piece is a scrap that tumbles
@@ -493,7 +497,7 @@ function frame(now){
   else if(run.phase==='play'&&run.lv){LEVELS[run.li].draw(cx,run.lv,LW,LH,lvT());
     if(asleepAt&&now-asleepAt>400){cx.fillStyle='#000c';cx.fillRect(0,LH*0.42,LW,64);cx.fillStyle='#fff';cx.font='bold 22px sans-serif';cx.textAlign='center';cx.fillText('声音停了，点一下继续',LW/2,LH*0.42+40);}}
   else{
-    const L=LEVELS[run.li],tt=now/1000;night(cx,LW,LH,tt,LH-150);beast(cx,LW/2,LH*0.16,120,70,run.li===0?'calm':'flinch',tt);cx.textAlign='center';
+    const L=LEVELS[run.li],tt=now/1000;night(cx,LW,LH,tt,LH-150);{const hd=headUnder(LH*0.25,35);beast(cx,LW/2,Math.max(LH*0.16,hd.y),hd.ry*120/35,hd.ry*2,run.li===0?'calm':'flinch',tt);}cx.textAlign='center';
     if(run.li>0){cx.fillStyle='#c9bfae';cx.font='16px sans-serif';cx.fillText(LEVELS[run.li-1].name+'　'+run.scores[run.li-1]+' 分',LW/2,LH*0.28);}
     cx.fillStyle='#fff';cx.font='bold 34px sans-serif';cx.fillText(L.name,LW/2,LH*0.4);
     cx.fillStyle='#d8cfc8';cx.font='17px sans-serif';L.how.split('\n').forEach((t,i)=>cx.fillText(t,LW/2,LH*0.4+44+i*28));
