@@ -18,7 +18,7 @@
 cd nian && python3 -m http.server 8973 --bind 127.0.0.1
 ```
 
-打开 `http://127.0.0.1:8973/`。测试：`node --test tests/*.test.cjs`；浏览器检查：`NODE_PATH="$(npm root -g)" node tools/browser-check.cjs <地址> <输出目录>`（四个视口用真实触摸和鼠标把三关玩完，约五分钟；首页卡片那两项要从仓库根目录起服务、地址写到 `…/nian/` 才查得到）。整页就是一个 `index.html`，没有构建步骤，发布时原样拷贝。规格见 [SPEC.md](SPEC.md)，验证记录见 [VERIFICATION.md](VERIFICATION.md)。
+打开 `http://127.0.0.1:8973/`。测试：`node --test tests/*.test.cjs`；浏览器检查：`NODE_PATH="$(npm root -g)" node tools/browser-check.cjs <地址> <输出目录>`（四个视口用真实触摸和鼠标把三关玩完，另查慢手机替身下的帧间隔，约七分钟；首页卡片那两项要从仓库根目录起服务、地址写到 `…/nian/` 才查得到）。整页就是一个 `index.html`，没有构建步骤，发布时原样拷贝。规格见 [SPEC.md](SPEC.md)，验证记录见 [VERIFICATION.md](VERIFICATION.md)。
 
 ## 素材与来源
 
