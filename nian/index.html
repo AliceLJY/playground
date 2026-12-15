@@ -464,7 +464,8 @@ function frame(now){
     else{
       const lv=run.lv,k=SND.clock(lv);lv.step(k!=null?Math.max(0,Math.min(0.1,k-lv.t)):fdt);
       if(lv.over){run.scores[run.li]=lv.score;SND.stop();if(AC)bigGong(AC.currentTime);
-        if(run.li<LEVELS.length-1){run.li++;run.phase='card';run.ct=0;run.lv=null;setTip();}else finish();}
+        if(run.li<LEVELS.length-1){run.li++;run.phase='card';run.ct=0;run.lv=null;setTip();}
+        else{LEVELS[run.li].draw(cx,lv,LW,LH,lv.t);finish();}}   // one last pass over the level's events, so the hit that ended the run is still heard and felt; the result page paints over this picture below
     }
   }
   cx.setTransform(dpr,0,0,dpr,0,0);cx.fillStyle='#0a0807';cx.fillRect(0,0,innerWidth,innerHeight);

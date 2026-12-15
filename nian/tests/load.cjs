@@ -44,6 +44,7 @@ function page({ audio = true, latency = 0, width = 390, height = 664 } = {}) {
   const fire = (type, x, y, id = 7) => { for (const f of els.c._h[type] || []) f({ type, clientX: x * S, clientY: y * S, pointerId: id, pointerType: 'touch', preventDefault() {} }); };
   const frame = (ms = 1000 / 60) => { now += ms; const f = raf; raf = null; if (!f) return; try { f(now); } catch (e) { errors.push(e.stack); } };
   return { ctx, G: ctx.G, els, fire, frame, errors, started: () => started, stopped: () => stopped, sounding: () => { const t = ac ? ac.currentTime : now / 1000; return sources.filter(n => n.from <= t + 0.01 && n.to > t).length; }, now: () => now,
+    sources: () => { const t = ac ? ac.currentTime : now / 1000; return sources.map(n => ({ type: n.type, from: n.from, on: n.to > t })); },   // every source started so far: oscillator type, start time, still sounding
     ac: () => ac, hide: v => { win.document.hidden = v; for (const f of docH.visibilitychange || []) f({ type: 'visibilitychange' }); }, wait: ms => { now += ms; } };
 }
 

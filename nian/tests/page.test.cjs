@@ -101,3 +101,13 @@ test('page 7: sound that only arrives after a level has started joins the level 
   frames(P, 60); assert.ok(P.sounding() > 0 || P.started() > before, 'no music after the sound arrived');
   assert.deepEqual(P.errors, []);
 });
+
+test('page 8: when the torch loses its last life, that hit is still heard as the run ends', () => {
+  const P = page({ audio: true }); playAll(P, { dieInC: true });
+  assert.equal(P.G.mode, 'over'); assert.ok(P.G.run.lv.lives <= 0, 'the torch that never moved did not lose its three lives');
+  const src = P.sources(), gong = src.filter(n => n.type === 'triangle' && n.on).map(n => n.from)[0];   // the closing gong: the triangle waves still sounding
+  const hurts = src.filter(n => n.type === 'sawtooth').map(n => n.from);                                  // a hit on the torch is a sawtooth
+  assert.ok(gong != null, 'no closing gong');
+  assert.ok(hurts.some(t => Math.abs(t - gong) < 0.05), `the run ended at ${gong.toFixed(2)} s but the last hit sound was at ${Math.max(...hurts, -1).toFixed(2)} s: the hit that ended the run made no sound`);
+  assert.deepEqual(P.errors, []);
+});
