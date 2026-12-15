@@ -72,7 +72,8 @@ const check = (name, ok, detail = '') => { results.push({ name, ok: !!ok, detail
   const marksOk = p => p.evaluate(() => { const R = e => e.getBoundingClientRect(), o = (a, b) => !(a.right <= b.left || b.right <= a.left || a.bottom <= b.top || b.bottom <= a.top); const ms = [...document.querySelectorAll('.mark')].filter(m => !m.hidden).map(R), c = R(document.querySelector('.cross')); return { n: ms.length, cross: ms.some(m => o(m, c)), pair: ms.some((a, i) => ms.some((b, j) => i < j && o(a, b))) }; });
   let mk = await marksOk(page);
   check('开局三个目标标记不压准星、不互相压', mk.n === 3 && !mk.cross && !mk.pair, JSON.stringify(mk));
-  // 清场后在正前方摆一只：type 种类，dist 米，deg 偏离准星的角度
+  // 清场后在正前方摆一只：type 种类，dist 米，deg 偏离准星的角度。
+  // spawnAt 给的位置带 0.6 米随机偏移，所以摆完要把 e.x、e.z 写死，否则虫不在要测的地方（首版测试和 12-15 这轮各踩过一次）。
   const place = (type, dist, deg) => page.evaluate(([type, dist, deg]) => { const q = window.__qilou, s = q.sim, C = q.core; s.spawnT = 1e9; s.waveLeft = 0; for (const e of s.enemies) { e.dead = true; e.deadT = 99; } s.drops.length = 0; Object.assign(s.player, { x: 0, z: -50, hp: 100, tank: 100, cans: 3 }); const a = deg * Math.PI / 180, e = C.spawnAt(s, type, 0, 0); e.x = Math.sin(a) * dist; e.z = -50 + Math.cos(a) * dist; e.state = type === 'charger' ? 'chase' : 'stun'; e.t = -99; if (type === 'charger') e.yaw = Math.atan2(e.x, 50 + e.z); q.look.yaw = Math.PI; q.look.pitch = Math.atan2((type === 'charger' ? 0.7 : 0.35) - C.P.eye, dist); }, [type, dist, deg]);
   const cross = () => page.evaluate(() => { const c = document.querySelector('.cross'), m = getComputedStyle(c, '::after').transform, p = window.__qilou.sim.player, e = window.__qilou.sim.enemies.find(e => !e.dead); return { cls: c.className, tip: c.textContent, scale: m === 'none' ? 1 : +m.slice(7).split(',')[0], aimOn: p.aimOn, aim: window.__qilou.info().sprayAim, bug: e && { x: e.x, z: e.z } }; });
   // 截图里一块区域的亮度：mean 是平均亮度，sd 是起伏（一团白雾糊住时起伏很小，看得见虫的轮廓时起伏大）
