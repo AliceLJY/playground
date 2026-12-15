@@ -285,7 +285,7 @@ function drawC(c,g,W,H){
     if(e.type==='pick'){fx(900,450,0.07,0.06,'triangle');FX.flash={txt:'+25',col:'#ffd84a',t:g.t,x:e.x,y:e.y};}
     if(e.type==='hurt'){fx(90,45,0.3,0.2,'sawtooth');FX.shakeT=g.t;FX.flash={txt:'被拍到了',col:'#ff6b6b',t:g.t,x:g.p.x,y:g.p.y};try{navigator.vibrate&&navigator.vibrate(80);}catch(_){}}});
   const t=g.t,sh=t-FX.shakeT<0.2?(Math.random()-0.5)*10:0;c.save();c.translate(sh,0);
-  night(c,W,H,t,H-130);
+  night(c,W,H,t,H-130,sh!==0);
   c.fillStyle='rgba(6,3,8,0.35)';c.fillRect(0,g.top,W,g.bot-g.top);c.fillStyle='rgba(224,168,58,0.3)';c.fillRect(0,g.top,W,1);c.fillRect(0,g.bot,W,1);
   const striking=g.haz.some(h=>h.k!=='rock'&&t-h.t0>=h.warn),warning=g.haz.some(h=>h.k!=='rock');
   beast(c,W/2,g.top-30,124,62,striking?'angry':warning?'angry':t-FX.shakeT<0.6?'calm':'calm',t);   // drawn before the attacks, so a strike near the top still shows
@@ -313,12 +313,9 @@ function bursts(c,g){let i=0;for(const b of FX.bursts){i++;const dt=g.t-b.t;if(d
 // ---- 年兽和春节夜景：全部用代码画 ----
 // Stars are kept off pure white so nothing on the sky can be mistaken for the score digits.
 const STARS=[];{let q=7;const r=()=>(q=(q*16807)%2147483647)/2147483647;for(let i=0;i<46;i++)STARS.push({x:r()*360,y:20+r()*260,s:0.6+r()*1.3,p:r()*6});}
-function night(c,W,H,t,roofY){
+// The part of the night that never moves: the sky gradient, the roofs and their windows.
+function nightStill(c,W,H,roofY){
   const sky=c.createLinearGradient(0,0,0,H);sky.addColorStop(0,'#090b22');sky.addColorStop(0.55,'#1d1030');sky.addColorStop(1,'#3a1320');c.fillStyle=sky;c.fillRect(0,0,W,H);
-  for(const st of STARS){c.globalAlpha=0.35+0.3*Math.sin(t*1.7+st.p);c.fillStyle='#e9d9a6';c.fillRect(st.x,st.y,st.s,st.s);}c.globalAlpha=1;
-  // a far firework every few seconds, faint, so it stays scenery
-  const k=Math.floor(t/2.4),ph=(t/2.4)-k;if(ph<0.7){const hx=70+((k*97)%220),hy=130+((k*53)%110),rad=10+ph*46,cols=['#ffcf6a','#ff6a5a','#7fe0c8'],col=cols[k%3];
-    c.globalAlpha=0.55*(1-ph/0.7);c.fillStyle=col;for(let i=0;i<14;i++){const a=i/14*6.283;c.beginPath();c.arc(hx+Math.cos(a)*rad,hy+Math.sin(a)*rad+ph*ph*12,1.6,0,7);c.fill();}c.globalAlpha=1;}
   // roofs with upturned eaves and lit windows along the bottom
   const roof=(x0,x1,ry,col,win,seed)=>{c.fillStyle=col;c.beginPath();c.moveTo(x0-14,ry+12);c.quadraticCurveTo(x0+6,ry+14,x0+22,ry);c.lineTo(x1-22,ry);c.quadraticCurveTo(x1-6,ry+14,x1+14,ry+12);c.lineTo(x1+8,ry+22);c.lineTo(x0-8,ry+22);c.closePath();c.fill();
     c.beginPath();c.moveTo(x0+16,ry);c.quadraticCurveTo(x0+12,ry-10,x0+20,ry-12);c.lineTo(x1-20,ry-12);c.quadraticCurveTo(x1-12,ry-10,x1-16,ry);c.fill();   // ridge with curled ends
@@ -326,6 +323,26 @@ function night(c,W,H,t,roofY){
     if(win){let q=seed;for(let y=ry+40;y<H-16;y+=44)for(let x=x0+16;x<x1-20;x+=30){q=(q*16807)%2147483647;const on=q%10<6;
       c.fillStyle=on?'rgba(255,176,80,0.62)':'rgba(70,34,30,0.7)';c.fillRect(x,y,10,13);c.fillStyle=col;c.fillRect(x+4.5,y,1,13);c.fillRect(x,y+6,10,1);}}};
   roof(96,264,roofY-26,'#170c1c',false,1);roof(-60,150,roofY,'#100813',true,11);roof(214,420,roofY+14,'#100813',true,23);
+}
+// Filling the whole screen with a gradient on every frame is what a slow phone cannot keep up with (see VERIFICATION), so the
+// still part is painted once into an offscreen canvas, at the same size and transform as the screen, and copied from there.
+// Stars and fireworks never reach down to the roofs (stars stop at y 282, fireworks at 289, the highest roof ridge is at H-222
+// and H is at least 600), so drawing them after the roofs gives the same picture as drawing them before.
+// live=true paints straight onto the screen instead: used while level 3 shakes, when the picture is shifted by part of a pixel.
+let STILL=null;
+function night(c,W,H,t,roofY,live){
+  const m=!live&&c.getTransform&&c.getTransform(),cv=m&&c.canvas;
+  if(m&&cv&&cv.width){
+    const key=[cv.width,cv.height,m.a,m.d,m.e,m.f,W,H,roofY].join();
+    if(!STILL||STILL.key!==key){const o=STILL?STILL.cv:document.createElement('canvas');o.width=cv.width;o.height=cv.height;
+      const g=o.getContext('2d'),x0=Math.floor(m.e),y0=Math.floor(m.f);g.beginPath();g.rect(x0,y0,Math.ceil(m.e+W*m.a)-x0,Math.ceil(m.f+H*m.d)-y0);g.clip();   // clipped like the screen is (to whole pixels), so curved edges are smoothed the same way
+      g.setTransform(m.a,m.b,m.c,m.d,m.e,m.f);nightStill(g,W,H,roofY);STILL={key,cv:o};}
+    c.save();c.setTransform(1,0,0,1,0,0);c.drawImage(STILL.cv,0,0);c.restore();
+  }else nightStill(c,W,H,roofY);
+  for(const st of STARS){c.globalAlpha=0.35+0.3*Math.sin(t*1.7+st.p);c.fillStyle='#e9d9a6';c.fillRect(st.x,st.y,st.s,st.s);}c.globalAlpha=1;
+  // a far firework every few seconds, faint, so it stays scenery
+  const k=Math.floor(t/2.4),ph=(t/2.4)-k;if(ph<0.7){const hx=70+((k*97)%220),hy=130+((k*53)%110),rad=10+ph*46,cols=['#ffcf6a','#ff6a5a','#7fe0c8'],col=cols[k%3];
+    c.globalAlpha=0.55*(1-ph/0.7);c.fillStyle=col;for(let i=0;i<14;i++){const a=i/14*6.283;c.beginPath();c.arc(hx+Math.cos(a)*rad,hy+Math.sin(a)*rad+ph*ph*12,1.6,0,7);c.fill();}c.globalAlpha=1;}
 }
 // a red lantern's body centred at (x,y); rx, ry are its half width and half height
 function lampBody(c,x,y,rx,ry,t,ph,glow){
