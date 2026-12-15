@@ -15,9 +15,9 @@ export function saveSettings(s) { try { localStorage.setItem('qilou-rain', JSON.
 
 export function createUI(settings, quality) {
   const menu = $('#menu'), hud = $('#hud'), panel = $('.panel'), boot = $('#boot');
-  const el = { text: $('#o-text'), sub: $('#o-sub'), pips: $$('.obj .pips i'), hp: $('.hp'), hpBar: $('.hp .bar i'), num: $('#a-num'), tank: $('.ammo .bar i'), cans: $('.cans'), state: $('.ammo .state'), cross: $('.cross'), radio: $('.radio'), toast: $('.toast'), prompt: $('.prompt'), dmg: $('.dmg'), dir: $('.dir'), use: $('#b-use') };
+  const el = { text: $('#o-text'), sub: $('#o-sub'), pips: $$('.obj .pips i'), hp: $('.hp'), hpBar: $('.hp .bar i'), num: $('#a-num'), tank: $('.ammo .bar i'), cans: $('.cans'), state: $('.ammo .state'), cross: $('.cross'), tip: $('.cross .tip'), radio: $('.radio'), toast: $('.toast'), prompt: $('.prompt'), dmg: $('.dmg'), dir: $('.dir'), use: $('#b-use') };
   const marks = Object.fromEntries($$('.mark').map(m => [m.dataset.m, m]));
-  let act = () => {}, radioT = 0, toastT = 0, hitT = 0, dmgA = 0, dirA = 0, lastCans = -1, lastText = '', lastSub = '', backTo = 'title', screen = 'none';
+  let act = () => {}, radioT = 0, toastT = 0, hitT = 0, dmgA = 0, dirA = 0, lastCans = -1, lastText = '', lastSub = '', lastTip = '', backTo = 'title', screen = 'none';
   menu.addEventListener('click', e => { const b = e.target.closest('[data-act]'); if (b) act(b.dataset.act); });
   $$('.tab').forEach(t => t.addEventListener('click', () => tab(t.dataset.tab)));
   function tab(name) { $$('.tab').forEach(t => t.setAttribute('aria-selected', String(t.dataset.tab === name))); $$('[data-pane]').forEach(p => { p.hidden = p.dataset.pane !== name; }); }
@@ -59,19 +59,27 @@ export function createUI(settings, quality) {
       el.num.textContent = Math.round(p.tank); el.num.classList.toggle('low', p.tank < 20);
       el.tank.style.transform = `scaleX(${p.tank / P.tank})`;
       if (p.cans !== lastCans) { lastCans = p.cans; el.cans.innerHTML = '<i></i>'.repeat(p.cans); }
-      el.cross.classList.toggle('on', !!p.aimOn);
+      // 准星说实话：够得着才变大变黄；带壳的正面另一种颜色；超出射程写「够不着」
+      const armor = !!p.aimOn && !!p.aimArmor, tip = p.aimFar ? '够不着' : armor ? '正面喷不动' : '';
+      el.cross.classList.toggle('on', !!p.aimOn && !armor); el.cross.classList.toggle('armor', armor); el.cross.classList.toggle('far', !!p.aimFar);
+      if (tip !== lastTip) { lastTip = tip; el.tip.textContent = tip; }
       el.state.textContent = p.reloadT > 0 ? '换罐中' : p.tank <= 0 ? (p.cans > 0 ? (touch ? '点「换罐」' : '按 R 换罐') : '没药了 · 用凉拖') : '';
       // 目标标记：投到屏幕上，出了画面就贴边
       const targets = ended ? [] : sim.drains.filter(d => !d.sealed).map(d => [d.id, d.x, d.z]);
       if (!ended && sim.extractOpen) targets.push(['X', EXTRACT.x, EXTRACT.z]);
       for (const k in marks) marks[k].hidden = true;
+      targets.sort((a, b) => (b[0] === obj.id) - (a[0] === obj.id)); // 当前目标先放，它的位置最准
+      const placed = [];
       for (const [id, x, z] of targets) {
         const m = marks[id]; m.hidden = false;
         _v.set(x, 1.6, z).project(camera);
         let sx = (_v.x * 0.5 + 0.5) * w, sy = (-_v.y * 0.5 + 0.5) * h;
         const behind = _v.z > 1;
         if (behind) { sx = w - sx; sy = h * 0.9; }
-        const pad = 34, cx = Math.min(w - pad, Math.max(pad, sx)), cy = Math.min(h - 150, Math.max(64, sy));
+        const pad = 34; let cx = Math.min(w - pad, Math.max(pad, sx)), cy = Math.min(h - 150, Math.max(64, sy));
+        if (Math.abs(cx - w / 2) < 56 && cy > h / 2 - 52 && cy < h / 2 + 60) cy = Math.max(64, h / 2 - 78); // 不压准星和它下面的提示字
+        for (let k = 0; k < 2; k++) for (const q of placed) if (Math.abs(cx - q[0]) < 32 && Math.abs(cy - q[1]) < 42) cx = Math.min(w - pad, Math.max(pad, q[0] + (cx >= q[0] ? 36 : -36))); // 标记之间不互相压
+        placed.push([cx, cy]);
         m.style.transform = `translate(${cx - 13}px, ${cy - 13}px)`;
         m.lastElementChild.textContent = Math.round(Math.hypot(x - p.x, z - p.z)) + '米';
         m.classList.toggle('dimmed', id !== obj.id && id !== 'X');
@@ -90,6 +98,6 @@ export function createUI(settings, quality) {
       dmgA = Math.max(0, dmgA - dt * 1.6); dirA = Math.max(0, dirA - dt * 1.1);
       el.dmg.style.opacity = Math.max(dmgA, low).toFixed(2); el.dir.style.opacity = dirA.toFixed(2);
     },
-    reset() { lastCans = -1; lastText = ''; lastSub = 'x'; el.radio.classList.remove('on'); el.toast.classList.remove('on'); dmgA = dirA = 0; },
+    reset() { lastCans = -1; lastText = ''; lastSub = 'x'; lastTip = ''; el.tip.textContent = ''; el.cross.classList.remove('on', 'armor', 'far', 'hit', 'kill'); el.radio.classList.remove('on'); el.toast.classList.remove('on'); dmgA = dirA = 0; },
   };
 }

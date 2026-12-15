@@ -5,7 +5,7 @@ import { DRAINS, CRATES, EXTRACT, rng } from './core.js';
 export function createFx(scene, quality) {
   const N = quality.particles, r = rng(77);
   const pos = new Float32Array(N * 3), col = new Float32Array(N * 4), size = new Float32Array(N);
-  const vel = new Float32Array(N * 3), life = new Float32Array(N), max = new Float32Array(N), s0 = new Float32Array(N), s1 = new Float32Array(N), drag = new Float32Array(N), grav = new Float32Array(N), base = new Float32Array(N * 4);
+  const vel = new Float32Array(N * 3), life = new Float32Array(N), max = new Float32Array(N), s0 = new Float32Array(N), s1 = new Float32Array(N), drag = new Float32Array(N), grav = new Float32Array(N), fade = new Uint8Array(N), base = new Float32Array(N * 4);
   const g = new THREE.BufferGeometry();
   g.setAttribute('position', new THREE.BufferAttribute(pos, 3).setUsage(THREE.DynamicDrawUsage));
   g.setAttribute('aCol', new THREE.BufferAttribute(col, 4).setUsage(THREE.DynamicDrawUsage));
@@ -17,18 +17,22 @@ export function createFx(scene, quality) {
   });
   const points = new THREE.Points(g, mat); points.frustumCulled = false; points.layers.set(1); scene.add(points);
   let cursor = 0;
-  function emit(x, y, z, vx, vy, vz, lf, a, b, R, G, Bc, A, dr = 2, gr = 0) {
+  // early 为 1 的粒子从一出生就开始变淡（喷雾用：飞到目标时已经很薄）；其余的最后四成寿命才淡出
+  function emit(x, y, z, vx, vy, vz, lf, a, b, R, G, Bc, A, dr = 2, gr = 0, early = 0) {
     const i = cursor; cursor = (cursor + 1) % N;
     pos[i * 3] = x; pos[i * 3 + 1] = y; pos[i * 3 + 2] = z; vel[i * 3] = vx; vel[i * 3 + 1] = vy; vel[i * 3 + 2] = vz;
-    life[i] = lf; max[i] = lf; s0[i] = a; s1[i] = b; drag[i] = dr; grav[i] = gr;
+    life[i] = lf; max[i] = lf; s0[i] = a; s1[i] = b; drag[i] = dr; grav[i] = gr; fade[i] = early;
     base[i * 4] = R; base[i * 4 + 1] = G; base[i * 4 + 2] = Bc; base[i * 4 + 3] = A;
   }
   const jit = k => (r() - 0.5) * 2 * k;
-  function spray(o, d, vx, vz) {
-    for (let k = 0; k < 5; k++) {
-      const sp = 20 + r() * 6, t = r() * 0.03;
-      emit(o.x + d.x * t * sp, o.y + d.y * t * sp, o.z + d.z * t * sp, d.x * sp + jit(1.7) + vx, d.y * sp + jit(1.7), d.z * sp + jit(1.7) + vz, 0.4 + r() * 0.22, 0.04, 0.5 + r() * 0.3, 0.86, 0.96, 0.9, 0.2, 3.2, -1.5);
+  // reach 是枪口到目标的距离：初速按它算，雾粒飞到目标正好散尽，不在半路堆成一团把虫盖住
+  function spray(o, d, vx, vz, reach = 9) {
+    for (let k = 0; k < 4; k++) {
+      const lf = 0.4 + r() * 0.22, sp = reach * 3.2 / (1 - Math.exp(-3.2 * lf)) * (0.92 + r() * 0.16), t = r() * 0.02;
+      emit(o.x + d.x * t * sp, o.y + d.y * t * sp, o.z + d.z * t * sp, d.x * sp + jit(1.4) + vx, d.y * sp + jit(1.4), d.z * sp + jit(1.4) + vz, lf, 0.04, 0.3 + r() * 0.22, 0.86, 0.96, 0.9, 0.2, 3.2, -1.5, 1);
     }
+    // 枪口一小股慢雾：只飞一米多，停在画面右下，手上有「在喷」的感觉又不挡准星
+    emit(o.x, o.y, o.z, d.x * 9 + jit(0.8) + vx, d.y * 9 + jit(0.8), d.z * 9 + jit(0.8) + vz, 0.16 + r() * 0.08, 0.03, 0.14 + r() * 0.06, 0.86, 0.96, 0.9, 0.16, 3.2, -1);
   }
   function burst(x, y, z, kind, n = 26) {
     for (let k = 0; k < n; k++) {
@@ -47,7 +51,7 @@ export function createFx(scene, quality) {
       pos[i * 3] += vel[i * 3] * dt; pos[i * 3 + 1] += vel[i * 3 + 1] * dt; pos[i * 3 + 2] += vel[i * 3 + 2] * dt;
       if (pos[i * 3 + 1] < 0.02) { pos[i * 3 + 1] = 0.02; vel[i * 3 + 1] = 0; vel[i * 3] *= 0.5; vel[i * 3 + 2] *= 0.5; }
       size[i] = s0[i] + (s1[i] - s0[i]) * (1 - k);
-      col[i * 4] = base[i * 4]; col[i * 4 + 1] = base[i * 4 + 1]; col[i * 4 + 2] = base[i * 4 + 2]; col[i * 4 + 3] = base[i * 4 + 3] * Math.min(1, k * 2.2);
+      col[i * 4] = base[i * 4]; col[i * 4 + 1] = base[i * 4 + 1]; col[i * 4 + 2] = base[i * 4 + 2]; col[i * 4 + 3] = base[i * 4 + 3] * (fade[i] ? k * k : Math.min(1, k * 2.2));
     }
     g.attributes.position.needsUpdate = true; g.attributes.aCol.needsUpdate = true; g.attributes.aSize.needsUpdate = true;
   }

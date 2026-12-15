@@ -126,6 +126,32 @@ test('封盖：按住 4.6 秒盖上；被咬会打断并倒退；盖上后回血
   assert.ok(d.sealed && sim.stage === 1 && sim.player.cans === cans + 1, '盖上后进下一阶段并加一罐');
 });
 
+test('准星说实话：超出射程写「够不着」，带壳的正面写「喷不动」，对准的那只的位置交给画面去画雾柱', async () => {
+  const C = await load();
+  const mk = (type, dx, dz) => { const sim = C.createSim(4, { god: true }); sim.spawnT = 1e9; sim.waveLeft = 0; sim.player.x = 0; sim.player.z = -50; const e = C.spawnAt(sim, type, dx, -50 + dz); e.x = dx; e.z = -50 + dz; e.state = 'stun'; e.t = -99; return { sim, e, p: sim.player }; };
+  const aim = (dist, h = 0.35) => ({ yaw: Math.PI, pitch: Math.atan2(h - C.P.eye, dist) });
+  // 13 米射程外、19 米以内：不掉血、不亮「对准了」，但要说够不着
+  { const { sim, e, p } = mk('runner', 0, 15.3); for (let i = 0; i < 30; i++) C.stepSim(sim, 1 / 60, { ...aim(15.3), fire: true });
+    assert.ok(!p.aimOn && e.hp === C.TYPES.runner.hp, '15 米喷不到');
+    assert.strictEqual(p.aimFar, true, '15 米对准了却够不着，准星要提示'); }
+  { const { sim, p } = mk('runner', 0, 26); C.stepSim(sim, 1 / 60, aim(26)); assert.ok(!p.aimOn && !p.aimFar, '26 米太远，不提示'); }
+  { const { sim, p } = mk('runner', 0, 12); C.stepSim(sim, 1 / 60, aim(12)); assert.ok(p.aimOn && !p.aimFar, '12 米够得着，不该写够不着'); }
+  { const { sim, p } = mk('runner', 5, 15); C.stepSim(sim, 1 / 60, aim(15.8)); assert.ok(!p.aimFar, '偏了十几度的远处虫不提示'); }
+  // 偏 4 度也喷中时，目标位置是那只虫，不是准星正前方
+  { const a = 4 * Math.PI / 180, { sim, e, p } = mk('runner', Math.sin(a) * 10, Math.cos(a) * 10); C.stepSim(sim, 1 / 60, { ...aim(10), fire: true });
+    assert.ok(p.aimOn, '偏 4 度应喷中');
+    assert.ok(Math.hypot(p.aimX - e.x, p.aimZ - e.z) < 0.01 && Math.abs(p.aimY - 0.35) < 0.01, `雾柱目标应是虫的位置 (${e.x.toFixed(2)}, ${e.z.toFixed(2)})，实际 (${p.aimX}, ${p.aimZ})`);
+    assert.ok(Math.abs(p.aimX) > 0.5, '样本里目标确实偏离了准星正前方'); }
+  // 带壳的：正面只吃三成，准星不能照样说「对准了」
+  { const { sim, e, p } = mk('charger', 0, 8); e.state = 'chase'; e.yaw = Math.atan2(-(p.x - e.x), -(p.z - e.z)); const hp = e.hp;
+    C.stepSim(sim, 1 / 60, { ...aim(8, 0.7), fire: true });
+    assert.ok(p.aimOn && p.aimArmor === true, '带壳的正对着你，准星要标「喷不动」');
+    assert.ok(hp - e.hp < C.P.dps / 60 * 0.4, '样本里正面确实只吃了三成'); }
+  { const { sim, e, p } = mk('charger', 0, 8); e.state = 'stun'; C.stepSim(sim, 1 / 60, aim(8, 0.7)); assert.ok(p.aimOn && !p.aimArmor, '翻了肚就不算带壳'); }
+  { const { sim, e, p } = mk('charger', 0, 8); e.state = 'chase'; e.yaw = Math.atan2(-(p.x - e.x), -(p.z - e.z)) + Math.PI; C.stepSim(sim, 1 / 60, aim(8, 0.7)); assert.ok(p.aimOn && !p.aimArmor, '背对着你的喷得动'); }
+  { const { sim, p } = mk('runner', 0, 8); C.stepSim(sim, 1 / 60, aim(8)); assert.ok(p.aimOn && !p.aimArmor, '爬的不算带壳'); }
+});
+
 test('不会弹尽粮绝：药全空时凉拖照样拍得死，补给箱 30 秒内会再有', async () => {
   const C = await load();
   const sim = C.createSim(4, { god: true }); sim.spawnT = 1e9; sim.waveLeft = 0; sim.player.tank = 0; sim.player.cans = 0;

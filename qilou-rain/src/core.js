@@ -155,7 +155,7 @@ export const P = {
   r: 0.36, eye: 1.62, walk: 4.3, sprint: 6.6, accel: 14, jump: 5.2, grav: 15,
   hp: 100, regenDelay: 4.5, regen: 7,
   tank: 100, drain: 10.5, cans: 3, maxCans: 6, reload: 1.4,
-  range: 13, cone: 0.1, coneNear: 0.07, dps: 78,
+  range: 13, farHint: 6, cone: 0.1, coneNear: 0.07, dps: 78,
   slapCd: 0.62, slapAt: 0.13, slapRange: 2.5, slapArc: 1.05, slapDmg: 75,
   sealTime: 4.6, sealR: 2.3, pickR: 1.3, sealLock: 0.9, sealLoss: 0.3, guardR: 19,
 };
@@ -221,15 +221,18 @@ function hurt(sim, dmg, fromX, fromZ, kind, id) {
   if (p.hp <= 30 && sim.t - sim.lowSaid > 25) { sim.lowSaid = sim.t; ev(sim, 'radio', { key: 'low' }); }
   if (p.hp <= 0) { p.hp = 0; sim.state = 'dead'; ev(sim, 'dead', {}); }
 }
+// 带壳的正对着玩家时壳挡住大半喷雾；翻了肚不算
+function armored(e, p) {
+  if (e.type !== 'charger' || e.state === 'stun') return false;
+  const fx = -Math.sin(e.yaw), fz = -Math.cos(e.yaw), dx = p.x - e.x, dz = p.z - e.z, l = Math.hypot(dx, dz) || 1;
+  return (fx * dx + fz * dz) / l > 0.35;
+}
 function damage(sim, e, dmg, how) {
   if (e.dead || e.state === 'emerge' && e.t < 0.25) return 0;
   const p = sim.player;
   if (e.type === 'charger') {
     if (e.state === 'stun') dmg *= 2;
-    else {
-      const fx = -Math.sin(e.yaw), fz = -Math.cos(e.yaw), dx = p.x - e.x, dz = p.z - e.z, l = Math.hypot(dx, dz) || 1;
-      if ((fx * dx + fz * dz) / l > 0.35) dmg *= 0.3;
-    }
+    else if (armored(e, p)) dmg *= 0.3;
   }
   e.hp -= dmg; e.hitT = 0;
   if (e.hp <= 0) {
@@ -417,26 +420,29 @@ export function stepSim(sim, dt, input = {}) {
   const eyeY = p.y + P.eye, cp = Math.cos(p.pitch), ax = fx * cp, ay = Math.sin(p.pitch), az = fz * cp;
   p.firing = !!input.fire && p.tank > 0 && p.reloadT <= 0 && p.slapT > 0.3;
   if (input.fire && p.tank <= 0 && p.cans <= 0 && sim.t - sim.emptySaid > 20) { sim.emptySaid = sim.t; ev(sim, 'radio', { key: 'empty' }); }
-  p.aimOn = false; p.aimDist = 9;
+  // aimOn 对准了且够得着；aimFar 对准了但超出射程；aimArmor 对准的是带壳的正面；aimX/Y/Z 是对准的那只的位置，画面拿去画雾柱
+  p.aimOn = false; p.aimFar = false; p.aimArmor = false; p.aimDist = 9;
   {
     if (p.firing) { p.tank = Math.max(0, p.tank - P.drain * dt); sim.stats.sprayT += dt; }
-    let any = false;
+    let any = false, far = false;
     for (const e of sim.enemies) {
       if (e.dead) continue;
       const T = TYPES[e.type], cy = e.y + (e.type === 'charger' ? 0.7 : 0.35);
       const vx = e.x - p.x, vy = cy - eyeY, vz = e.z - p.z, d = Math.hypot(vx, vy, vz);
-      if (d > P.range + T.r) continue;
+      if (d > P.range + P.farHint + T.r) continue;
       const dot = (vx * ax + vy * ay + vz * az) / d;
       if (dot <= 0) continue;
       const ang = Math.acos(Math.min(1, dot));
       if (ang > P.cone + P.coneNear * Math.max(0, 1 - d / 5) + Math.atan2(T.r, d)) continue;
       if (!los(p.x, p.z, e.x, e.z)) continue;
-      if (!p.aimOn || d < p.aimDist) p.aimDist = d;
+      if (d > P.range + T.r) { far = true; continue; }
+      if (!p.aimOn || d < p.aimDist) { p.aimDist = d; p.aimX = e.x; p.aimY = cy; p.aimZ = e.z; p.aimArmor = armored(e, p); }
       p.aimOn = true;
       if (!p.firing) continue;
       const got = damage(sim, e, P.dps * dt * (1 - 0.45 * Math.min(1, d / P.range)), 'spray');
       if (got > 0) { any = true; if (e.type === 'runner') e.slow = 0.3; }
     }
+    p.aimFar = far && !p.aimOn;
     if (any) sim.stats.hitT += dt;
     if (p.firing && p.tank <= 0) ev(sim, 'empty', {});
   }

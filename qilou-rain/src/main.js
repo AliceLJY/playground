@@ -38,7 +38,7 @@ const shared = { uT: { value: 0 }, uRefl: { value: blank }, uRes: { value: new T
 const look = { yaw: C.START.yaw, pitch: 0, dx: 0, dy: 0 };
 const keys = new Set(), inp = { fire: false, slap: false, use: false, reload: false, jump: false, mx: 0, mz: 0, tFire: false, tUse: false };
 let trauma = 0, acc = 0, time = 0, last = 0, tickT = 0, emptyT = 0, lastHit = 0, locked = false, everLocked = false, dragging = false;
-const _dir = new THREE.Vector3(), _tmp = new THREE.Vector3();
+const _dir = new THREE.Vector3(), _tmp = new THREE.Vector3(), sprayAim = new THREE.Vector3();
 
 function boot() {
   ui.boot('正在下雨', 0.15);
@@ -297,7 +297,12 @@ function draw(dt) {
   roaches.update(sim, app.frozen || app.mode === 'paused' ? 0 : dt, time);
   const tip = gun.update(p, dt, time, look, app.mode === 'title' ? 'title' : 'play');
   look.dx *= Math.max(0, 1 - dt * 12); look.dy *= Math.max(0, 1 - dt * 12);
-  if (p.firing && app.mode === 'play') { camera.getWorldDirection(_dir); _tmp.copy(camera.position).addScaledVector(_dir, Math.max(2.5, p.aimDist || 9)).sub(tip).normalize(); fx.spray(tip, _tmp, p.vx, p.vz); }
+  if (p.firing && app.mode === 'play') {
+    // 雾柱朝被喷到的那只收拢；没对准任何一只、或者贴得太近，就朝准星正前方
+    if (p.aimOn && p.aimDist >= 2.5) _tmp.set(p.aimX, p.aimY, p.aimZ); else { camera.getWorldDirection(_dir); _tmp.copy(camera.position).addScaledVector(_dir, Math.max(2.5, p.aimDist || 9)); }
+    sprayAim.copy(_tmp); app.sprayAim = sprayAim;
+    const reach = Math.max(2, _tmp.distanceTo(tip)); _tmp.sub(tip).normalize(); fx.spray(tip, _tmp, p.vx, p.vz, reach);
+  } else app.sprayAim = null;
   fx.update(sim, app.mode === 'paused' ? 0 : dt, time);
   rain.update(time, camera.position);
   flash.visible = app.mode !== 'title';
@@ -321,7 +326,7 @@ window.__qilou = {
   view: gotoView, start, setAuto, pause, resume,
   freeze(b) { app.frozen = !!b; },
   shot(x, y, z, yaw, pitch) { app.mode = 'play'; app.frozen = true; ui.show('none'); app.sim.player.x = x; app.sim.player.y = y - C.P.eye; app.sim.player.z = z; look.yaw = yaw; look.pitch = pitch; },
-  info() { return { gpu: gpuName(renderer), quality: { ...quality }, dpr: renderer.getPixelRatio(), fps: Math.round(app.fps), calls: app.frame.calls, tris: app.frame.tris, mode: app.mode, view: app.view, errors: window.__errors.slice(), touch: touchMode, worldTris: world.tris, bakedLights: world.lights }; },
+  info() { return { gpu: gpuName(renderer), quality: { ...quality }, dpr: renderer.getPixelRatio(), fps: Math.round(app.fps), calls: app.frame.calls, tris: app.frame.tris, mode: app.mode, view: app.view, errors: window.__errors.slice(), touch: touchMode, worldTris: world.tris, bakedLights: world.lights, sprayAim: app.sprayAim ? { x: app.sprayAim.x, y: app.sprayAim.y, z: app.sprayAim.z } : null }; },
 };
 window.__PLAYTEST__ = {
   get ready() { return app.ready; },

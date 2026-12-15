@@ -66,6 +66,43 @@ const check = (name, ok, detail = '') => { results.push({ name, ok: !!ok, detail
   check('顶着铺面墙走不进去', (await snap(page)).x < 9, 'x=' + (await snap(page)).x);
   await page.context().close();
 
+  // ---- 准星、雾柱、目标标记（2026-12-15 代试玩修理单；每条都在改之前的线上版本上红过）----
+  page = await open('?seed=7&q=high', { width: 1440, height: 810 });
+  await page.click('[data-act="start"]'); await page.waitForFunction(() => window.__PLAYTEST__.snapshot().mode === 'play', null, { polling: 50, timeout: 5000 }); await page.waitForTimeout(500);
+  const marksOk = p => p.evaluate(() => { const R = e => e.getBoundingClientRect(), o = (a, b) => !(a.right <= b.left || b.right <= a.left || a.bottom <= b.top || b.bottom <= a.top); const ms = [...document.querySelectorAll('.mark')].filter(m => !m.hidden).map(R), c = R(document.querySelector('.cross')); return { n: ms.length, cross: ms.some(m => o(m, c)), pair: ms.some((a, i) => ms.some((b, j) => i < j && o(a, b))) }; });
+  let mk = await marksOk(page);
+  check('开局三个目标标记不压准星、不互相压', mk.n === 3 && !mk.cross && !mk.pair, JSON.stringify(mk));
+  // 清场后在正前方摆一只：type 种类，dist 米，deg 偏离准星的角度
+  const place = (type, dist, deg) => page.evaluate(([type, dist, deg]) => { const q = window.__qilou, s = q.sim, C = q.core; s.spawnT = 1e9; s.waveLeft = 0; for (const e of s.enemies) { e.dead = true; e.deadT = 99; } s.drops.length = 0; Object.assign(s.player, { x: 0, z: -50, hp: 100, tank: 100, cans: 3 }); const a = deg * Math.PI / 180, e = C.spawnAt(s, type, 0, 0); e.x = Math.sin(a) * dist; e.z = -50 + Math.cos(a) * dist; e.state = type === 'charger' ? 'chase' : 'stun'; e.t = -99; if (type === 'charger') e.yaw = Math.atan2(e.x, 50 + e.z); q.look.yaw = Math.PI; q.look.pitch = Math.atan2((type === 'charger' ? 0.7 : 0.35) - C.P.eye, dist); }, [type, dist, deg]);
+  const cross = () => page.evaluate(() => { const c = document.querySelector('.cross'), m = getComputedStyle(c, '::after').transform, p = window.__qilou.sim.player, e = window.__qilou.sim.enemies.find(e => !e.dead); return { cls: c.className, tip: c.textContent, scale: m === 'none' ? 1 : +m.slice(7).split(',')[0], aimOn: p.aimOn, aim: window.__qilou.info().sprayAim, bug: e && { x: e.x, z: e.z } }; });
+  // 截图里一块区域的亮度：mean 是平均亮度，sd 是起伏（一团白雾糊住时起伏很小，看得见虫的轮廓时起伏大）
+  const lum = async box => { const buf = await page.screenshot({ clip: box }); return page.evaluate(async b64 => { const img = new Image(); img.src = 'data:image/png;base64,' + b64; await img.decode(); const c = document.createElement('canvas'); c.width = img.width; c.height = img.height; const g = c.getContext('2d'); g.drawImage(img, 0, 0); const d = g.getImageData(0, 0, c.width, c.height).data; let sum = 0, sq = 0; for (let i = 0; i < d.length; i += 4) { const l = 0.2126 * d[i] + 0.7152 * d[i + 1] + 0.0722 * d[i + 2]; sum += l; sq += l * l; } const N = d.length / 4, m = sum / N; return { mean: m, sd: Math.sqrt(sq / N - m * m) }; }, buf.toString('base64')); };
+  await place('runner', 10, 0); await page.waitForTimeout(900);
+  let c0 = await cross();
+  check('对准了没按喷：准星变黄并且放大', /\bon\b/.test(c0.cls) && c0.scale >= 1.15 && c0.tip === '', JSON.stringify({ cls: c0.cls, scale: c0.scale }));
+  // 虫在屏幕正中，按镜头视角 72 度换算它占的框；量之前把读数层藏起来，免得把准星算成雾
+  const F = 405 / Math.tan(36 * Math.PI / 180), hw = Math.round(F * 0.7 / 10), hh = Math.round(F * 0.32 / 10), box = { x: 720 - hw, y: 405 - hh, width: hw * 2, height: hh * 2 }, wide = { x: 720 - hw * 3, y: 405 - hh * 3, width: hw * 6, height: hh * 6 };
+  await page.evaluate(() => { document.getElementById('hud').style.visibility = 'hidden'; });
+  const idleBox = await lum(box), idleWide = await lum(wide);
+  await page.keyboard.down('j'); await page.waitForTimeout(700);
+  const fireBox = await lum(box), fireWide = await lum(wide);
+  await page.screenshot({ path: path.join(out, 'spray-10m.png') });
+  await page.keyboard.up('j'); await page.evaluate(() => { document.getElementById('hud').style.visibility = ''; });
+  check('样本有效：没喷的时候虫所在的框是暗的、看得出轮廓', idleBox.mean < 130 && idleBox.sd > 18, `亮度 ${idleBox.mean.toFixed(0)} 起伏 ${idleBox.sd.toFixed(1)}`);
+  check('10 米正对着喷：雾不把虫糊成一团白（框里亮度起伏 18 以上；12-15 改之前是 4 到 8，改之后 26 到 48）', fireBox.sd >= 18, `亮度 ${fireBox.mean.toFixed(0)} 起伏 ${fireBox.sd.toFixed(1)}`);
+  check('喷的时候看得见雾（虫周围一圈平均亮度升 10 以上）', fireWide.mean - idleWide.mean > 10, `${idleWide.mean.toFixed(1)} → ${fireWide.mean.toFixed(1)}`);
+  await page.waitForTimeout(700); await place('runner', 10, 5); await page.waitForTimeout(100);
+  await page.keyboard.down('j'); await page.waitForTimeout(150); c0 = await cross(); await page.keyboard.up('j');
+  check('偏 5 度喷中时雾柱朝那只虫去，不是朝准星正前方', c0.aimOn && c0.aim && c0.bug && Math.hypot(c0.aim.x - c0.bug.x, c0.aim.z - c0.bug.z) < 0.3 && Math.abs(c0.bug.x) > 0.5, JSON.stringify({ aim: c0.aim, bug: c0.bug }));
+  await page.waitForTimeout(700); await place('runner', 15.5, 0); await page.waitForTimeout(300); c0 = await cross();
+  check('15 米对准了：准星不变黄，下面写「够不着」', /\bfar\b/.test(c0.cls) && !/\bon\b/.test(c0.cls) && c0.tip === '够不着', JSON.stringify({ cls: c0.cls, tip: c0.tip }));
+  await page.screenshot({ path: path.join(out, 'cross-far.png'), clip: { x: 520, y: 305, width: 400, height: 200 } });
+  await place('charger', 8, 0); await page.waitForTimeout(300); c0 = await cross();
+  check('带壳的正对着：准星换成钢蓝色，写「正面喷不动」', /\barmor\b/.test(c0.cls) && !/\bon\b/.test(c0.cls) && c0.tip === '正面喷不动', JSON.stringify({ cls: c0.cls, tip: c0.tip }));
+  await page.screenshot({ path: path.join(out, 'cross-armor.png'), clip: { x: 520, y: 305, width: 400, height: 200 } });
+  check('这一段零报错', page.errs.length === 0, page.errs.slice(0, 3).join(' | '));
+  await page.context().close();
+
   // ---- 固定机位：请求的状态必须真的进到了 ----
   for (const v of ['signs', 'nest', 'bite', 'flyer', 'charger', 'stun', 'alley', 'pier', 'ferry', 'won']) {
     page = await open('?view=' + v, { width: 1440, height: 810 });
@@ -105,6 +142,8 @@ const check = (name, ok, detail = '') => { results.push({ name, ok: !!ok, detail
       await page.screenshot({ path: path.join(out, `phone-title-${w}.png`) });
       await page.tap('[data-act="start"]'); await page.waitForTimeout(400);
       const m0 = await snap(page);
+      mk = await marksOk(page);
+      check(`${w}×${h} 开局目标标记不压准星、不互相压`, mk.n === 3 && !mk.cross && !mk.pair, JSON.stringify(mk));
       const cdp = await page.context().newCDPSession(page), T = (type, pts) => cdp.send('Input.dispatchTouchEvent', { type, touchPoints: pts });
       const lx = w * 0.2, ly = h * 0.6;
       await T('touchStart', [{ x: lx, y: ly, id: 1 }]); await T('touchMove', [{ x: lx, y: ly - 60, id: 1 }]); await page.waitForTimeout(1500);

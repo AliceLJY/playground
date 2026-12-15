@@ -9,7 +9,7 @@
 :root {
   color-scheme: dark;
   --ink: #090b10; --bone: #f1eadb; --dim: rgba(241, 234, 219, .66); --faint: rgba(241, 234, 219, .22);
-  --hot: #ff4fc8; --teal: #27e0d0; --amber: #ffb020; --alarm: #ff4530; --green: #6dff7e;
+  --hot: #ff4fc8; --teal: #27e0d0; --amber: #ffb020; --alarm: #ff4530; --green: #6dff7e; --steel: #8fb8ff;
   --plate: rgba(9, 11, 16, .62);
   --f: "PingFang SC", "Microsoft YaHei", "Noto Sans CJK SC", system-ui, sans-serif;
   --sat: env(safe-area-inset-top, 0px); --sab: env(safe-area-inset-bottom, 0px);
@@ -56,10 +56,15 @@ button { font: inherit; color: inherit; }
 .cross::before, .cross::after { content: ""; position: absolute; background: var(--bone); opacity: .85; box-shadow: 0 0 3px #000; }
 .cross::before { left: 20px; top: 20px; width: 4px; height: 4px; border-radius: 50%; }
 .cross::after { inset: 0; background: none; border: 1.5px solid rgba(241, 234, 219, .5); border-radius: 50%; }
-.cross.on::after { border-color: var(--amber); border-width: 2.5px; box-shadow: 0 0 10px rgba(255, 176, 32, .7); }
+.cross.on::after { border-color: var(--amber); border-width: 2.5px; box-shadow: 0 0 10px rgba(255, 176, 32, .7); transform: scale(1.2); }
 .cross.on::before { background: var(--amber); }
-.cross.hit::after { border-color: var(--green); border-width: 3px; transform: scale(1.15); }
+.cross.hit::after { border-color: var(--green); border-width: 3px; transform: scale(1.3); }
+.cross.armor::after { border-color: var(--steel); border-width: 2.5px; box-shadow: 0 0 10px rgba(143, 184, 255, .6); transform: scale(1.2); }
+.cross.armor::before { background: var(--steel); }
+.cross.far::after { border-style: dashed; border-color: rgba(241, 234, 219, .8); }
 .cross.kill::after { border-color: var(--hot); transform: scale(1.6); border-width: 3px; }
+.cross .tip { position: absolute; left: 50%; top: calc(100% + 5px); transform: translateX(-50%); white-space: nowrap; font-size: 12px; font-weight: 700; letter-spacing: .16em; color: var(--bone); }
+.cross.armor .tip { color: var(--steel); }
 .mark { position: absolute; left: 0; top: 0; display: grid; justify-items: center; gap: 1px; font-size: 11px; color: var(--green); will-change: transform; }
 .mark i { width: 22px; height: 22px; border: 2px solid currentColor; transform: rotate(45deg); display: grid; place-items: center; background: rgba(0, 0, 0, .35); }
 .mark i span { transform: rotate(-45deg); font-style: normal; font-weight: 800; font-size: 12px; }
@@ -200,7 +205,7 @@ dl.stats dd { margin: 2px 0 0; font-size: 24px; font-weight: 800; font-variant-n
     <div class="mark" data-m="B"><i><span>乙</span></i><em></em></div>
     <div class="mark" data-m="C"><i><span>丙</span></i><em></em></div>
     <div class="mark exit" data-m="X"><i><span>渡</span></i><em></em></div>
-    <div class="cross"></div>
+    <div class="cross"><span class="tip"></span></div>
     <div class="radio"><b></b><span></span></div>
     <div class="toast"></div>
     <div class="prompt" hidden><span></span><div class="pb"><i></i></div></div>
@@ -253,7 +258,7 @@ dl.stats dd { margin: 2px 0 0; font-size: 24px; font-weight: 800; font-variant-n
           <h3>三种蟑螂</h3>
           <p>爬的：一顿一顿地冲过来，抬起前身就是要咬了，这时拍它或者退开。<br>飞的：先停在半空、眼睛变红，然后直线俯冲，横着走一步就躲开了。<br>带壳的：正面喷不动。它会蓄力直冲，让它撞上柱子翻了肚，再打。</p>
           <h3>手里两样东西</h3>
-          <p>喷雾打远处，药罐会空，红箱子里有新的。凉拖不用药，贴脸时最好使。</p>
+          <p>喷雾打远处，够得着十三米左右；对准了准星会变大变黄，再远准星下面写「够不着」，等它近一点。药罐会空，红箱子里有新的。凉拖不用药，贴脸时最好使。</p>
           <h3>电脑</h3>
           <p>左手只管走：<kbd>W A S D</kbd>走<kbd>Shift</kbd>跑<kbd>空格</kbd>跳。<br>右手管打：<kbd>鼠标</kbd>看<kbd>左键</kbd>喷<kbd>右键</kbd>拍。<br>没有鼠标或用触控板：<kbd>J</kbd>按住喷<kbd>K</kbd>拍<kbd>方向键</kbd>转头。<br><kbd>E</kbd>或<kbd>L</kbd>按住封盖<kbd>R</kbd>换罐（喷空了会自己换）<kbd>Esc</kbd>暂停。</p>
           <h3>手机</h3>
