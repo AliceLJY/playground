@@ -1,0 +1,514 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1,maximum-scale=1,user-scalable=no">
+<title>年兽三关</title>
+<meta name="description" content="春节打年兽，三关连着玩：跟着锣鼓点去点、往上甩红纸打年兽、拖着火把躲爪子。锣鼓用代码现场合成，每关三十多秒。">
+<style>
+html,body{margin:0;height:100%;background:#15110f;color:#eee;overflow:hidden;overscroll-behavior:none;touch-action:none;-webkit-user-select:none;user-select:none;-webkit-touch-callout:none;-webkit-tap-highlight-color:transparent;font-family:-apple-system,"PingFang SC","Noto Sans SC",sans-serif}
+#tip{position:fixed;top:0;left:0;right:0;padding:min(6px,1.2vh) 4px;font-size:min(13px,3.34vw);line-height:1.3;text-align:center;white-space:nowrap;overflow:hidden;text-overflow:ellipsis;color:#d8cfc8;background:#000b;z-index:2;pointer-events:none}
+canvas{position:fixed;left:0;top:0;width:100%;height:100%;display:block;touch-action:none}
+#over{position:fixed;inset:0;display:none;flex-direction:column;align-items:center;justify-content:center;gap:14px;background:#000d;z-index:3;touch-action:none;font-size:18px}
+#over b{font-weight:700}#tot{font-size:64px;font-weight:700;margin:6px 0 14px}
+#again{font-size:26px;padding:18px 56px;border:0;border-radius:14px;background:#c8282a;color:#fff;opacity:.35;font-family:inherit}
+#again.on{opacity:1}
+</style></head><body>
+<div id="tip"></div><canvas id="c"></canvas>
+<div id="over"><div id="rows"></div><div>总分</div><div id="tot">0</div><button id="again">再来</button></div>
+<script>
+// A · 响：跟着锣鼓点。规则全在这里，不碰页面，Node 里也能跑。
+// 谱子：每小节 16 格（十六分音符）。notes 行：x 鼓点、X 重音（鼓加大锣「仓」），玩家要点的就是这两种。
+// bg 行只是伴奏，不用点：c 铙钹「才」、t 小锣「台」、k 大锣「仓」。
+const CHART=[
+ ['................','k...c...k...c...'], // 起：开场两小节，只听不点
+ ['................','k...c...t.t.c...'],
+ ['X.......x.......','....c...t...c...'], // 慢板：一小节两三下
+ ['x.......x...x...','....c...t...c...'],
+ ['X.......x.......','....c...t.t.c...'],
+ ['x...x...x...X...','..c...c...c.....'],
+ ['X...x.x.x.......','....c.......c.t.'], // 紧起来，有切分
+ ['x...x...x.x.x...','..t...c...t.....'],
+ ['X.....x.x...x...','....c...t...c...'],
+ ['x.x.x...X...X...','......c...t.....'],
+ ['x...............','t...t...t...t...'], // 换气：只剩小锣
+ ['x.......x.......','t...t...t...t...'],
+ ['X...x.x.x.x.X...','....c.......c...'], // 再起
+ ['x.x.x.x.X...x...','..c...c.....c...'],
+ ['X..x..x.X..x..x.','........c.......'], // 三三二
+ ['X..x..x.X...X...','....c...........'],
+ ['x.x.x.x.x.x.x.x.','c...c...c...c...'], // 急急风
+ ['x.x.x.x.X.X.X...','c...c...........'],
+ ['X.......X.......','....c.......c...'], // 收
+ ['X...............','................']
+];
+function CoreA(seed,H){
+  const BPM=132,SIX=60/BPM/4,LEAD=0.4,TRAVEL=1.5,PERF=0.055,GOOD=0.13;
+  const notes=[],music=[];
+  CHART.forEach((bar,b)=>{for(let i=0;i<16;i++){const t=LEAD+(b*16+i)*SIX,n=bar[0][i],m=bar[1][i];
+    if(n==='x'||n==='X'){notes.push({t,st:0,acc:n==='X'});music.push({t,k:n==='X'?'K':'d'});}
+    if(m!=='.')music.push({t,k:m});}});
+  const END=LEAD+CHART.length*16*SIX+1.2;
+  const g={t:0,H,score:0,combo:0,best:0,over:false,notes,music,events:[],threat:0.35,hitY:H-160,travel:TRAVEL,end:END,
+    stats:{perfect:0,good:0,miss:0,extra:0},startsOnFirstTouch:false,readyText:'点一下开始，第一下不算'};
+  const mult=()=>g.combo>=20?3:g.combo>=10?2:1;
+  const ev=(type,x)=>g.events.push(Object.assign({type,t:g.t},x||{}));
+  g.step=function(dt){
+    if(g.over)return;g.t+=dt;
+    for(const n of notes)if(n.st===0&&g.t>n.t+GOOD){n.st=3;g.combo=0;g.stats.miss++;g.threat=Math.min(1,g.threat+0.08);ev('miss');}
+    g.threat=Math.min(1,g.threat+dt*0.01);
+    if(g.t>=END){g.over=true;ev('over');}
+  };
+  g.down=function(x,y,t){
+    if(g.over)return;if(t==null)t=g.t;
+    let best=null,bd=1e9;
+    for(const n of notes){if(n.st!==0)continue;const d=Math.abs(n.t-t);if(d<bd){bd=d;best=n;}if(n.t>t+1)break;}
+    if(best&&bd<=GOOD){
+      const p=bd<=PERF;best.st=p?1:2;g.combo++;g.best=Math.max(g.best,g.combo);
+      const pts=(p?3:1)*(best.acc?2:1)*mult();g.score+=pts;g.stats[p?'perfect':'good']++;g.threat=Math.max(0,g.threat-(p?0.06:0.03)*(best.acc?2:1));
+      ev(p?'perfect':'good',{pts,acc:best.acc,dt:t-best.t});
+    }else{g.combo=0;g.score=Math.max(0,g.score-2);g.stats.extra++;g.threat=Math.min(1,g.threat+0.1);ev('extra');}
+  };
+  g.move=function(){};g.up=function(){};
+  return g;
+}
+
+// 第 2 关 · 怕红：往上甩红纸打年兽。年兽的动作全跟着锣鼓走：
+// 每小节第一拍大锣「仓」，年兽吓一跳停 0.35 秒；小锣「台」响，它掉头；一串铙钹「才才才」之后它冲一拍。
+function CoreB(seed,H){
+  let a=seed>>>0;const rand=()=>{a=(a+0x6D2B79F5)>>>0;let t=a;t=Math.imul(t^(t>>>15),t|1);t^=t+Math.imul(t^(t>>>7),t|61);return((t^(t>>>14))>>>0)/4294967296;};
+  const W=360,BEAT=0.5,BARS=18,END=BARS*4*BEAT+0.3,COOL=0.3,MINV=380,R=13;
+  // the whole bar plan is fixed at the start, so the music can be laid out ahead and the nian obeys it
+  const acts=[],music=[];
+  for(let b=0;b<BARS;b++){
+    const t0=b*4*BEAT;acts.push({t:t0,a:'flinch'});music.push({t:t0,k:'K'});
+    for(let i=1;i<4;i++)music.push({t:t0+i*BEAT,k:'p'});
+    music.push({t:t0+1.5*BEAT,k:'c'},{t:t0+3.5*BEAT,k:'c'});
+    const r=rand();
+    if(b>=4&&r<0.32){ // dash on beat 2, rolled in on the 16ths before it
+      for(const x of [1.25,1.5,1.75])music.push({t:t0+x*BEAT,k:'c'});
+      acts.push({t:t0+2*BEAT,a:'dash'});music.push({t:t0+2*BEAT,k:'d'});
+    }else if(b>=1&&r<0.75){acts.push({t:t0+2*BEAT,a:'turn'});music.push({t:t0+2*BEAT,k:'t'});}
+  }
+  music.push({t:BARS*4*BEAT,k:'K'});
+  acts.sort((x,y)=>x.t-y.t);music.sort((x,y)=>x.t-y.t);
+  const g={t:0,H,W,score:0,combo:0,best:0,over:false,end:END,events:[],shots:[],touch:null,ready:0,music,acts,ai:0,
+    nian:{x:180,y:150,w:72,h:46,vx:1,dash:0,pause:0},lamp:null,lampNext:9,
+    restX:180,restY:H-120,zoneY:H*0.45,stats:{throws:0,hits:0,center:0,miss:0,fizzle:0,lamp:0}};
+  const ev=(type,x)=>g.events.push(Object.assign({type,t:g.t},x||{}));
+  const mult=()=>Math.min(4,1+Math.floor(g.combo/3));
+  g.speed=()=>{const n=g.nian;return n.pause>0?0:(90+90*Math.min(1,g.t/END))*(n.dash>0?2.4:1);};
+  g.step=function(dt){
+    if(g.over)return;g.t+=dt;const n=g.nian,p=Math.min(1,g.t/END);
+    while(g.ai<acts.length&&acts[g.ai].t<=g.t){const A=acts[g.ai++];
+      if(A.a==='flinch')n.pause=0.35;else if(A.a==='turn')n.vx=-n.vx;else if(A.a==='dash'){n.dash=BEAT;n.pause=0;}}
+    const sp=g.speed();n.pause=Math.max(0,n.pause-dt);n.dash=Math.max(0,n.dash-dt);
+    n.x+=Math.sign(n.vx)*sp*dt;
+    if(n.x<50){n.x=50;n.vx=1;}if(n.x>W-50){n.x=W-50;n.vx=-1;}
+    n.y=150+Math.sin(g.t*1.3)*14*p;
+    if(!g.lamp&&g.t>=g.lampNext){const d=rand()<0.5?1:-1;g.lamp={x:d>0?-30:W+30,y:250+rand()*90,vx:d*(70+60*rand()),w:34,h:44};}
+    if(g.lamp){g.lamp.x+=g.lamp.vx*dt;if(g.lamp.x<-50||g.lamp.x>W+50){g.lamp=null;g.lampNext=g.t+2+rand()*4;}}
+    for(const s of g.shots){
+      if(s.done)continue;s.x+=s.vx*dt;s.y+=s.vy*dt;const L=g.lamp;
+      if(L&&Math.abs(s.x-L.x)<L.w/2+R&&Math.abs(s.y-L.y)<L.h/2+R){s.done=true;g.combo=0;g.score=Math.max(0,g.score-20);g.stats.lamp++;ev('lamp',{x:s.x,y:s.y});continue;}
+      if(Math.abs(s.x-n.x)<n.w/2+R&&Math.abs(s.y-n.y)<n.h/2+R){
+        s.done=true;const c=Math.abs(s.x-n.x)<n.w*0.17;g.combo++;g.best=Math.max(g.best,g.combo);
+        const pts=(10+(c?10:0))*mult();g.score+=pts;g.stats.hits++;if(c)g.stats.center++;
+        ev(c?'center':'hit',{pts,x:s.x,y:s.y});continue;}
+      if(s.y<-30||s.x<-30||s.x>W+30||s.y>H+30){s.done=true;g.combo=0;g.stats.miss++;ev('miss');}
+    }
+    g.shots=g.shots.filter(s=>!s.done);
+    if(g.t>=END){g.over=true;ev('over');}
+  };
+  g.down=function(x,y,t){if(g.over)return;g.touch={pts:[{x,y,t:t==null?g.t:t}],ok:y>=g.zoneY&&g.t>=g.ready};};
+  g.move=function(x,y,t){if(!g.touch)return;const P=g.touch.pts;P.push({x,y,t:t==null?g.t:t});if(P.length>40)P.shift();};
+  g.up=function(x,y,t,cancel){
+    const T=g.touch;g.touch=null;if(!T||cancel||g.over)return;if(t==null)t=g.t;T.pts.push({x,y,t});
+    if(!T.ok){ev('nozone');return;}
+    const P=T.pts,e=P[P.length-1];let b=P[0];for(let i=P.length-1;i>=0;i--){if(e.t-P[i].t>0.09)break;b=P[i];}
+    const dt=Math.max(0.016,e.t-b.t),vx=(e.x-b.x)/dt,vy=(e.y-b.y)/dt,sp=Math.hypot(vx,vy);
+    if(sp<MINV||vy>-MINV*0.5){g.stats.fizzle++;ev('fizzle');return;}
+    const k=Math.min(1500,Math.max(650,sp*1.1))/sp;
+    g.shots.push({x:e.x,y:e.y,vx:vx*k,vy:vy*k});g.stats.throws++;g.ready=g.t+COOL;ev('throw');
+  };
+  return g;
+}
+
+// 第 3 关 · 怕火：拖着火把躲年兽。爪子和横扫都落在锣鼓点上：
+// 小锣「台」一响，红框开始亮；一拍半后大锣「仓」（竖爪）或重鼓加钹（横扫）落下，就是拍下来的那一刻。石块随铙钹「才」落。
+function CoreC(seed,H){
+  let a=seed>>>0;const rand=()=>{a=(a+0x6D2B79F5)>>>0;let t=a;t=Math.imul(t^(t>>>15),t|1);t^=t+Math.imul(t^(t>>>7),t|61);return((t^(t>>>14))>>>0)/4294967296;};
+  const W=360,BEAT=0.5,EI=BEAT/2,END=36,TOP=100,BOT=H-40,PR=11,LIVES=3,INV=1.0,ACT=0.28;
+  const clamp=(v,a,b)=>v<a?a:v>b?b:v;
+  // the attack plan: strike times sit on the eighth-note grid; where each lands is chosen when its warning starts
+  const plan=[],music=[];let s=2*BEAT+1.5*BEAT;
+  while(s<END-0.3){
+    const p=s/END,r=rand(),warn=(p<0.5?3:2.5)*EI;   // 1.5 beats of warning, 1.25 near the end
+    if(r<0.38){plan.push({k:'claw',at:s-warn,warn});music.push({t:s-warn,k:'t'},{t:s,k:'K'});}
+    else if(r<0.7){plan.push({k:'sweep',at:s-warn,warn});music.push({t:s-warn,k:'t'},{t:s,k:'S'});}
+    else{plan.push({k:'rock',at:s,n:1+(rand()<p?1:0)+(rand()<p*0.5?1:0)});music.push({t:s,k:'c'});}
+    const gap=Math.max(2,Math.round((5-2.5*p)*(0.75+rand()*0.5)));s+=gap*EI;   // 2.5 beats apart at first, down to about 1.25
+  }
+  for(let b=0;b*BEAT<END;b++)music.push({t:b*BEAT,k:b%4===0?'d':'p'});
+  music.sort((x,y)=>x.t-y.t);plan.sort((x,y)=>x.at-y.at);
+  const g={t:0,H,W,top:TOP,bot:BOT,score:0,over:false,end:END,events:[],lives:LIVES,inv:0,music,pi:0,
+    p:{x:180,y:H*0.72},haz:[],picks:[],nextPick:0.8,got:0,drag:null,stats:{hits:0,picks:0,claw:0,sweep:0,rock:0}};
+  const ev=(type,x)=>g.events.push(Object.assign({type,t:g.t},x||{}));
+  function launch(P){
+    const p=Math.min(1,g.t/END);g.stats[P.k]++;
+    if(P.k==='claw'){const w=64,aim=rand()<0.5;const x=aim?clamp(g.p.x+(rand()-0.5)*40,w/2,W-w/2):w/2+rand()*(W-w);g.haz.push({k:'claw',x,w,t0:P.at,warn:P.warn,act:ACT});}
+    else if(P.k==='sweep'){const h=56,aim=rand()<0.5;const y=aim?clamp(g.p.y+(rand()-0.5)*40,TOP+h/2,BOT-h/2):TOP+h/2+rand()*(BOT-TOP-h);g.haz.push({k:'sweep',y,h,t0:P.at,warn:P.warn,act:ACT});}
+    else for(let i=0;i<P.n;i++){const x=i===0&&rand()<0.5?clamp(g.p.x,20,W-20):20+rand()*(W-40);g.haz.push({k:'rock',x,y:TOP-20-i*60,s:24,vy:230+rand()*150+120*p});}
+  }
+  function hit(){g.lives--;g.inv=INV;g.stats.hits++;ev('hurt');if(g.lives<=0){g.over=true;ev('over',{dead:true});}}
+  g.step=function(dt){
+    if(g.over)return;g.t+=dt;g.inv=Math.max(0,g.inv-dt);
+    while(g.pi<plan.length&&plan[g.pi].at<=g.t)launch(plan[g.pi++]);
+    if(g.t>=g.nextPick&&g.picks.length<3){g.picks.push({x:24+rand()*(W-48),y:TOP+30+rand()*(BOT-TOP-60),t0:g.t,life:4.5});g.nextPick=g.t+0.9+rand()*0.6;}
+    for(const h of g.haz){
+      if(h.k==='rock'){h.y+=h.vy*dt;if(h.y>H+40)h.gone=true;if(!g.inv&&Math.abs(h.x-g.p.x)<h.s/2+PR-2&&Math.abs(h.y-g.p.y)<h.s/2+PR-2){hit();h.gone=true;}}
+      else{const age=g.t-h.t0;if(age>h.warn+h.act)h.gone=true;else if(age>=h.warn&&!g.inv){
+        const inside=h.k==='claw'?Math.abs(g.p.x-h.x)<h.w/2+PR-3:Math.abs(g.p.y-h.y)<h.h/2+PR-3;if(inside)hit();}}
+      if(g.over)break;
+    }
+    g.haz=g.haz.filter(h=>!h.gone);
+    for(const k of g.picks){if(g.t-k.t0>k.life)k.gone=true;else if(Math.hypot(k.x-g.p.x,k.y-g.p.y)<PR+12){k.gone=true;g.got++;g.stats.picks++;ev('pick',{x:k.x,y:k.y});}}
+    g.picks=g.picks.filter(k=>!k.gone);
+    if(g.t>=END&&!g.over){g.over=true;ev('over',{dead:false});}
+    g.score=Math.floor(Math.min(g.t,END)*5)+g.got*25;
+  };
+  g.down=function(x,y){if(g.over)return;g.drag={x,y};};
+  g.move=function(x,y){if(!g.drag||g.over)return;g.p.x=clamp(g.p.x+(x-g.drag.x),PR,W-PR);g.p.y=clamp(g.p.y+(y-g.drag.y),TOP+PR,BOT-PR);g.drag={x,y};};
+  g.up=function(){g.drag=null;};
+  return g;
+}
+
+// ---- 声音：全部用 Web Audio 现场合成，不加载外部音频 ----
+let AC=null,OUT=null,NB=null,audioStart=0,startedAt=0,srcs=[],live=false;   // live: this level's music has been heard
+const SND={
+  unlock(){if(!AC){try{AC=new (window.AudioContext||window.webkitAudioContext)();OUT=AC.createDynamicsCompressor();const m=AC.createGain();m.gain.value=0.8;OUT.connect(m);m.connect(AC.destination);
+    const len=AC.sampleRate*2;NB=AC.createBuffer(1,len,AC.sampleRate);const d=NB.getChannelData(0);for(let i=0;i<len;i++)d[i]=Math.random()*2-1;}catch(_){AC=null;}}
+    SND.wake();},
+  wake(){if(AC&&AC.state!=='running'){try{const p=AC.resume();if(p&&p.catch)p.catch(()=>{});}catch(_){}}},
+  stop(){for(const s of srcs){try{s.stop(0);}catch(_){}}srcs=[];},
+  // a level starts: its whole track goes onto the audio clock, and the level's time follows that clock
+  start(lv){SND.stop();startedAt=performance.now();live=false;if(AC)SND.lay(lv,0);},
+  lay(lv,from){audioStart=AC.currentTime+0.12-from;for(const e of lv.music)if(e.t>=from)play(e.k,audioStart+e.t);},
+  at(){return AC.currentTime-audioStart-(AC.outputLatency||AC.baseLatency||0);},
+  // Once a level's music has been heard, the level follows the audio clock and stands still while the sound is interrupted
+  // (page hidden, a call, the app switcher). If the sound never came up, the level goes by the frame clock after 0.8 s;
+  // sound that arrives after that does not hold the level back: the rest of the track is laid out again from where the level is.
+  clock(lv){if(!AC)return null;const on=AC.state==='running';
+    if(!on&&!live)return performance.now()-startedAt>800?null:SND.at();
+    if(on&&!live){live=true;if(lv&&lv.t-SND.at()>0.25){SND.stop();SND.lay(lv,lv.t);}}
+    return SND.at();},
+  asleep(){return !!AC&&live&&AC.state!=='running';}
+};
+function env(node,when,peak,dur){const gn=AC.createGain();gn.gain.setValueAtTime(0.0001,when);gn.gain.exponentialRampToValueAtTime(peak,when+0.004);gn.gain.exponentialRampToValueAtTime(0.0001,when+dur);node.connect(gn);gn.connect(OUT);}
+function osc(type,f0,f1,when,peak,dur){const o=AC.createOscillator();o.type=type;o.frequency.setValueAtTime(f0,when);o.frequency.exponentialRampToValueAtTime(f1,when+dur);env(o,when,peak,dur);o.start(when);o.stop(when+dur+0.05);srcs.push(o);}
+function noise(when,peak,dur,ftype,freq,q){const s=AC.createBufferSource();s.buffer=NB;const f=AC.createBiquadFilter();f.type=ftype;f.frequency.value=freq;f.Q.value=q||1;s.connect(f);env(f,when,peak,dur);s.start(when,Math.random()*1.5);s.stop(when+dur+0.05);srcs.push(s);}
+const drum=(w,v)=>{osc('sine',120,50,w,0.9*(v||1),0.22);noise(w,0.25*(v||1),0.04,'lowpass',900);};   // 鼓「冬」
+const bigGong=w=>{[1,1.42,1.86,2.31].forEach((r,i)=>osc('triangle',200*r,200*r*0.82,w,0.22/(i+1),1.3));noise(w,0.18,0.5,'bandpass',4500,0.8);}; // 大锣「仓」
+const cymbal=w=>noise(w,0.22,0.32,'highpass',5000);                                                // 铙钹「才」
+const smallGong=w=>{osc('sine',820,1050,w,0.22,0.35);osc('sine',1240,1580,w,0.07,0.25);};             // 小锣「台」
+function play(k,w){({d:()=>drum(w),p:()=>drum(w,0.35),K:()=>{drum(w);bigGong(w);},k:()=>bigGong(w),c:()=>cymbal(w),t:()=>smallGong(w),S:()=>{drum(w,1.2);noise(w,0.35,0.25,'bandpass',2500,0.7);}})[k]();}
+function fx(f0,f1,dur,gain,type){if(!AC)return;osc(type||'square',f0,f1,AC.currentTime,gain,dur);}
+function pop(big){if(!AC)return;noise(AC.currentTime,big?0.7:0.4,big?0.14:0.09,'highpass',big?700:1500);}
+
+// ---- 三关 ----
+const LEVELS=[
+  {name:'第一关 · 怕响',make:CoreA,tip:'第一关 · 怕响 · 跟着锣鼓点，落到线上就点',how:'鞭炮落到金线时点屏幕，哪里都行\n大的那串是重音「仓」，分翻倍',draw:drawA},
+  {name:'第二关 · 怕红',make:CoreB,tip:'第二关 · 怕红 · 从下半屏往年兽甩红纸',how:'按住下半屏，把红纸往年兽一甩\n大锣一响它会愣一下，那时最好打',draw:drawB},
+  {name:'第三关 · 怕火',make:CoreC,tip:'第三关 · 怕火 · 拖着火把，躲开年兽的爪子',how:'手指按住任意处拖，火把跟着走\n小锣一响红框亮起，锣鼓一落就拍下来',draw:drawC}
+];
+const CARD=2.6;
+function Run(seed,H){
+  const r={phase:'card',li:0,ct:0,lv:null,scores:[],H,seed};
+  r.begin=()=>{r.lv=LEVELS[r.li].make(seed+r.li*7919,H);r.phase='play';};
+  return r;
+}
+
+// ---- 每关的画法 ----
+let FX={},HY=64;   // HY: baseline of the score line. The page lowers it when the tip bar on top would cover it (bar wraps on narrow screens, field scaled small on short ones)
+function resetFX(){FX={seen:0,flash:null,bursts:[],shakeT:-9};}
+function takeEvents(g,on){for(;FX.seen<g.events.length;FX.seen++)on(g.events[FX.seen]);}
+// a head of half-height up to ryMax whose horn and mane tips (1.7 ry above its centre) stay 4 px under the tip bar, and whose chin stays above bottom
+function headUnder(bottom,ryMax){const top=HY-18,ry=Math.max(14,Math.min(ryMax,(bottom-top)/2.7));return{ry,y:top+1.7*ry};}
+// floating score text with a dark outline
+function label(c,txt,x,y,col){c.lineJoin='round';c.lineWidth=5;c.strokeStyle='rgba(18,8,10,0.9)';c.strokeText(txt,x,y);c.fillStyle=col;c.fillText(txt,x,y);c.lineJoin='miter';}
+function hud(c,g,W,extra){c.fillStyle='#eee';c.font='bold 20px sans-serif';c.textAlign='left';c.fillText(String(g.score),14,HY);
+  c.textAlign='right';c.fillText(Math.max(0,Math.ceil(g.end-g.t))+'s',W-14,HY);if(extra){c.textAlign='center';extra();}}
+function drawA(c,g,W,H,tn){
+  takeEvents(g,e=>{
+    if(e.type==='perfect'||e.type==='good'){pop(e.type==='perfect');FX.flash={txt:(e.type==='perfect'?'正 +':'好 +')+e.pts,col:e.type==='perfect'?'#ffd84a':'#f2a65a',t:g.t,hit:1};FX.drum=g.t;for(let i=0;i<(e.acc?18:e.type==='perfect'?12:6);i++)FX.bursts.push({x:W/2,y:g.hitY,vx:(Math.random()-0.5)*(e.acc?520:360),vy:-Math.random()*300-60,t:g.t,r:Math.random()*6});}
+    if(e.type==='extra'){FX.flash={txt:'空',col:'#8a8a8a',t:g.t,bad:1};fx(110,80,0.12,0.15,'sine');}
+    if(e.type==='miss')FX.flash={txt:'漏',col:'#777',t:g.t,bad:1};});
+  const hy=g.hitY,top=90,lx=W/2-46,f=FX.flash,t=g.t;
+  const ny=top+20+g.threat*(hy-top-170),hit=f&&f.hit&&t-f.t<0.15,sh=hit?(Math.random()-0.5)*8:0;
+  const beat=FX.drum!=null?Math.max(0,1-(t-FX.drum)/0.25):0;
+  night(c,W,H,t,hy-24);
+  lantern(c,34,0,168,t,0,beat);lantern(c,W-34,0,206,t,1.7,beat);
+  // the lane: a dark strip with thin gold edges that the firecrackers fall down
+  c.fillStyle='rgba(12,6,10,0.48)';c.fillRect(lx,top,92,hy-top+30);c.fillStyle='rgba(214,160,60,0.35)';c.fillRect(lx,top,1.5,hy-top+30);c.fillRect(lx+90.5,top,1.5,hy-top+30);
+  beast(c,W/2+sh,ny+35,120,70,hit||(f&&f.hit&&t-f.t<0.3)?'flinch':(g.threat>0.55||(f&&f.bad&&t-f.t<0.4))?'angry':'calm',t);   // after the lane, so its face shows; the firecrackers are drawn after it and pass over it
+  // the gold line with a drum at each end; both swell a little on every hit
+  const gw=4+beat*3;c.fillStyle='rgba(255,200,70,'+(0.18+beat*0.3)+')';c.fillRect(lx-30,hy-gw*2,152,gw*4);c.fillStyle='#ffd84a';c.fillRect(lx-30,hy-2,152,4);
+  drumArt(c,lx-40,hy,15*(1+beat*0.12));drumArt(c,lx+132,hy,15*(1+beat*0.12));
+  for(const n of g.notes){if(n.st===1||n.st===2)continue;const y=hy-(n.t-tn)/g.travel*(hy-top);if(y<top-20||y>hy+60)continue;
+    cracker(c,W/2,y,n.acc?86:52,n.acc?26:16,n.acc,n.st===3,t);}
+  if(tn<g.notes[0].t-0.35){c.textAlign='center';c.fillStyle='rgba(10,6,12,0.7)';c.fillRect(W/2-110,hy+56,220,62);
+    c.fillStyle='#ffd84a';c.font='bold 24px sans-serif';c.fillText('先听两小节锣鼓',W/2,hy+84);   // a tap now still counts as a stray tap
+    c.fillStyle='#e6dccf';c.font='15px sans-serif';c.fillText('鞭炮落到金线再点',W/2,hy+108);}
+  bursts(c,g);if(f&&t-f.t<0.35){c.font='bold 30px sans-serif';c.textAlign='center';label(c,f.txt,W/2,hy-34,f.col);}
+  hud(c,g,W,()=>{c.font='14px sans-serif';c.fillStyle='#c9bfae';if(g.combo>=4)c.fillText('连 '+g.combo+(g.combo>=20?' ×3':g.combo>=10?' ×2':''),W/2,HY);});
+}
+function drawB(c,g,W,H){
+  takeEvents(g,e=>{
+    if(e.type==='throw')fx(700,350,0.08,0.05,'triangle');
+    if(e.type==='hit'||e.type==='center'){pop(e.type==='center');FX.flash={txt:(e.type==='center'?'正中 +':'+')+e.pts,col:e.type==='center'?'#ffd84a':'#f2a65a',t:g.t,x:e.x,y:e.y};FX.hitT=g.t;for(let i=0;i<12;i++)FX.bursts.push({x:e.x,y:e.y,vx:(Math.random()-0.5)*300,vy:(Math.random()-0.5)*300,t:g.t,r:Math.random()*6});}
+    if(e.type==='lamp'){fx(140,70,0.2,0.12,'sawtooth');FX.flash={txt:'打到灯笼 -20',col:'#f0a090',t:g.t,x:e.x,y:e.y};FX.lampT=g.t;}
+    if(e.type==='miss')FX.flash={txt:'空了',col:'#9a9a9a',t:g.t,x:W/2,y:110};
+    if(e.type==='fizzle')FX.flash={txt:'甩快一点、往上甩',col:'#c9bfae',t:g.t,x:W/2,y:g.zoneY-20};
+    if(e.type==='nozone')FX.flash={txt:'从下半屏起手',col:'#c9bfae',t:g.t,x:W/2,y:g.zoneY-20};});
+  const t=g.t;night(c,W,H,t,H-150);
+  // the throwing half: a faint warm floor under a dashed gold edge
+  c.fillStyle='rgba(255,190,90,0.05)';c.fillRect(0,g.zoneY,W,H-g.zoneY);c.fillStyle='rgba(224,168,58,0.45)';for(let x=6;x<W;x+=16)c.fillRect(x,g.zoneY,9,1.5);
+  const n=g.nian,hitNow=FX.hitT!=null&&t-FX.hitT<0.25;
+  beast(c,n.x,n.y,n.w*1.15,n.h*1.15,n.pause>0||hitNow?'flinch':n.dash>0?'angry':'calm',t);
+  if(n.pause>0){c.fillStyle='#ffd84a';for(let k=0;k<3;k++){const a=t*7+k*2.09;star5(c,n.x+Math.cos(a)*n.w*0.55,n.y-n.h*0.75+Math.sin(a)*6,4);}}   // stunned by the big gong
+  if(g.lamp){const L=g.lamp,hurt=FX.lampT!=null&&t-FX.lampT<0.3;lampBody(c,L.x,L.y+Math.sin(t*3)*2,L.w*0.55,L.h*0.4,t,L.vx>0?0:1,hurt?0.7:0.35);}
+  for(const sh of g.shots)paper(c,sh.x,sh.y,t*14,1);
+  const ready=t>=g.ready;
+  if(g.touch&&g.touch.ok){const P=g.touch.pts,q0=P[P.length-1],q=P[Math.max(0,P.length-8)];c.strokeStyle='rgba(214,38,32,0.35)';c.lineWidth=6;c.lineCap='round';c.beginPath();c.moveTo(q.x,q.y);c.lineTo(q0.x,q0.y);c.stroke();c.lineCap='butt';c.lineWidth=1;paper(c,q0.x,q0.y,0,1);}
+  else paper(c,g.restX,g.restY,Math.sin(t*2)*0.15,ready?1:0.35);
+  bursts(c,g);const f=FX.flash;if(f&&t-f.t<0.5){c.font='bold 22px sans-serif';c.textAlign='center';label(c,f.txt,Math.max(70,Math.min(W-70,f.x)),Math.max(100,f.y-30),f.col);}
+  hud(c,g,W,()=>{c.font='14px sans-serif';c.fillStyle='#c9bfae';if(g.combo>=3)c.fillText('连中 '+g.combo+' ×'+Math.min(4,1+Math.floor(g.combo/3)),W/2,HY);});
+}
+function drawC(c,g,W,H){
+  takeEvents(g,e=>{
+    if(e.type==='pick'){fx(900,450,0.07,0.06,'triangle');FX.flash={txt:'+25',col:'#ffd84a',t:g.t,x:e.x,y:e.y};}
+    if(e.type==='hurt'){fx(90,45,0.3,0.2,'sawtooth');FX.shakeT=g.t;FX.flash={txt:'被拍到了',col:'#ff6b6b',t:g.t,x:g.p.x,y:g.p.y};try{navigator.vibrate&&navigator.vibrate(80);}catch(_){}}});
+  const t=g.t,sh=t-FX.shakeT<0.2?(Math.random()-0.5)*10:0;c.save();c.translate(sh,0);
+  night(c,W,H,t,H-130,sh!==0);
+  c.fillStyle='rgba(6,3,8,0.35)';c.fillRect(0,g.top,W,g.bot-g.top);c.fillStyle='rgba(224,168,58,0.3)';c.fillRect(0,g.top,W,1);c.fillRect(0,g.bot,W,1);
+  const striking=g.haz.some(h=>h.k!=='rock'&&t-h.t0>=h.warn),warning=g.haz.some(h=>h.k!=='rock');
+  {const hd=headUnder(g.top+32,31);beast(c,W/2,hd.y,hd.ry*4,hd.ry*2,striking||warning?'angry':'calm',t);}   // under the tip bar; drawn before the attacks, so a strike near the top still shows
+  for(const h of g.haz){
+    if(h.k==='rock'){rock(c,h.x,h.y,h.s,t);continue;}
+    const age=t-h.t0,on=age>=h.warn,k=Math.min(1,age/h.warn),a='rgba(200,40,42,'+(0.08+0.2*k)+')';
+    if(h.k==='claw'){
+      if(!on){c.fillStyle=a;c.fillRect(h.x-h.w/2,g.top,h.w,g.bot-g.top);c.strokeStyle='#e8443a';c.lineWidth=2;c.strokeRect(h.x-h.w/2,g.top,h.w,(g.bot-g.top)*k);c.lineWidth=1;}
+      else{c.fillStyle='rgba(200,40,42,0.5)';c.fillRect(h.x-h.w/2,g.top,h.w,g.bot-g.top);slashes(c,h.x-h.w/2,g.top,h.w,g.bot-g.top,true,(age-h.warn)/h.act);}}
+    else{
+      if(!on){c.fillStyle=a;c.fillRect(0,h.y-h.h/2,W,h.h);c.strokeStyle='#e8443a';c.lineWidth=2;c.strokeRect(0,h.y-h.h/2,W*k,h.h);c.lineWidth=1;}
+      else{c.fillStyle='rgba(200,40,42,0.5)';c.fillRect(0,h.y-h.h/2,W,h.h);slashes(c,0,h.y-h.h/2,W,h.h,false,(age-h.warn)/h.act);}}
+  }
+  for(const k of g.picks){const left=k.t0+k.life-t;if(left<1&&Math.floor(left*8)%2)continue;hongbao(c,k.x,k.y,t);}
+  if(!(g.inv>0&&Math.floor(t*12)%2))torch(c,g.p.x,g.p.y,t);
+  c.restore();
+  const f=FX.flash;if(f&&t-f.t<0.5){c.font='bold 20px sans-serif';c.textAlign='center';label(c,f.txt,Math.max(60,Math.min(W-60,f.x)),Math.max(g.top+20,f.y-22),f.col);}
+  hud(c,g,W,()=>{c.font='bold 16px sans-serif';c.fillStyle='#ff9a2a';c.textAlign='left';c.fillText('●'.repeat(Math.max(0,g.lives))+'○'.repeat(Math.max(0,3-g.lives)),14,HY+22);});   // lives under the score, clear of the nian's face
+}
+// sparks and red paper scraps; every third piece is a scrap that tumbles
+function bursts(c,g){let i=0;for(const b of FX.bursts){i++;const dt=g.t-b.t;if(dt<0||dt>0.55)continue;const x=b.x+b.vx*dt,y=b.y+b.vy*dt+400*dt*dt,a=1-dt/0.55;
+  if(i%3===0){c.save();c.translate(x,y);c.rotate((b.r||0)+dt*9);c.fillStyle='rgba(214,38,32,'+a+')';c.fillRect(-4,-2.5,8,5);c.restore();}
+  else{c.fillStyle=i%3===1?'rgba(255,214,90,'+a+')':'rgba(255,140,50,'+a+')';c.beginPath();c.arc(x,y,i%3===1?3:2.2,0,7);c.fill();}}}
+
+// ---- 年兽和春节夜景：全部用代码画 ----
+// Stars are kept off pure white so nothing on the sky can be mistaken for the score digits.
+const STARS=[];{let q=7;const r=()=>(q=(q*16807)%2147483647)/2147483647;for(let i=0;i<46;i++)STARS.push({x:r()*360,y:20+r()*260,s:0.6+r()*1.3,p:r()*6});}
+// The part of the night that never moves: the sky gradient, the roofs and their windows.
+function nightStill(c,W,H,roofY){
+  const sky=c.createLinearGradient(0,0,0,H);sky.addColorStop(0,'#090b22');sky.addColorStop(0.55,'#1d1030');sky.addColorStop(1,'#3a1320');c.fillStyle=sky;c.fillRect(0,0,W,H);
+  // roofs with upturned eaves and lit windows along the bottom
+  const roof=(x0,x1,ry,col,win,seed)=>{c.fillStyle=col;c.beginPath();c.moveTo(x0-14,ry+12);c.quadraticCurveTo(x0+6,ry+14,x0+22,ry);c.lineTo(x1-22,ry);c.quadraticCurveTo(x1-6,ry+14,x1+14,ry+12);c.lineTo(x1+8,ry+22);c.lineTo(x0-8,ry+22);c.closePath();c.fill();
+    c.beginPath();c.moveTo(x0+16,ry);c.quadraticCurveTo(x0+12,ry-10,x0+20,ry-12);c.lineTo(x1-20,ry-12);c.quadraticCurveTo(x1-12,ry-10,x1-16,ry);c.fill();   // ridge with curled ends
+    c.fillRect(x0,ry+22,x1-x0,H-ry);
+    if(win){let q=seed;for(let y=ry+40;y<H-16;y+=44)for(let x=x0+16;x<x1-20;x+=30){q=(q*16807)%2147483647;const on=q%10<6;
+      c.fillStyle=on?'rgba(255,176,80,0.62)':'rgba(70,34,30,0.7)';c.fillRect(x,y,10,13);c.fillStyle=col;c.fillRect(x+4.5,y,1,13);c.fillRect(x,y+6,10,1);}}};
+  roof(96,264,roofY-26,'#170c1c',false,1);roof(-60,150,roofY,'#100813',true,11);roof(214,420,roofY+14,'#100813',true,23);
+}
+// Filling the whole screen with a gradient on every frame is what a slow phone cannot keep up with (see VERIFICATION), so the
+// still part is painted once into an offscreen canvas, at the same size and transform as the screen, and copied from there.
+// Stars and fireworks never reach down to the roofs (stars stop at y 282, fireworks at 289, the highest roof ridge is at H-222
+// and H is at least 600), so drawing them after the roofs gives the same picture as drawing them before.
+// live=true paints straight onto the screen instead: used while level 3 shakes, when the picture is shifted by part of a pixel.
+let STILL=null;
+function night(c,W,H,t,roofY,live){
+  const m=!live&&c.getTransform&&c.getTransform(),cv=m&&c.canvas;
+  if(m&&cv&&cv.width){
+    const key=[cv.width,cv.height,m.a,m.d,m.e,m.f,W,H,roofY].join();
+    if(!STILL||STILL.key!==key){const o=STILL?STILL.cv:document.createElement('canvas');o.width=cv.width;o.height=cv.height;
+      const g=o.getContext('2d'),x0=Math.floor(m.e),y0=Math.floor(m.f);g.beginPath();g.rect(x0,y0,Math.ceil(m.e+W*m.a)-x0,Math.ceil(m.f+H*m.d)-y0);g.clip();   // clipped like the screen is (to whole pixels), so curved edges are smoothed the same way
+      g.setTransform(m.a,m.b,m.c,m.d,m.e,m.f);nightStill(g,W,H,roofY);STILL={key,cv:o};}
+    c.save();c.setTransform(1,0,0,1,0,0);c.drawImage(STILL.cv,0,0);c.restore();
+  }else nightStill(c,W,H,roofY);
+  for(const st of STARS){c.globalAlpha=0.35+0.3*Math.sin(t*1.7+st.p);c.fillStyle='#e9d9a6';c.fillRect(st.x,st.y,st.s,st.s);}c.globalAlpha=1;
+  // a far firework every few seconds, faint, so it stays scenery
+  const k=Math.floor(t/2.4),ph=(t/2.4)-k;if(ph<0.7){const hx=70+((k*97)%220),hy=130+((k*53)%110),rad=10+ph*46,cols=['#ffcf6a','#ff6a5a','#7fe0c8'],col=cols[k%3];
+    c.globalAlpha=0.55*(1-ph/0.7);c.fillStyle=col;for(let i=0;i<14;i++){const a=i/14*6.283;c.beginPath();c.arc(hx+Math.cos(a)*rad,hy+Math.sin(a)*rad+ph*ph*12,1.6,0,7);c.fill();}c.globalAlpha=1;}
+}
+// a red lantern's body centred at (x,y); rx, ry are its half width and half height
+function lampBody(c,x,y,rx,ry,t,ph,glow){
+  const gl=c.createRadialGradient(x,y,4,x,y,rx*2.8);gl.addColorStop(0,'rgba(255,90,40,'+glow+')');gl.addColorStop(1,'rgba(255,90,40,0)');c.fillStyle=gl;c.fillRect(x-rx*2.8,y-rx*2.8,rx*5.6,rx*5.6);
+  c.fillStyle='#d42a22';c.beginPath();c.ellipse(x,y,rx,ry,0,0,7);c.fill();
+  c.strokeStyle='#8e1712';c.lineWidth=1.2;for(const k of [0.55,0]){c.beginPath();c.ellipse(x,y,rx*k+0.5,ry,0,0,7);c.stroke();}
+  c.fillStyle='#e0a83a';c.fillRect(x-rx*0.42,y-ry-3,rx*0.84,4);c.fillRect(x-rx*0.42,y+ry-1,rx*0.84,4);
+  c.fillStyle='#ffd84a';c.font='bold '+Math.round(ry*0.8)+'px serif';c.textAlign='center';c.fillText('福',x,y+ry*0.27);
+  c.strokeStyle='#e0a83a';c.lineWidth=1;for(let i=-3;i<=3;i+=2){c.beginPath();c.moveTo(x+i,y+ry+3);c.lineTo(x+i+Math.sin(t*2+ph)*1.5,y+ry+3+ry*0.9);c.stroke();}
+}
+function lantern(c,x,y0,y,t,ph,beat){
+  const a=Math.sin(t*1.3+ph)*0.07;c.save();c.translate(x,y0);c.rotate(a);const L=y-y0;
+  c.strokeStyle='#5a2a20';c.lineWidth=1.5;c.beginPath();c.moveTo(0,0);c.lineTo(0,L-17);c.stroke();
+  lampBody(c,0,L,19,15,t,ph,0.32+beat*0.25);c.restore();
+}
+// a square of red paper with 福 on it, turned to a diamond and spinning by ang
+function paper(c,x,y,ang,alpha){c.save();c.globalAlpha=alpha;c.translate(x,y);c.rotate(Math.PI/4+ang);c.fillStyle='#d42a22';c.fillRect(-14,-14,28,28);c.strokeStyle='#ffd84a';c.lineWidth=1.5;c.strokeRect(-11,-11,22,22);
+  c.rotate(-Math.PI/4);c.fillStyle='#ffd84a';c.font='bold 15px serif';c.textAlign='center';c.fillText('福',0,5.5);c.restore();}
+function star5(c,x,y,r){c.beginPath();for(let i=0;i<10;i++){const a=-Math.PI/2+i*Math.PI/5,R=i%2?r*0.45:r;c.lineTo(x+Math.cos(a)*R,y+Math.sin(a)*R);}c.closePath();c.fill();}
+// the torch the player drags: a wooden handle under a flickering flame, centred where the hit circle is
+function torch(c,x,y,t){
+  const gl=c.createRadialGradient(x,y,4,x,y,46);gl.addColorStop(0,'rgba(255,150,50,0.4)');gl.addColorStop(1,'rgba(255,150,50,0)');c.fillStyle=gl;c.fillRect(x-46,y-46,92,92);
+  c.fillStyle='#6b3d1f';c.fillRect(x-3,y+6,6,22);c.fillStyle='#e0a83a';c.fillRect(x-5,y+5,10,4);
+  const fl=Math.sin(t*23)*1.5,fl2=Math.sin(t*31+1)*1.2;
+  c.fillStyle='#ff6a1a';c.beginPath();c.moveTo(x-10,y+5);c.quadraticCurveTo(x-13,y-6,x+fl,y-20);c.quadraticCurveTo(x+13,y-6,x+10,y+5);c.closePath();c.fill();
+  c.fillStyle='#ffb43a';c.beginPath();c.moveTo(x-6,y+5);c.quadraticCurveTo(x-8,y-3,x+fl2,y-12);c.quadraticCurveTo(x+8,y-3,x+6,y+5);c.closePath();c.fill();
+  c.fillStyle='#ffe9a0';c.beginPath();c.ellipse(x,y+1,3,5,0,0,7);c.fill();
+}
+// a grey stone, a little lumpy, turning as it falls
+function rock(c,x,y,sz,t){const r=sz/2;c.save();c.translate(x,y);c.rotate(t*2+x);c.fillStyle='#7d736c';c.beginPath();
+  for(let i=0;i<7;i++){const a=i/7*6.283,R=r*(0.82+0.18*Math.sin(i*2.7+x));c.lineTo(Math.cos(a)*R,Math.sin(a)*R);}c.closePath();c.fill();
+  c.fillStyle='#a39890';c.beginPath();c.arc(-r*0.25,-r*0.25,r*0.32,0,7);c.fill();c.fillStyle='#4f4744';c.beginPath();c.arc(r*0.3,r*0.25,r*0.18,0,7);c.fill();c.restore();}
+// a red envelope: the +25 pickup
+function hongbao(c,x,y,t){const b=Math.sin(t*4+x)*1.5;c.fillStyle='#d42a22';c.fillRect(x-8,y-10+b,16,20);c.fillStyle='#b81c16';c.beginPath();c.moveTo(x-8,y-10+b);c.lineTo(x,y-3+b);c.lineTo(x+8,y-10+b);c.closePath();c.fill();
+  c.fillStyle='#ffd84a';c.beginPath();c.arc(x,y-2+b,3.2,0,7);c.fill();c.strokeStyle='#e0a83a';c.lineWidth=1;c.strokeRect(x-8,y-10+b,16,20);}
+// three claw marks raking through a strike area; vertical for a claw, across for a sweep. p runs 0..1 over the strike.
+function slashes(c,x0,y0,w,h,vert,p){const e=Math.min(1,p*3);c.save();c.beginPath();c.rect(x0,y0,w,h);c.clip();
+  for(let k=-1;k<=1;k++){c.fillStyle=k===0?'#fff4dc':'#efe4c8';c.beginPath();
+    if(vert){const cx0=x0+w/2+k*w*0.26,len=h*e;c.moveTo(cx0-6,y0);c.quadraticCurveTo(cx0+8,y0+len*0.5,cx0,y0+len);c.quadraticCurveTo(cx0+4,y0+len*0.5,cx0+6,y0);}
+    else{const cy0=y0+h/2+k*h*0.26,len=w*e;c.moveTo(x0,cy0-6);c.quadraticCurveTo(x0+len*0.5,cy0+8,x0+len,cy0);c.quadraticCurveTo(x0+len*0.5,cy0+4,x0,cy0+6);}
+    c.closePath();c.fill();}
+  c.restore();}
+function drumArt(c,x,y,r){
+  c.fillStyle='#8e1712';c.fillRect(x-r,y-r*0.45,r*2,r*0.9);c.beginPath();c.ellipse(x,y+r*0.45,r,r*0.35,0,0,7);c.fill();
+  c.fillStyle='#e0a83a';for(let i=0;i<5;i++)c.fillRect(x-r+2+i*(r*2-6)/4,y+r*0.2,2,2);
+  c.fillStyle='#e8c99a';c.beginPath();c.ellipse(x,y-r*0.45,r,r*0.35,0,0,7);c.fill();c.strokeStyle='#b8862e';c.lineWidth=1.5;c.stroke();
+}
+// one firecracker lying across the lane; the big one is the 仓 accent. A missed one is burnt out and grey.
+function cracker(c,x,y,w,h,acc,dead,t){
+  const x0=x-w/2,y0=y-h/2;
+  if(dead){c.fillStyle='#3b3433';c.fillRect(x0,y0,w,h);c.fillStyle='#252020';c.fillRect(x0,y0+h*0.65,w,h*0.35);return;}
+  const g=c.createLinearGradient(0,y0,0,y0+h);g.addColorStop(0,acc?'#ff6a52':'#e8463a');g.addColorStop(0.45,acc?'#e42a20':'#c8221c');g.addColorStop(1,'#7c100d');
+  c.fillStyle=g;c.fillRect(x0,y0,w,h);
+  c.fillStyle='#e0a83a';c.fillRect(x0,y0,acc?6:4,h);c.fillRect(x0+w-(acc?6:4),y0,acc?6:4,h);
+  if(acc){c.fillRect(x0+w*0.3,y0,2,h);c.fillRect(x0+w*0.7-2,y0,2,h);c.fillStyle='#ffd84a';c.font='bold 17px serif';c.textAlign='center';c.fillText('仓',x,y+6);}
+  else{c.fillStyle='rgba(255,220,120,0.5)';c.fillRect(x0+8,y0+3,w-16,2);}
+  // the fuse and its spark
+  const fx0=x0+w,fy=y;c.strokeStyle='#d8c39a';c.lineWidth=1.5;c.beginPath();c.moveTo(fx0,fy);c.quadraticCurveTo(fx0+7,fy-2,fx0+9,fy-8);c.stroke();
+  const fl=0.6+0.4*Math.sin(t*40+x0);c.fillStyle='rgba(255,210,80,'+fl+')';c.beginPath();c.arc(fx0+9,fy-9,acc?3.6:2.6,0,7);c.fill();
+}
+// the nian: teal head, gold mane, one ivory horn, red eyes. Same creature in all three levels; mood is 'calm', 'flinch' or 'angry'.
+// The left eye's centre sits at (x-0.27w, y-0.125h) and stays red, so the browser check still finds it.
+function beast(c,x,y,w,h,mood,t){
+  const rx=w/2,ry=h/2;
+  c.fillStyle='#d98a2a';c.beginPath();for(let i=0;i<=16;i++){const a=Math.PI*(1+i/16),R=i%2?1.0:1.28;c.lineTo(x+Math.cos(a)*rx*R*1.06,y-ry*0.1+Math.sin(a)*ry*R*1.25);}c.closePath();c.fill();
+  c.fillStyle='#f2c14e';c.beginPath();for(let i=0;i<=16;i++){const a=Math.PI*(1+i/16),R=i%2?0.98:1.14;c.lineTo(x+Math.cos(a)*rx*R,y-ry*0.1+Math.sin(a)*ry*R*1.12);}c.closePath();c.fill();
+  // horn
+  c.fillStyle='#efe4c8';c.beginPath();c.moveTo(x-rx*0.12,y-ry*0.8);c.quadraticCurveTo(x-rx*0.05,y-ry*1.55,x+rx*0.14,y-ry*1.7);c.quadraticCurveTo(x+rx*0.04,y-ry*1.2,x+rx*0.12,y-ry*0.8);c.closePath();c.fill();
+  c.strokeStyle='#c9b78f';c.lineWidth=1;for(let k=0;k<3;k++){c.beginPath();c.moveTo(x-rx*0.08+k*2,y-ry*(0.95+k*0.2));c.lineTo(x+rx*0.09+k,y-ry*(0.95+k*0.2));c.stroke();}
+  // head
+  const hg=c.createLinearGradient(0,y-ry,0,y+ry);hg.addColorStop(0,'#2a9a84');hg.addColorStop(1,'#145247');c.fillStyle=hg;c.beginPath();c.ellipse(x,y,rx,ry,0,0,7);c.fill();
+  c.fillStyle='#f2c14e';for(const sx of [-1,1]){c.beginPath();c.arc(x+sx*rx*0.72,y+ry*0.18,rx*0.08,0,7);c.fill();c.beginPath();c.arc(x+sx*rx*0.6,y+ry*0.32,rx*0.05,0,7);c.fill();}
+  // brows
+  const ang=mood==='angry'?0.35:mood==='flinch'?-0.25:0;c.strokeStyle='#0b2e28';c.lineWidth=Math.max(3,h*0.07);c.lineCap='round';
+  for(const sx of [-1,1]){c.beginPath();c.moveTo(x+sx*rx*0.72,y-ry*0.5-ang*ry*0.25);c.lineTo(x+sx*rx*0.36,y-ry*0.5+ang*ry*0.3);c.stroke();}c.lineCap='butt';
+  // eyes
+  const er=w*0.1,ey=y-h*0.125;
+  for(const sx of [-1,1]){const ex=x+sx*w*0.27;
+    if(mood==='flinch'){c.strokeStyle='#0b2e28';c.lineWidth=3;c.beginPath();c.moveTo(ex+er*sx,ey-er*0.6);c.lineTo(ex-er*sx*0.6,ey);c.lineTo(ex+er*sx,ey+er*0.6);c.stroke();continue;}   // squeezed shut, > <
+    c.fillStyle='#f2c14e';c.beginPath();c.ellipse(ex,ey,er+2,er*0.85+2,0,0,7);c.fill();
+    c.fillStyle='#e0241f';c.beginPath();c.ellipse(ex,ey,er,er*0.85,0,0,7);c.fill();
+    c.fillStyle='#1a0606';c.beginPath();c.ellipse(ex-sx*er*0.2,ey+er*0.5,er*0.16,er*0.32,0,0,7);c.fill();}
+  // nostrils and mouth
+  c.fillStyle='#0b2e28';c.beginPath();c.arc(x-rx*0.1,y+ry*0.12,rx*0.035,0,7);c.fill();c.beginPath();c.arc(x+rx*0.1,y+ry*0.12,rx*0.035,0,7);c.fill();
+  const mo=mood==='angry'?0.32:mood==='flinch'?0.1:0.2,my=y+ry*0.42;
+  c.fillStyle='#7a0f12';c.beginPath();c.ellipse(x,my,rx*0.5,ry*mo,0,0,7);c.fill();
+  c.fillStyle='#efe4c8';for(const sx of [-1,1]){c.beginPath();c.moveTo(x+sx*rx*0.36,my-ry*mo*0.6);c.lineTo(x+sx*rx*0.28,my+ry*mo*0.9);c.lineTo(x+sx*rx*0.2,my-ry*mo*0.6);c.fill();
+    c.beginPath();c.moveTo(x+sx*rx*0.12,my+ry*mo*0.8);c.lineTo(x+sx*rx*0.07,my-ry*mo*0.4);c.lineTo(x+sx*rx*0.02,my+ry*mo*0.8);c.fill();}
+}
+
+// ---- 页面：缩放、触摸、主循环、过场和结算 ----
+(function(){
+const cv=document.getElementById('c'),cx=cv.getContext('2d'),over=document.getElementById('over'),again=document.getElementById('again'),tip=document.getElementById('tip'),rows=document.getElementById('rows'),tot=document.getElementById('tot');
+const LW=360;let s=1,ox=0,oy=0,LH=640,dpr=1;
+function fit(keepH){const vw=innerWidth,vh=innerHeight;dpr=Math.min(3,devicePixelRatio||1);cv.width=Math.round(vw*dpr);cv.height=Math.round(vh*dpr);
+  if(!keepH){s=Math.min(vw/LW,vh/600);LH=Math.max(600,Math.min(820,vh/s));}s=Math.min(vw/LW,vh/LH);ox=(vw-LW*s)/2;oy=(vh-LH*s)/2;}
+fit(false);
+function clearTip(){HY=Math.max(64,(tip.getBoundingClientRect().bottom-oy)/s+22);}
+let run=null,mode='ready',last=0,overAt=0,pid=null,held=null,asleepAt=0;
+window.G={get run(){return run},get mode(){return mode}};
+const toL=e=>({x:(e.clientX-ox)/s,y:(e.clientY-oy)/s});
+const lvT=()=>{const lv=run&&run.lv;if(!lv)return 0;const k=SND.clock(lv);return k!=null?Math.max(lv.t,k):lv.t;};
+function setTip(){tip.textContent=run.phase==='play'?LEVELS[run.li].tip:'年兽三关 · 怕响、怕红、怕火，一怕一关';clearTip();}
+function newRun(){run=Run((Math.random()*1e9)|0,LH);resetFX();setTip();}
+function startLevel(){run.begin();resetFX();setTip();SND.start(run.lv);
+  if(held&&run.li===2)run.lv.down(held.x,held.y,0);}   // a finger already resting on the glass picks up the torch at once
+cv.addEventListener('pointerdown',e=>{
+  e.preventDefault();if(mode==='over')return;if(pid!==null&&pid!==e.pointerId)return;
+  pid=e.pointerId;try{cv.setPointerCapture(e.pointerId);}catch(_){}
+  const woke=SND.asleep();SND.unlock();const p=toL(e);held=p;
+  if(mode==='ready'){mode='play';last=performance.now();return;}
+  if(run.phase==='play'&&!(woke&&run.li===0))run.lv.down(p.x,p.y,lvT());   // on level 1 the tap that only brings the sound back is not judged as a beat
+},{passive:false});
+cv.addEventListener('pointermove',e=>{if(e.pointerId!==pid)return;e.preventDefault();const p=toL(e);held=p;if(mode==='play'&&run.phase==='play')run.lv.move(p.x,p.y,lvT());},{passive:false});
+function lift(e,cancel){if(e.pointerId!==pid)return;pid=null;held=null;if(mode!=='play'||run.phase!=='play')return;const p=toL(e);run.lv.up(p.x,p.y,lvT(),cancel);}
+cv.addEventListener('pointerup',e=>lift(e,false));
+cv.addEventListener('pointercancel',e=>lift(e,true));
+cv.addEventListener('lostpointercapture',e=>{if(e.pointerId===pid)lift(e,true);});
+document.addEventListener('touchmove',e=>e.preventDefault(),{passive:false});
+document.addEventListener('gesturestart',e=>e.preventDefault());
+addEventListener('resize',()=>{fit(true);clearTip();});
+// page hidden: pause the music so its clock, and the level with it, stops; shown again: carry on (if the browser wants a tap first, the level waits and says so)
+document.addEventListener('visibilitychange',()=>{if(!AC)return;if(document.hidden){if(AC.state==='running'){try{const p=AC.suspend();if(p&&p.catch)p.catch(()=>{});}catch(_){}}}else SND.wake();});
+again.addEventListener('click',()=>{if(performance.now()-overAt<700)return;over.style.display='none';again.classList.remove('on');newRun();mode='ready';pid=null;held=null;});
+function finish(){
+  mode='over';overAt=performance.now();   // the music was stopped when the level ended; the closing gong after it is left to ring
+  const total=run.scores.reduce((a,b)=>a+b,0);
+  rows.innerHTML=LEVELS.map((L,i)=>'<div>'+L.name+'　<b>'+(run.scores[i]==null?'—':run.scores[i])+'</b></div>').join('');
+  tot.textContent=String(total);over.style.display='flex';setTimeout(()=>again.classList.add('on'),700);
+}
+function frame(now){
+  requestAnimationFrame(frame);
+  const fdt=Math.min(0.05,(now-last)/1000);last=now;
+  if(mode==='play'){
+    if(run.phase==='card'){run.ct+=fdt;if(run.ct>=CARD)startLevel();}
+    else{
+      const lv=run.lv,k=SND.clock(lv);lv.step(k!=null?Math.max(0,Math.min(0.1,k-lv.t)):fdt);
+      if(lv.over){run.scores[run.li]=lv.score;SND.stop();if(AC)bigGong(AC.currentTime);
+        if(run.li<LEVELS.length-1){run.li++;run.phase='card';run.ct=0;run.lv=null;setTip();}
+        else{LEVELS[run.li].draw(cx,lv,LW,LH,lv.t);finish();}}   // one last pass over the level's events, so the hit that ended the run is still heard and felt; the result page paints over this picture below
+    }
+  }
+  cx.setTransform(dpr,0,0,dpr,0,0);cx.fillStyle='#0a0807';cx.fillRect(0,0,innerWidth,innerHeight);
+  cx.setTransform(dpr*s,0,0,dpr*s,dpr*ox,dpr*oy);
+  cx.save();cx.beginPath();cx.rect(0,0,LW,LH);cx.clip();cx.fillStyle='#15110f';cx.fillRect(0,0,LW,LH);   // nothing is drawn outside the field
+  asleepAt=mode==='play'&&run.phase==='play'&&SND.asleep()?(asleepAt||now):0;
+  if(mode==='over')night(cx,LW,LH,now/1000,LH-150);   // the result page sits on a clean night scene, not on the last frame of level 3
+  else if(run.phase==='play'&&run.lv){LEVELS[run.li].draw(cx,run.lv,LW,LH,lvT());
+    if(asleepAt&&now-asleepAt>400){cx.fillStyle='#000c';cx.fillRect(0,LH*0.42,LW,64);cx.fillStyle='#fff';cx.font='bold 22px sans-serif';cx.textAlign='center';cx.fillText('声音停了，点一下继续',LW/2,LH*0.42+40);}}
+  else{
+    const L=LEVELS[run.li],tt=now/1000;night(cx,LW,LH,tt,LH-150);{const hd=headUnder(LH*0.25,35);beast(cx,LW/2,Math.max(LH*0.16,hd.y),hd.ry*120/35,hd.ry*2,run.li===0?'calm':'flinch',tt);}cx.textAlign='center';
+    if(run.li>0){cx.fillStyle='#c9bfae';cx.font='16px sans-serif';cx.fillText(LEVELS[run.li-1].name+'　'+run.scores[run.li-1]+' 分',LW/2,LH*0.28);}
+    cx.fillStyle='#fff';cx.font='bold 34px sans-serif';cx.fillText(L.name,LW/2,LH*0.4);
+    cx.fillStyle='#d8cfc8';cx.font='17px sans-serif';L.how.split('\n').forEach((t,i)=>cx.fillText(t,LW/2,LH*0.4+44+i*28));
+    if(mode==='ready'){cx.fillStyle='#c8282a';cx.fillRect(LW/2-110,LH*0.62,220,60);cx.strokeStyle='#e0a83a';cx.lineWidth=2;cx.strokeRect(LW/2-106,LH*0.62+4,212,52);cx.fillStyle='#fff';cx.font='bold 24px sans-serif';cx.fillText('点一下开始',LW/2,LH*0.62+39);
+      cx.fillStyle='#b8ad9c';cx.font='14px sans-serif';cx.fillText('三关连着玩，开声音更好',LW/2,LH*0.62+90);}
+    else{cx.fillStyle='#c8282a';cx.fillRect(LW/2-100,LH*0.62,200*Math.min(1,run.ct/CARD),6);}
+  }
+  cx.restore();
+  if(ox>1||oy>1){cx.strokeStyle='#c8282a66';cx.lineWidth=1.5/s;cx.strokeRect(0,0,LW,LH);}   // landscape and desktop: show where the field ends
+}
+newRun();requestAnimationFrame(frame);
+})();
+</script>
+</body></html>

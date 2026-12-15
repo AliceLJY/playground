@@ -197,6 +197,12 @@ jobs:
           node --check src/game.js
           node --test tests/*.test.cjs
 
+      - name: Check Nian
+        working-directory: nian
+        run: |
+          # 年兽三关：整页一个 index.html，测试从页面里取出同一份脚本，在 Node 里跑规则、自动驾驶和假 DOM 整局
+          node --test tests/*.test.cjs
+
       - name: Check Tear Calendar
         working-directory: tear-calendar
         run: |
@@ -563,6 +569,12 @@ jobs:
           mkdir -p _site/shouying
           cp shouying/index.html _site/shouying/index.html
           cp -R shouying/src _site/shouying/
+
+      - name: Assemble Nian
+        run: |
+          # 年兽三关：二维画布的手感版小游戏，单文件，没有构建步骤，原样发布
+          mkdir -p _site/nian
+          cp nian/index.html _site/nian/index.html
 
       - name: Assemble Tear Calendar
         run: |
