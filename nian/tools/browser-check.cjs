@@ -1,12 +1,12 @@
 // NODE_PATH="$(npm root -g)" node tools/browser-check.cjs <url of nian/> <out-dir> [parts]
-// parts (optional, comma separated): runs, interrupt, late, short, turn, frames, home. Leave it out to run everything.
+// parts (optional, comma separated): runs, interrupt, late, short, turn, edge, frames, home. Leave it out to run everything.
 // Real Chromium, real input. In four viewports (two portrait phones, a phone held sideways, a desktop with a mouse) the three
 // levels are played from 「点一下开始」 to the result page and 「再来」: taps for level 1, flicks and drags sent as touch sequences
 // (CDP Input.dispatchTouchEvent) on the phones and as mouse moves on the desktop. Along the way: sound only after the first tap,
 // taps land on the beat, the torch follows the finger, the score line is not under the tip bar, the closing gong is not cut off,
 // 「再来」 is big enough and on screen, a second run starts clean, nothing is requested from outside, no page errors.
 // Then the cases a full run does not reach: sound interrupted or the page hidden mid-level, short and narrow screens, turning the
-// phone mid-level, frame time, and the home page card with its cover.
+// phone mid-level, the field's edge on a desktop, frame time with and without a slowed-down CPU, and the home page card with its cover.
 // Levels are skipped (lv.t = lv.end) only in those extra layout checks. Screenshots are written to <out-dir> and still have to
 // be opened and read: passing here does not prove the picture is right. A headless browser cannot really hide a tab or play
 // sound, so "hidden" is a dispatched visibilitychange and "interrupted" is AudioContext.suspend(); real phones need a person.
@@ -48,6 +48,14 @@ function helpers() {
     },
     // level 1: the colour at the middle of the nian's left eye
     eye() { const g = this.geo(), lv = G.run.lv, c = document.getElementById('c'), d = c.width / innerWidth, ny = 110 + lv.threat * (lv.hitY - 260); return [...c.getContext('2d').getImageData(Math.round((g.ox + 147.6 * g.s) * d), Math.round((g.oy + (ny + 26.25) * g.s) * d), 1, 1).data].slice(0, 3); },
+    // level 3: the box (in field units) around the orange life dots near the top of the field
+    lives() { const g = this.geo(), c = document.getElementById('c'), d = c.width / innerWidth, W = Math.ceil(360 * g.s * d), H = Math.ceil(110 * g.s * d), im = c.getContext('2d').getImageData(Math.round(g.ox * d), Math.round(g.oy * d), W, H).data; let x0 = 1e9, x1 = -1, y0 = 1e9, y1 = -1, n = 0;
+      for (let y = 0; y < H; y++) for (let x = 0; x < W; x++) { const i = (y * W + x) * 4; if (im[i] > 240 && im[i + 1] > 135 && im[i + 1] < 175 && im[i + 2] > 20 && im[i + 2] < 70) { n++; x0 = Math.min(x0, x); x1 = Math.max(x1, x); y0 = Math.min(y0, y); y1 = Math.max(y1, y); } }
+      return { n, box: [x0, y0, x1, y1].map(v => +(v / d / g.s).toFixed(1)), tipBottom: +((document.getElementById('tip').getBoundingClientRect().bottom - g.oy) / g.s).toFixed(1) }; },
+    // level 1: how many pixels under the gold line carry the gold of the 「先听两小节锣鼓」 line
+    introGold() { const g = this.geo(), lv = G.run.lv, c = document.getElementById('c'), d = c.width / innerWidth, x = Math.round((g.ox + 70 * g.s) * d), y = Math.round((g.oy + (lv.hitY + 56) * g.s) * d), w = Math.round(220 * g.s * d), h = Math.round(62 * g.s * d), im = c.getContext('2d').getImageData(x, y, w, h).data; let n = 0;
+      for (let i = 0; i < im.length; i += 4) if (Math.abs(im[i] - 255) < 4 && Math.abs(im[i + 1] - 216) < 4 && Math.abs(im[i + 2] - 74) < 4) n++; return n; },
+    px(x, y) { const c = document.getElementById('c'), d = c.width / innerWidth; return [...c.getContext('2d').getImageData(Math.round(x * d), Math.round(y * d), 1, 1).data].slice(0, 3); },
     result() { const b = document.getElementById('again'), r = b.getBoundingClientRect(), rows = document.getElementById('rows').getBoundingClientRect(), hit = document.elementFromPoint(r.x + r.width / 2, r.y + r.height / 2); return { rows: document.getElementById('rows').innerText, tot: document.getElementById('tot').textContent, scores: G.run.scores.slice(), again: { x: r.x, y: r.y, w: r.width, h: r.height }, rowsTop: rows.top, onScreen: rows.top >= 0 && r.top >= 0 && r.bottom <= innerHeight && r.left >= 0 && r.right <= innerWidth, hit: hit === b, vh: innerHeight }; },
     skip() { const r = G.run; if (r.phase === 'play') r.lv.t = r.lv.end; },
     frames(n) { return new Promise(res => { const ts = []; function f(t) { ts.push(t); if (ts.length <= n) requestAnimationFrame(f); else { const d = ts.slice(1).map((x, i) => x - ts[i]).sort((a, b) => a - b); res({ median: +d[d.length >> 1].toFixed(1), p95: +d[Math.floor(d.length * 0.95)].toFixed(1) }); } } requestAnimationFrame(f); }); },
@@ -87,7 +95,8 @@ function helpers() {
       if (s.phase === 'card') { if (held) { await S.up(); held = false; } if (last && last.phase === 'play') R.levels[last.li] = last; if (s.ct > 1.3) await once(`L${s.li + 1}-0card`); last = s; await sleep(40); continue; }
       const li = s.li, T = s.t; last = s;
       if (li !== lastLi) { lastLi = li; if (!R.firstState) R.firstState = s; R.levelStart = R.levelStart || []; R.levelStart[li] = { ac: s.ac, srcs: s.srcs }; }
-      if (T > 1.2 && !done.has('hud' + li)) { done.add('hud' + li); R.hud[li] = await S.ev(() => __chk.hud()); if (li === 0) R.eye = await S.ev(() => __chk.eye()); }
+      if (T > 1.2 && !done.has('hud' + li)) { done.add('hud' + li); R.hud[li] = await S.ev(() => __chk.hud()); if (li === 0) { R.eye = await S.ev(() => __chk.eye()); R.intro = await S.ev(() => __chk.introGold()); } if (li === 2) R.lives = await S.ev(() => __chk.lives()); }
+      if (li === 0 && T > 5 && R.introAfter == null) R.introAfter = await S.ev(() => __chk.introGold());
       if (T > 1.5) await once(`L${li + 1}-1start`); if (T > s.end * 0.5) await once(`L${li + 1}-2mid`); if (T > s.end - 1.6) await once(`L${li + 1}-3end`);
       if (li === 0) {
         if (s.next != null) { const now = s.k != null ? Math.max(s.t, s.k) : s.t, wait = (s.next - now) * 1000 - 12; if (wait < 400) { if (wait > 0) await sleep(wait); await S.tap(vw * 0.5, vh * 0.8); await sleep(70); continue; } }
@@ -110,6 +119,7 @@ function helpers() {
     }
     if (held) await S.up(); if (last && last.phase === 'play') R.levels[last.li] = last;
     await sleep(150); R.gong = await S.ev(() => srcs.length); await once('R-0just-ended');
+    R.under = await S.ev(() => { const g = __chk.geo(); return __chk.px(g.ox + 146.5 * g.s, g.oy + 62.25 * g.s); });   // where the level 3 nian's left eye was
     R.res = await S.ev(() => __chk.result());
     await S.tap(R.res.again.x + R.res.again.w / 2, R.res.again.y + R.res.again.h / 2); await sleep(60); R.instant = (await S.snap()).mode;
     await sleep(850); await S.shot(tag + 'R-1result'); R.wall = (Date.now() - t0) / 1000;
@@ -129,10 +139,14 @@ function helpers() {
     check(`${name}: level 2, real flicks throw paper and hit the nian (at least 10 throws, 5 hits)`, B && B.stats.throws >= 10 && B.stats.hits >= 5 && B.score > 0, B && { stats: B.stats, score: B.score });
     check(`${name}: level 3, the torch follows the ${S.touch ? 'finger' : 'mouse'} one to one`, R.oneToOne && Math.abs(R.oneToOne.moved - R.oneToOne.expected) < 1.5, R.oneToOne);
     if (die) check(`${name}: level 3, a torch that never moves loses its three lives and the run still reaches the result page`, C && C.lives <= 1 && C.t < C.end - 1 && R.res.scores.length === 3, C && { lives: C.lives, t: C.t });
+    if (die) check(`${name}: the hit that took the last life is still heard as the result page appears (gong plus the hit)`, R.gong >= 6, { sourcesAlive: R.gong });
     // the scripted dodger polls the page every 25 ms and is slower than a person when the machine is busy, so it is asked to last, not to be flawless
     else check(`${name}: level 3, a dragged torch dodges for 20 s or more of the 36 (one left alone is caught within about 10)`, C && C.t >= 20 && C.score > 150, C && { lives: C.lives, t: C.t, score: C.score });
     check(`${name}: the score line sits clear below the tip bar (2 px or more) in all three levels`, R.hud.length === 3 && R.hud.every(h => h && h.scoreTop >= 0 && h.scoreTop >= h.tipBottom + 2), R.hud);
+    check(`${name}: level 1 says 「先听两小节锣鼓」 under the gold line while the opening bars play, and takes it away once the firecrackers arrive`, R.intro > 50 && R.introAfter === 0, { goldPixelsDuring: R.intro, after: R.introAfter });
+    check(`${name}: level 3, the three lives sit under the score, clear of the tip bar and left of the nian's head`, R.lives && R.lives.n > 30 && R.lives.box[2] < 90 && R.lives.box[1] > R.lives.tipBottom + 2 && R.lives.box[1] > 64, R.lives);
     check(`${name}: the closing gong is still sounding when the result page appears`, R.gong >= 5, { sourcesAlive: R.gong });
+    check(`${name}: under the result panel the canvas shows the night sky, not the last frame of level 3 (no red eye where the nian's was)`, R.under && !(R.under[0] > 150 && R.under[1] < 90), R.under);
     const sum = R.res.scores.reduce((a, b) => a + b, 0);
     check(`${name}: result page lists three levels and a total that is their sum`, ['怕响', '怕红', '怕火'].every(n => R.res.rows.includes(n)) && R.res.scores.length === 3 && R.res.tot === String(sum), R.res);
     check(`${name}: 「再来」 is at least 44 px, fully on screen and is what a tap at its centre hits`, R.res.again.h >= 44 && R.res.again.w >= 44 && R.res.onScreen && R.res.hit, R.res);
@@ -194,12 +208,30 @@ function helpers() {
     check('turn: after turning the phone mid-level the canvas refits and the torch still follows one to one', Math.abs(g.cw - 664 * g.dpr) <= 1 && Math.abs(g.ch - 390 * g.dpr) <= 1 && Math.abs((b.x - a.x) - 40 / g.s) < 1.5, { canvas: [g.cw, g.ch], moved: +(b.x - a.x).toFixed(1), expected: +(40 / g.s).toFixed(1) });
     await S.ctx.close();
   }
+  // desktop: the field is a strip in the middle. Nothing may be drawn outside it, and its edge is marked
+  if (want('edge')) {
+    const S = await open('edge', VIEWS.desk); await S.tap(640, 400); await S.skipTo(1);
+    const out = await S.until(() => { const L = G.run.lv && G.run.lv.lamp; return L && (L.x < -12 || L.x > 372); }, null, 38000);
+    const r = out && await S.ev(() => { const g = __chk.geo(), L = G.run.lv.lamp; return { lamp: +L.x.toFixed(1), atLamp: __chk.px(g.ox + L.x * g.s, g.oy + L.y * g.s), margin: __chk.px(g.ox - 20, 300), left: __chk.px(g.ox, 300), right: __chk.px(g.ox + 360 * g.s, 300) }; }); await S.shot('L2-lantern-outside');
+    check('edge: on a desktop the flying lantern is not drawn outside the field (where its centre is, the margin colour shows)', r && String(r.atLamp) === String(r.margin) && Math.max(...r.margin) < 20, r);
+    check('edge: on a desktop the field has a red edge line on both sides', r && [r.left, r.right].every(p => p[0] > p[1] + 25 && p[0] > p[2] + 15), r);
+    await S.ctx.close();
+  }
   // frame time in each level (measured alone, after the parallel runs are over)
   if (want('frames')) {
     const S = await open('frames', VIEWS.p390); await S.tap(195, 460); const ft = [];
     for (const li of [0, 1, 2]) { await S.skipTo(li); await sleep(2000); ft.push(await S.ev(() => __chk.frames(120))); }
     check('frame time: median under 20 ms in each level on this machine (headless, 390x664 at 2x)', ft.every(f => f.median < 20), ft);
     await S.ctx.close();
+    // the same with three times the pixels and the CPU slowed four times: a stand-in for a slow phone. A headless browser draws the
+    // canvas on the CPU, so this is harsher than a phone with a working GPU; it is here to catch a frame that got much more expensive.
+    const ctx = await browser.newContext({ viewport: { width: 390, height: 664 }, hasTouch: true, isMobile: true, deviceScaleFactor: 3 }), page = await ctx.newPage(), cdp = await ctx.newCDPSession(page);
+    page.on('pageerror', e => errors.push(`slow: ${e}`)); page.on('request', r => requests.push(r.url())); await ctx.addInitScript(helpers); await page.goto(base); await page.waitForFunction(() => window.G && G.run, null, { polling: 50 }); await page.waitForTimeout(300);
+    await page.touchscreen.tap(195, 460); await cdp.send('Emulation.setCPUThrottlingRate', { rate: 4 }); const slow = [];
+    for (const li of [0, 1, 2]) { for (let i = 0; i < 400; i++) { if (await page.evaluate(li => { const r = G.run; if (r.phase === 'play' && r.li < li) __chk.skip(); return r.phase === 'play' && r.li >= li; }, li)) break; await sleep(60); }
+      await page.waitForFunction(() => G.run.lv && G.run.lv.t > (G.run.li === 0 ? 4.5 : 2), null, { polling: 100, timeout: 60000 }); slow.push(await page.evaluate(() => __chk.frames(180))); }
+    check('frame time, slow phone stand-in (3x pixels, CPU slowed 4 times): median under 20 ms in each level on this machine', slow.every(f => f.median < 20), slow);
+    await ctx.close();
   }
   const pageUrl = new URL(base).href, outside = requests.filter(u => u !== pageUrl);
   check('the game requests nothing but its own page', requests.length > 0 && !outside.length, outside.slice(0, 5));
