@@ -4,7 +4,7 @@
 
 A plain tile-matching game (the "connect two" kind), with the tiles replaced by the little people from the [Pixel Office](../ai-office/). Tap two identical tiles; if a line with at most two turns can join them (the line may run around the outside of the board), they disappear. Clear the board to finish the level.
 
-- Five levels, with the board growing from 4×6 to 6×8. Level one has four people who look nothing alike; each level after that mixes in people who look more and more alike, and the last level brings in all thirteen, including the boss and CC, whose shirts are only a shade apart.
+- Five levels, all open from the start screen (you can also switch from the pause panel mid-game), with the board growing from 4×6 to 6×8. Level one has four people who look nothing alike; each level after that mixes in people who look more and more alike, and the last level brings in all thirteen, including the boss and CC, whose shirts are only a shade apart.
 - Each level has a countdown, 3 hints and 2 shuffles. If no move is left, the board is reshuffled for you for free.
 - When a pair is cleared, the two little people wave or hop; after each level everyone lines up in the office for a group photo.
 - Made for a phone held upright in one hand, one to three minutes per level, readable with the sound off.

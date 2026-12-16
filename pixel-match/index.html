@@ -23,6 +23,22 @@ button.main{background:#e8963a;border-color:#c8732a;color:#fff;min-height:56px;f
 #panel h2{margin:0 0 6px;font-size:22px;color:#8a4a3e}
 #panel p{margin:6px 0 12px;font-size:16px;line-height:1.55}
 #panel .row{display:flex;gap:10px;justify-content:center;flex-wrap:wrap}
+#levels{margin-top:10px}
+#levels p{margin:0 0 6px;font-size:14px}
+#level-row{display:flex;gap:8px;justify-content:center}
+#level-row button{flex:1;min-width:44px;max-width:64px;height:54px;padding:0;font-size:19px}
+#level-row small{display:block;margin-top:2px;font-weight:400;font-size:12px}
+@media (max-height:620px) and (max-width:599px){#panel.title h1{display:none}#panel.title #panel-text{margin-top:0}}
+@media (max-height:480px) and (min-width:600px){
+#panel.title{width:min(680px,calc(100vw - 32px))}
+#panel.title .card{display:grid;grid-template-columns:auto 1fr;column-gap:18px;align-items:center;padding:10px 16px}
+#panel.title h1,#panel.title #panel-text{grid-column:1/-1}
+#panel.title h1{font-size:22px;margin:0}
+#panel.title #panel-text{margin:2px 0 6px;font-size:14px}
+#panel.title #panel-text br{display:none}
+#panel.title #levels{margin:0}
+#panel.title #levels p{margin:0 0 4px}
+}
 noscript{color:#45534b;font:16px sans-serif;position:fixed;inset:0;display:grid;place-items:center}
 </style>
 </head>
@@ -32,6 +48,7 @@ noscript{color:#45534b;font:16px sans-serif;position:fixed;inset:0;display:grid;
 <h1 id="panel-title"></h1>
 <p id="panel-text"></p>
 <div class="row" id="panel-buttons"></div>
+<div id="levels" role="group" aria-label="选关" hidden><p>或者直接挑一关</p><div id="level-row"></div></div>
 </div></div>
 <div id="bar" hidden>
 <button id="hint-btn" type="button" aria-label="提示">提示<small id="hint-n"></small></button>

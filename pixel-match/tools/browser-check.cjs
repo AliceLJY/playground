@@ -85,6 +85,41 @@ async function open(browser, query, vp, dpr) {
     await ctx.close();
   }
 
+  // ---- 2b 选关：开始画面直接挑一关；暂停、时间到、全部通关后都能回去换一关 ----
+  {
+    const { ctx, page, errors } = await open(browser, '', PHONE, 3);
+    const probe = () => page.evaluate(() => window.__pixelMatch.probe());
+    const btn = (name) => page.getByRole('button', { name, exact: true });
+    const tap = (name) => btn(name).tap({ timeout: 2000 }).then(() => true, () => false);
+    const went = [];
+    for (let i = 0; i < C.LEVELS.length; i++) {
+      const a = await tap(`第 ${i + 1} 关`), intro = await probe();
+      const b = a && await tap('开始'), play = await probe();
+      went.push(a && b && intro.mode === 'intro' && intro.level === i && play.mode === 'play' && play.level === i && play.remaining === C.LEVELS[i].cols * C.LEVELS[i].rows);
+      if (!(await tap('暂停') && await tap('换一关') && (await probe()).mode === 'title')) { went[i] = false; break; }
+    }
+    check('开始画面 1–5 关都能直接选，进去的就是那一关；暂停后「换一关」回到开始画面', went.length === C.LEVELS.length && went.every(Boolean), JSON.stringify(went));
+    for (const [v, name] of [['lost', '时间到'], ['final', '全部通关']]) {
+      await page.goto(new URL(`?view=${v}`, root).href); await page.waitForFunction(() => window.__pixelMatch && window.__pixelMatch.ready, null, { polling: 100 });
+      check(`${name}以后「换一关」回到开始画面`, await tap('换一关') && (await probe()).mode === 'title' && await btn('第 5 关').count() === 1);
+    }
+    check('选关全程无报错', !errors.length, errors.join(' | '));
+    await ctx.close();
+  }
+  for (const [w, h, dpr] of [[390, 664, 3], [412, 700, 2.625], [360, 600, 2], [375, 548, 2], [320, 568, 2], [1280, 720, 1], [844, 390, 3]]) {
+    const { ctx, page } = await open(browser, '', [w, h], dpr);
+    await page.waitForTimeout(250);
+    const r = await page.evaluate(() => {
+      const hit = (b) => { const q = b.getBoundingClientRect(), e = document.elementFromPoint(q.x + q.width / 2, q.y + q.height / 2); return q.top >= 0 && q.left >= 0 && q.bottom <= innerHeight && q.right <= innerWidth && q.width >= 44 && q.height >= 44 && b.contains(e); };
+      const bs = [...document.querySelectorAll('#panel button')], box = window.__pixelMatch.probe().photoBox, card = document.querySelector('#panel .card').getBoundingClientRect();
+      return { n: bs.length, ok: bs.every(hit), photoBottom: box && box.bottom, photoHeight: box && box.bottom - box.top, cardTop: card.top, cardHeight: card.height };
+    });
+    check(`开始画面 ${w}×${h}：开始和五个选关按钮都完整、点得到、≥44px`, r.n === 6 && r.ok, JSON.stringify(r));
+    check(`开始画面 ${w}×${h}：合影没被面板盖住，也没缩没了`, r.photoBottom != null && r.photoBottom <= r.cardTop && r.photoHeight >= 100, JSON.stringify(r));
+    await page.screenshot({ path: path.join(out, `title-${w}x${h}.png`) });
+    await ctx.close();
+  }
+
   // ---- 3 版式：多种手机视口里，按钮完整在可视区、点得到、够大；棋盘在顶栏和底栏之间 ----
   for (const [w, h, dpr] of [[390, 664, 3], [412, 700, 2.625], [360, 600, 2], [375, 548, 2], [1280, 720, 1], [844, 390, 3]]) {
     const { ctx, page } = await open(browser, '?view=wide', [w, h], dpr);
@@ -103,8 +138,8 @@ async function open(browser, query, vp, dpr) {
     // 结尾页按钮
     await ctx.close();
     const end = await open(browser, '?view=final', [w, h], dpr);
-    const eb = await end.page.evaluate(() => [...document.querySelectorAll('#panel button')].map((b) => { const q = b.getBoundingClientRect(), hit = document.elementFromPoint(q.x + q.width / 2, q.y + q.height / 2); return q.top >= 0 && q.bottom <= innerHeight && q.left >= 0 && q.right <= innerWidth && q.height >= 44 && b.contains(hit); }));
-    check(`版式 ${w}×${h}：合影页「再玩一遍」完整在可视区`, eb.length && eb.every(Boolean));
+    const eb = await end.page.evaluate(() => [...document.querySelectorAll('#panel-buttons button')].map((b) => { const q = b.getBoundingClientRect(), hit = document.elementFromPoint(q.x + q.width / 2, q.y + q.height / 2); return q.top >= 0 && q.bottom <= innerHeight && q.left >= 0 && q.right <= innerWidth && q.height >= 44 && b.contains(hit); }));
+    check(`版式 ${w}×${h}：合影页「再玩一遍」「换一关」完整在可视区`, eb.length === 2 && eb.every(Boolean));
     await end.page.screenshot({ path: path.join(out, `layout-final-${w}x${h}.png`) });
     await end.ctx.close();
   }

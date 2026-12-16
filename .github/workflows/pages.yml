@@ -548,6 +548,10 @@ jobs:
           mkdir -p _site/pixel-match
           cp pixel-match/index.html _site/pixel-match/index.html
           cp -R pixel-match/src _site/pixel-match/
+          # 引用带提交号：免得新页面配上浏览器里缓存的旧脚本
+          V="${GITHUB_SHA::8}"
+          sed -i -E "s#\"(src/[a-z]+\.js)\"#\"\1?v=$V\"#g" _site/pixel-match/index.html
+          test "$(grep -o "?v=$V" _site/pixel-match/index.html | wc -l)" -eq 5
 
       - name: Assemble Coal Build
         run: |

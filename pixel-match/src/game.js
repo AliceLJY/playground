@@ -12,10 +12,11 @@
   const FONT = '"PingFang SC","Hiragino Sans GB","Microsoft YaHei",system-ui,sans-serif';
 
   const panel = $('#panel'), bar = $('#bar');
+  const levels = $('#levels'), levelRow = $('#level-row'); // 浏览器缓存里的旧页面没有这两块，下面都要容得下空
   let dpr = 1, vw = 0, vh = 0, L = null, sprites = new Map(), likeFn = null, backdrop = null;
   let mode = 'title', level = 0, seed = Number(params.get('seed')) || (Date.now() % 100000), game = null;
   let photoAge = 0, photoWait = 0, wonAt = null, frozen = false, pilot = null, pilotStep = null, pilotWait = 0, last = 0, ready = false;
-  let viewState = null, drawTimes = [], errors = [];
+  let viewState = null, drawTimes = [], errors = [], titleReserve = 0, photoBox = null;
   const ctx2 = (c) => ({ set fillStyle(v) { c.fillStyle = v; }, get fillStyle() { return c.fillStyle; }, fillRect: (x, y, w, h) => c.fillRect(x, y, w, h), setScale(s, ox, oy) { c.setTransform(s, 0, 0, s, ox, oy); } });
 
   // ---------------- 版面与缓存 ----------------
@@ -23,7 +24,7 @@
     dpr = Math.min(3, Math.max(1, window.devicePixelRatio || 1));
     vw = window.innerWidth; vh = window.innerHeight;
     canvas.width = Math.round(vw * dpr); canvas.height = Math.round(vh * dpr);
-    relayout(); paintBackdrop();
+    relayout(); paintBackdrop(); measureTitle();
     bar.style.height = `calc(${L.bar}px + env(safe-area-inset-bottom))`;
     for (const b of bar.querySelectorAll('button')) b.style.height = `${L.bar - 20}px`;
   }
@@ -133,9 +134,12 @@
   }
 
   // 合影：办公室一角，这一关的人排成一两排一起挥手喊「茄子」。
-  function drawPhoto(age, ids, caption) {
-    const W = 200, H = 150, s = Math.max(1, Math.floor(Math.min((vw * dpr - D(24)) / W, (vh * dpr - D(L.hud + 190)) / H)));
-    const ox = Math.round((canvas.width - W * s) / 2), oy = Math.max(D(L.hud + 10), Math.round((canvas.height - D(170) - H * s) / 2));
+  // reserve：给底下面板留的高度（CSS 像素）；开始画面按面板实际高度留，合影整张露在面板上面。
+  function drawPhoto(age, ids, caption, reserve = 0) {
+    const W = 200, H = 150, s = Math.max(1, Math.floor(Math.min((vw * dpr - D(24)) / W, (vh * dpr - D(L.hud + (reserve ? reserve + 18 : 190))) / H)));
+    const ox = Math.round((canvas.width - W * s) / 2), oy = reserve
+      ? Math.round((D(L.hud) + canvas.height - D(reserve) - H * s) / 2)
+      : Math.max(D(L.hud + 10), Math.round((canvas.height - D(170) - H * s) / 2));
     const p = ctx2(g); p.setScale(s, ox, oy);
     const r = (c, x, y, w, h) => { g.fillStyle = c; g.fillRect(x, y, w, h); };
     r('#6d725e', -3, -3, W + 6, H + 6); r('#f1e7ce', 0, 0, W, 64); r('#c7c7ac', 0, 58, W, 7); r('#8c967d', 0, 63, W, 3);
@@ -184,7 +188,8 @@
     g.drawImage(backdrop, 0, 0);
     if (mode === 'title') {
       text('像素连连看', vw / 2, L.hud / 2, 19, '#8a4a3e');
-      drawPhoto(now, F.ROSTER.map((f) => f.id), '');
+      const b = drawPhoto(now, F.ROSTER.map((f) => f.id), '', titleReserve);
+      photoBox = { top: b.oy / dpr, bottom: (b.oy + b.H * b.s) / dpr };
     } else if (mode === 'photo' || mode === 'done') {
       drawHud();
       const ids = C.LEVELS[level].types, used = Math.round(game.finishedAt);
@@ -202,6 +207,7 @@
   // ---------------- 流程与界面 ----------------
   function showPanel(title, msg, buttons, top) {
     $('#panel-title').textContent = title; $('#panel-text').innerHTML = msg;
+    panel.classList.remove('title'); if (levels) levels.hidden = true;
     const box = $('#panel-buttons'); box.innerHTML = '';
     for (const [label, fn, main] of buttons) { const b = document.createElement('button'); b.type = 'button'; b.textContent = label; if (main) b.className = 'main'; b.addEventListener('click', fn); box.append(b); }
     panel.style.top = top; panel.style.bottom = ''; panel.hidden = false;
@@ -217,7 +223,14 @@
   function toTitle() {
     mode = 'title'; game = null; level = 0; relayout(); paintBackdrop(); updateBar();
     showBottomPanel('像素连连看', '点两张一样的小人，<br>中间能用拐弯不超过两次的线连上，就消掉。<br>越往后，长得越像。', [['开始玩', () => toIntro(0), true]]);
+    panel.classList.add('title'); if (levels) levels.hidden = false; measureTitle();
   }
+  function measureTitle() { if (mode === 'title' && !panel.hidden) titleReserve = vh - panel.getBoundingClientRect().top; }
+  // 选关：五关都开着，点哪关就从哪关的认人页开始。
+  if (levelRow) C.LEVELS.forEach((lv, i) => {
+    const b = document.createElement('button'); b.type = 'button'; b.setAttribute('aria-label', `第 ${i + 1} 关`);
+    b.innerHTML = `${i + 1}<small>${lv.types.length} 位</small>`; b.addEventListener('click', () => toIntro(i)); levelRow.append(b);
+  });
   function toIntro(lv) {
     level = lv; mode = 'intro'; game = null; relayout(); paintBackdrop(); updateBar();
     const n = C.LEVELS[lv].types.length, lead = lv === 0 ? '先认识四位同事。' : lv === C.LEVELS.length - 1 ? '全员上场，包括长得最像的那几对。' : '又来了几位，有的长得挺像。';
@@ -231,17 +244,17 @@
   function onWon() {
     mode = level === C.LEVELS.length - 1 ? 'done' : 'photo'; photoAge = 0; updateBar();
     const used = Math.round(game.finishedAt);
-    if (mode === 'done') showBottomPanel('全员到齐！', `五关全过，最后一关用了 ${used} 秒。`, [['再玩一遍', () => toIntro(0), true]]);
+    if (mode === 'done') showBottomPanel('全员到齐！', `五关全过，最后一关用了 ${used} 秒。`, [['再玩一遍', () => toIntro(0), true], ['换一关', toTitle]]);
     else showBottomPanel(`第 ${level + 1} 关过了`, `用了 ${used} 秒，大家出来合个影。`, [['下一关', () => toIntro(level + 1), true]]);
   }
   function onLost() {
     mode = 'lost'; updateBar();
-    showPanel('时间到', `这关还剩 ${C.remaining(game) / 2} 对。<br>再来一盘，提示和洗牌都补满。`, [['再来一次', () => startLevel(level), true], ['回到开头', toTitle]], `${L.hud + 40}px`);
+    showPanel('时间到', `这关还剩 ${C.remaining(game) / 2} 对。<br>再来一盘，提示和洗牌都补满。`, [['再来一次', () => startLevel(level), true], ['换一关', toTitle]], `${L.hud + 40}px`);
   }
   function pause() {
     if (mode !== 'play') return;
     mode = 'paused'; updateBar();
-    showPanel('歇一会儿', '计时停了。', [['继续', resume, true], ['重开本关', () => startLevel(level)]], `${L.hud + 40}px`);
+    showPanel('歇一会儿', '计时停了。', [['继续', resume, true], ['重开本关', () => startLevel(level)], ['换一关', toTitle]], `${L.hud + 40}px`);
   }
   function resume() { if (mode !== 'paused') return; mode = 'play'; hidePanel(); updateBar(); }
 
@@ -318,6 +331,7 @@
       mode, level, seed, frozen, view, viewState,
       status: s?.status, time: s ? +s.time.toFixed(3) : 0, limit: s?.limit, remaining: s ? C.remaining(s) : null, selected: s?.selected || null,
       hints: s?.hints, shuffles: s?.shuffles, matches: s?.matches, mistakes: s?.mistakes, autoShuffles: s?.autoShuffles, hasMove: s ? !!C.firstMove(s.grid) : null,
+      photoBox: mode === 'title' ? photoBox : null,
       grid: s ? s.grid.map((r) => r.slice()) : null, types: C.LEVELS[level].types,
       layout: L && { vw, vh, dpr, card: L.card, dev: L.dev, scale: L.scale, board: L.board, cell: L.cell },
       draw: { frames: drawTimes.length, mean: drawTimes.length ? +(drawTimes.reduce((a, b) => a + b, 0) / drawTimes.length).toFixed(3) : 0, p95: sorted.length ? +sorted[Math.floor(sorted.length * 0.95)].toFixed(3) : 0, max: sorted.length ? +sorted[sorted.length - 1].toFixed(3) : 0 },
