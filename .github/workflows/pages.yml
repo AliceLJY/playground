@@ -203,6 +203,13 @@ jobs:
           # 年兽三关：整页一个 index.html，测试从页面里取出同一份脚本，在 Node 里跑规则、自动驾驶和假 DOM 整局
           node --test tests/*.test.cjs
 
+      - name: Check Bun Poke
+        working-directory: bun-poke
+        run: |
+          # 戳流沙包：规则是纯逻辑，难度用九种模拟玩家两侧断言
+          node --check src/app.js
+          node --test tests/*.test.cjs
+
       - name: Check Tear Calendar
         working-directory: tear-calendar
         run: |
@@ -579,6 +586,16 @@ jobs:
           # 年兽三关：二维画布的手感版小游戏，单文件，没有构建步骤，原样发布
           mkdir -p _site/nian
           cp nian/index.html _site/nian/index.html
+
+      - name: Assemble Bun Poke
+        run: |
+          # 戳流沙包：WebGL 加 Canvas 2D，没有构建步骤，页面、源码和图片原样发布；脚本引用加提交号，免得新页面配到旧脚本
+          mkdir -p _site/bun-poke
+          cp bun-poke/index.html _site/bun-poke/index.html
+          cp -R bun-poke/src bun-poke/assets _site/bun-poke/
+          V=${GITHUB_SHA::8}
+          sed -i -E "s#\"(src/[a-z]+\.js)\"#\"\1?v=$V\"#g" _site/bun-poke/index.html
+          test "$(grep -o "?v=$V" _site/bun-poke/index.html | wc -l)" -eq 2
 
       - name: Assemble Tear Calendar
         run: |

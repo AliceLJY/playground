@@ -1,0 +1,62 @@
+<!doctype html>
+<html lang="zh-CN"><head><meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover,user-scalable=no">
+<title>戳流沙包 · 我的AI小木屋</title>
+<meta name="description" content="一笼包子长得一模一样，伸一只猫爪去戳，凭回弹认出流沙包。按得越深越看得清，按过头就爆浆。">
+<link rel="icon" href="data:,">
+<style>
+:root{--ink:#fff4df;--gold:#ffc24a}
+*{box-sizing:border-box;-webkit-tap-highlight-color:transparent}
+html,body{margin:0;height:100%;background:#120a07;overflow:hidden;overscroll-behavior:none;touch-action:none;user-select:none;-webkit-user-select:none;-webkit-touch-callout:none;font-family:"PingFang SC","Noto Sans SC","Microsoft YaHei",sans-serif;color:var(--ink)}
+#stage{position:fixed;inset:0;margin:auto;width:min(100vw,62dvh);height:100dvh;overflow:hidden;background:#1a0f0a}
+#stage>canvas,#bg{position:absolute;inset:0;width:100%;height:100%}
+#bg{object-fit:cover}
+#hud{position:absolute;left:0;right:0;top:0;padding:calc(env(safe-area-inset-top) + 12px) 16px 22px;background:linear-gradient(#120a07d9,#120a0700);pointer-events:none}
+#row{display:flex;justify-content:space-between;align-items:baseline;gap:12px}
+#order{font-size:21px;font-weight:700}
+#order b{color:var(--gold)}
+#order span{margin-right:12px}
+#order .ok{opacity:.5}
+#hearts{font-size:15px;white-space:nowrap;pointer-events:auto;cursor:pointer;padding:10px 0 10px 14px;margin:-10px 0}
+#hearts u{text-decoration:none;background:#ffffff24;border-radius:9px;padding:5px 9px;margin-right:2px}
+#hearts i{display:inline-block;width:13px;height:13px;border-radius:50%;background:var(--gold);margin-left:6px;vertical-align:-1px}
+#hearts i.off{background:none;box-shadow:inset 0 0 0 1.5px #ffffff59}
+#heat{height:4px;border-radius:4px;background:#ffffff2e;margin-top:11px;overflow:hidden}
+#heat div{height:100%;width:100%;background:linear-gradient(90deg,#ffb13d,#fff1cf);transform-origin:left}
+#foot{position:absolute;left:0;right:0;bottom:0;padding:26px 16px calc(env(safe-area-inset-bottom) + 16px);text-align:center;background:linear-gradient(#120a0700,#120a07e0);pointer-events:none}
+#tip{font-size:16px;min-height:24px;margin-bottom:12px;text-shadow:0 1px 5px #000}
+button{pointer-events:auto;font-family:inherit;font-weight:700;font-size:19px;line-height:1;color:#3a1d04;background:var(--gold);border:0;border-radius:14px;height:54px}
+#pick{width:min(100%,300px);transition:opacity .15s,transform .1s}
+#pick:active{transform:scale(.97)}
+#pick:disabled{opacity:.28}
+#toast{position:absolute;left:50%;top:20%;transform:translate(-50%,-50%);font-size:24px;font-weight:700;text-align:center;width:88%;text-shadow:0 2px 12px #000,0 0 3px #000;opacity:0;transition:opacity .18s;pointer-events:none}
+#toast.on{opacity:1}
+#reveal,#card{position:absolute;inset:0;display:none;background:#120a07}
+#reveal.on,#card.on{display:block}
+#reveal img{width:100%;height:100%;object-fit:cover;animation:zoom 2.6s cubic-bezier(.2,.7,.2,1) both}
+@keyframes zoom{from{transform:scale(1.34) translateY(4%)}to{transform:scale(1.04)}}
+#reveal p{position:absolute;left:0;right:0;bottom:9%;margin:0;text-align:center;font-size:40px;font-weight:800;text-shadow:0 3px 18px #000}
+#reveal p small{display:block;font-size:17px;font-weight:500;margin-top:6px}
+#card{background:#120a07d9;text-align:center}
+#card div{position:absolute;left:26px;right:26px;top:50%;transform:translateY(-50%)}
+#card h1{font-size:38px;margin:0 0 12px;text-wrap:balance}
+#card p{font-size:17px;line-height:1.6;margin:0 0 20px;text-wrap:balance}
+#card button{display:block;width:230px;margin:0 auto 12px}
+#card .grid{display:grid;grid-template-columns:repeat(5,1fr);gap:8px;max-width:360px;margin:22px auto 0}
+#card .grid button{width:auto;height:58px;margin:0;border-radius:12px;background:#ffffff1c;color:var(--ink);font-size:13px;font-weight:500;line-height:1.35}
+#card .grid b{display:block;font-size:19px;line-height:1.1}
+#card .grid .done{box-shadow:inset 0 0 0 2px var(--gold)}
+#card .grid .now{background:#ffffff40}
+#card button.sound{width:auto;height:44px;margin:12px auto 0;padding:0 16px;background:none;color:#fff4dfb3;font-size:15px;font-weight:500}
+</style></head><body>
+<div id="stage">
+ <img id="bg" alt="" src="assets/scene.webp">
+ <canvas id="under"></canvas><canvas id="gl"></canvas><canvas id="fx"></canvas>
+ <div id="hud"><div id="row"><div id="order"></div><div id="hearts"></div></div><div id="heat"><div></div></div></div>
+ <div id="toast"></div>
+ <div id="foot"><div id="tip"></div><button id="pick" disabled>就它了</button></div>
+ <div id="reveal"><img alt="" src="assets/pull.webp"><p></p></div>
+ <div id="card"><div><h1></h1><p></p><section class="btns"></section></div></div>
+</div>
+<script src="src/core.js"></script><script src="src/app.js"></script>
+</body></html>
