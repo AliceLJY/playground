@@ -1,0 +1,58 @@
+<!doctype html>
+<html lang="zh-CN"><head><meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover,user-scalable=no">
+<title>偷鱼干 · 我的AI小木屋</title>
+<meta name="description" content="阿婆睡着了，伸一只猫爪去偷鱼干。先摸一下认出机关：铃铛要慢慢拖，捕鼠夹要一把抽，她一睁眼就得松手。">
+<link rel="icon" href="data:,">
+<style>
+:root{--ink:#fff4df;--gold:#ffc24a}
+*{box-sizing:border-box;-webkit-tap-highlight-color:transparent}
+html,body{margin:0;height:100%;background:#140d08;overflow:hidden;overscroll-behavior:none;touch-action:none;user-select:none;-webkit-user-select:none;-webkit-touch-callout:none;font-family:"PingFang SC","Noto Sans SC","Microsoft YaHei",sans-serif;color:var(--ink)}
+#stage{position:fixed;inset:0;margin:auto;width:min(100vw,62dvh);height:100dvh;overflow:hidden;background:#1a0f0a}
+#stage>canvas,#bg,#awake{position:absolute;inset:0;width:100%;height:100%}
+#bg,#awake{object-fit:cover}
+#awake{opacity:0}
+#hud{position:absolute;left:0;right:0;top:0;padding:calc(env(safe-area-inset-top) + 10px) 14px 16px;background:linear-gradient(#140d08d0,#140d0800);pointer-events:none}
+#row{display:flex;justify-content:space-between;align-items:baseline;gap:12px}
+#order{font-size:20px;font-weight:700;text-shadow:0 1px 4px #000}
+#order b{color:var(--gold)}
+#hearts{font-size:15px;white-space:nowrap;pointer-events:auto;cursor:pointer;padding:10px 0 10px 14px;margin:-10px 0}
+#hearts u{text-decoration:none;background:#00000052;border-radius:9px;padding:5px 9px;margin-right:2px}
+#hearts i{display:inline-block;width:13px;height:13px;border-radius:50%;background:var(--gold);margin-left:6px;vertical-align:-1px}
+#hearts i.off{background:none;box-shadow:inset 0 0 0 1.5px #ffffff80}
+.bar{height:5px;border-radius:5px;background:#00000059;margin-top:9px;overflow:hidden}
+.bar div{height:100%;width:100%;transform-origin:left;background:linear-gradient(90deg,#ff9a3d,#ffe9b5)}
+#loud{display:flex;align-items:center;gap:8px;margin-top:7px;font-size:13px;text-shadow:0 1px 3px #000}
+#noise{flex:0 0 104px;margin:0}
+#noise div{background:#8fd18a;transform:scaleX(0)}
+#noise.hot div{background:#ff5b3d}
+#foot{position:absolute;left:0;right:0;bottom:0;padding:18px 16px calc(env(safe-area-inset-bottom) + 14px);text-align:center;pointer-events:none;background:linear-gradient(#140d0800,#140d0899)}
+#tip{font-size:16px;min-height:22px;text-shadow:0 1px 5px #000,0 0 2px #000}
+button{pointer-events:auto;font-family:inherit;font-weight:700;font-size:19px;line-height:1;color:#3a1d04;background:var(--gold);border:0;border-radius:14px;height:54px}
+#leave{position:absolute;right:14px;bottom:calc(env(safe-area-inset-bottom) + 14px);height:48px;padding:0 16px;font-size:17px;display:none;box-shadow:0 3px 14px #0007}
+#leave.on{display:block}
+#toast{position:absolute;left:50%;top:36%;transform:translate(-50%,-50%);font-size:23px;font-weight:700;text-align:center;width:90%;text-shadow:0 2px 12px #000,0 0 4px #000,0 0 2px #000;opacity:0;transition:opacity .15s;pointer-events:none}
+#toast.on{opacity:1}
+#card{position:absolute;inset:0;display:none;background:#140d08d9;text-align:center}
+#card.on{display:block}
+#card>div{position:absolute;left:24px;right:24px;top:50%;transform:translateY(-50%)}
+#card h1{font-size:38px;margin:0 0 12px;text-wrap:balance}
+#card p{font-size:17px;line-height:1.6;margin:0 0 20px;text-wrap:balance}
+#card button{display:block;width:230px;margin:0 auto 12px}
+#card .grid{display:grid;grid-template-columns:repeat(5,1fr);gap:8px;max-width:360px;margin:20px auto 0}
+#card .grid button{width:auto;height:58px;margin:0;border-radius:12px;background:#ffffff1c;color:var(--ink);font-size:13px;font-weight:500;line-height:1.35}
+#card .grid b{display:block;font-size:19px;line-height:1.1}
+#card .grid .done{box-shadow:inset 0 0 0 2px var(--gold)}
+#card .grid .now{background:#ffffff40}
+#card button.sound{width:auto;height:44px;margin:12px auto 0;padding:0 16px;background:none;color:#fff4dfb3;font-size:15px;font-weight:500}
+</style></head><body>
+<div id="stage">
+ <img id="bg" alt="" src="assets/scene.webp"><img id="awake" alt="" src="assets/scene-awake.webp">
+ <canvas id="cv"></canvas>
+ <div id="hud"><div id="row"><div id="order"></div><div id="hearts"></div></div><div id="dusk" class="bar"><div></div></div><div id="loud">动静<div id="noise" class="bar"><div></div></div></div></div>
+ <div id="toast"></div>
+ <div id="foot"><div id="tip"></div></div><button id="leave">溜！</button>
+ <div id="card"><div><h1></h1><p></p><section class="btns"></section></div></div>
+</div>
+<script src="src/core.js"></script><script src="src/app.js"></script>
+</body></html>

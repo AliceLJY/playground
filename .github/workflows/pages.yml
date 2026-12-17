@@ -210,6 +210,13 @@ jobs:
           node --check src/app.js
           node --test tests/*.test.cjs
 
+      - name: Check Fish Heist
+        working-directory: fish-heist
+        run: |
+          # 偷鱼干：规则是纯逻辑，难度用七种模拟玩家两侧断言
+          node --check src/app.js
+          node --test tests/*.test.cjs
+
       - name: Check Tear Calendar
         working-directory: tear-calendar
         run: |
@@ -596,6 +603,16 @@ jobs:
           V=${GITHUB_SHA::8}
           sed -i -E "s#\"(src/[a-z]+\.js)\"#\"\1?v=$V\"#g" _site/bun-poke/index.html
           test "$(grep -o "?v=$V" _site/bun-poke/index.html | wc -l)" -eq 2
+
+      - name: Assemble Fish Heist
+        run: |
+          # 偷鱼干：Canvas 2D，没有构建步骤，页面、源码和图片原样发布；脚本引用加提交号，免得新页面配到旧脚本
+          mkdir -p _site/fish-heist
+          cp fish-heist/index.html _site/fish-heist/index.html
+          cp -R fish-heist/src fish-heist/assets _site/fish-heist/
+          V=${GITHUB_SHA::8}
+          sed -i -E "s#\"(src/[a-z]+\.js)\"#\"\1?v=$V\"#g" _site/fish-heist/index.html
+          test "$(grep -o "?v=$V" _site/fish-heist/index.html | wc -l)" -eq 2
 
       - name: Assemble Tear Calendar
         run: |

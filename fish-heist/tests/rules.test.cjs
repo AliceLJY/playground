@@ -1,0 +1,14 @@
+// 难度两侧都断言；每种机关都得逼出它自己的动作，一招鲜过不去。
+const test = require('node:test'), assert = require('node:assert'), C = require('../src/core.js'), { rate } = require('./bots.cjs');
+const R = {}; for (const k of ['careful', 'shaky', 'greedy', 'noprobe', 'allfast', 'allslow', 'deaf']) R[k] = rate(k, 300); const pc = (k) => `${k} ${(R[k].win * 100).toFixed(0)}% ${R[k].score.toFixed(0)} 分`;
+test('先摸再动手的：一命通关五成到九成，不该必赢', () => assert.ok(R.careful.win > 0.5 && R.careful.win < 0.92, pc('careful')));
+test('手抖的偶尔能过', () => assert.ok(R.shaky.win > 0.04 && R.shaky.win < 0.45, pc('shaky')));
+test('贪心：通关率明显更低，分数明显更高', () => { assert.ok(R.greedy.win < R.careful.win - 0.08, pc('greedy')); assert.ok(R.greedy.score > R.careful.score * 1.2, pc('greedy')); });
+test('不摸、一律快、一律慢、不理阿婆，都混不过去', () => { for (const k of ['noprobe', 'allfast', 'allslow', 'deaf']) assert.ok(R[k].win < 0.05, pc(k)); });
+const run = (trap, act) => { const lv = C.LEVELS.findIndex((l) => l.fish.includes(trap)), g = C.create(5, lv), i = g.fish.findIndex((f) => f.trap === trap), f = g.fish[i], ev = []; if (trap === 'zap') f.led = C.RED + 0.02; const push = (e) => { if (e) ev.push(...[].concat(e).map((x) => x.type)); }; push(g.down(i)); act(g, f, (mx, my, s) => { for (let k = 0; k < s * 60 && g.hold; k++) { push(g.drag(mx / 60, my / 60, 1 / 60)); push(g.tick(1 / 60)); } }); return { g, f, ev }; };
+test('铃铛：慢拖到手不响，快拽会响、鱼弹回去', () => { const a = run('bell', (g, f, mv) => mv(0, 0.3, 5)); assert.ok(a.f.gone && !a.ev.includes('ring')); const b = run('bell', (g, f, mv) => mv(0, 2, 1)); assert.ok(b.ev.includes('ring') && !b.f.gone && !b.g.hold); });
+test('夹子：一把抽走到手，慢拖被夹、扣一次机会', () => { const a = run('snap', (g, f, mv) => mv(0, 2.6, 1)); assert.ok(a.f.gone); assert.strictEqual(a.g.hearts, 3); const b = run('snap', (g, f, mv) => mv(0, 0.3, 2)); assert.ok(b.ev.includes('clamp')); assert.strictEqual(b.g.hearts, 2); });
+test('粘板：硬拽不动，晃松了才拖得走', () => { const a = run('glue', (g, f, mv) => mv(0, 0.9, 1)); assert.ok(!a.f.gone && a.ev.includes('unstick')); const b = run('glue', (g, f, mv) => { for (let k = 0; k < 12; k++) mv(k % 2 ? 1.1 : -1.1, 0, 0.15); mv(0, 0.9, 2); }); assert.ok(b.ev.includes('free') && b.f.gone); });
+test('电蚊拍：灯灭时拖得走，亮灯时碰就炸毛', () => { const a = run('zap', (g, f, mv) => mv(0, 1.4, 1)); assert.ok(a.f.gone && !a.g.frizz); const b = run('zap', (g, f, mv) => mv(0, 0.1, 3)); assert.ok(b.ev.includes('zap') && b.g.frizz); });
+test('阿婆：睁眼还按着就挨拖鞋，松了手没事', () => { for (const let_go of [true, false]) { const g = C.create(3, 0); g.down(0); g.noise = 1.1; for (let k = 0; k < 120; k++) { if (let_go && g.granny === 'stir') g.up(); g.tick(1 / 60); } assert.strictEqual(g.hearts, let_go ? 3 : 2); } });
+test('每匾真鱼都够数；没够数溜不了', () => { for (let l = 0; l < C.LEVELS.length; l++) { const g = C.create(9, l); assert.ok(g.real() >= C.LEVELS[l].need, C.LEVELS[l].name); assert.strictEqual(g.leave(), false); } });
