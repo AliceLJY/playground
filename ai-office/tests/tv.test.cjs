@@ -15,8 +15,8 @@ test('the theatre screen loads her teasers only when it should',()=>{
   assert.match(js,/const TV_BASE = location\.hostname === 'aliceljy\.github\.io' \? '\/videos\/preview\/' : 'https:\/\/aliceljy\.github\.io\/videos\/preview\/'/u);
   const clips=JSON.parse(js.match(/const TV_CLIPS = (\[[^\]]+\])/u)[1].replace(/'/gu,'"'));
   assert.ok(clips.length>=4); for(const c of clips) assert.match(c,/^[a-z]+$/u);
-  // the show turn pauses it; the film turn draws it, falling back to the old drawn film while loading or on error
-  assert.match(js,/% 2 === 0\) \{\n\s+tvVideo\(false\);/u);
+  // the wall TV on the first screen and the theatre's film turn share one video; nothing is drawn until a frame is ready
+  assert.match(js,/const wallFilm = tvVideo\(true\);\n\s+if \(wallFilm\) \{/u);
   assert.match(js,/film = tvVideo\(true\);\n\s+if \(film\) \{/u);
   assert.match(js,/ctx\.drawImage\(film,/u);
 });
@@ -26,7 +26,9 @@ test('the teasers are allowed by both content security policies',()=>{
   assert.match(server,/media-src 'self' https:\/\/aliceljy\.github\.io;/u);
 });
 
-test('tapping the theatre goes to the video corner',()=>{
+test('tapping the wall TV or the theatre goes to the video corner',()=>{
+  assert.match(page,/<a id="hot-wall-tv" class="hotspot" href="https:\/\/aliceljy\.github\.io\/videos\/" target="_blank" rel="noopener" aria-label="[^"]+" hidden><\/a>/u);
+  assert.match(js,/\['#hot-wall-tv',\{x:96,y:23,w:66,h:46\}\]/u);
   assert.match(page,/<a id="hot-tv" class="hotspot" href="https:\/\/aliceljy\.github\.io\/videos\/" target="_blank" rel="noopener" aria-label="[^"]+" hidden><\/a>/u);
   assert.match(js,/\['#hot-tv',C\.funOffsets && C\.funOffsets\.cinema && \{x:C\.funOffsets\.cinema\[0\]\+8,y:C\.funOffsets\.cinema\[1\]\+2,w:94,h:32\}\]/u);
 });

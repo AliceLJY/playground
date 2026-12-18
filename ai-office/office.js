@@ -50,7 +50,7 @@
   // the full films are one tap away at /videos/. Loaded only when the film turn first comes round, never with reduced
   // motion, in the MV or on the wallpaper. crossOrigin keeps the canvas clean for the group photo (Pages answers ACAO *);
   // any load error just falls back to the old drawn film.
-  const TV_CLIPS = ['toudaitang','chenzao','yizhan','dianzhan','jianqi','chengxin'];
+  const TV_CLIPS = ['toudaitang','chenzao','yizhan','dianzhan','huanzhao','chengxin'];
   const TV_BASE = location.hostname === 'aliceljy.github.io' ? '/videos/preview/' : 'https://aliceljy.github.io/videos/preview/';
   let tv = null;
   function tvVideo(on) {
@@ -584,7 +584,6 @@
         // Shows and films take turns every 40 s. Show: a follow spot on a performer in costume flicking water sleeves.
         // Film: the screen comes down and plays 阿橘骑游 (an orange cat on a bike past a skyline), with a projector beam.
         if (Math.floor(t / 40) % 2 === 0) {
-          tvVideo(false);
           ctx.fillStyle = '#fff6c02a'; ctx.beginPath(); ctx.moveTo(52,3); ctx.lineTo(58,3); ctx.lineTo(68,30); ctx.lineTo(42,30); ctx.closePath(); ctx.fill();
           const px = 55 + Math.round(Math.sin(t * .5) * 8), sw = Math.sin(t * 3);
           r(ctx,'#00000040',px-6,27,12,2); r(ctx,'#b5473a',px-4,14,8,13); r(ctx,'#efc66c',px-4,18,8,2); r(ctx,'#e4bb91',px-2,8,5,6); r(ctx,'#1b1b22',px-3,6,7,3); r(ctx,'#efc66c',px-1,4,3,2);
@@ -647,6 +646,15 @@
       if (n>=8) { for (let j=0;j<5;j++) r(ctx,['#d96952','#efc66c','#7ad7ff','#9cff8a'][j%4],40+j*5,54,5,4); text(ctx,'哗啦',50,36,5,'#b5473a'); }
       kid(54,62,'#9a6fc4',true); tag(54,64,'无虑','#9a6fc4');
     });
+    // 2026-12-19 她：「主要是要拉到最后才会看到」——一楼后墙第二扇窗换成挂墙电视，第一屏就看得到；和二楼剧场放同一支。
+    // Nothing is drawn until a frame is ready, so with reduced motion, in the MV, on the wallpaper or on a load error
+    // the window simply stays a window.
+    { const wallFilm = tvVideo(true);
+      if (wallFilm) {
+        r(ctx,'#2b2b33',97,24,63,42); r(ctx,'#0b0b10',100,27,57,34); ctx.imageSmoothingEnabled = false; ctx.drawImage(wallFilm,100,32,57,24); // 640×266 → 57×24, letterboxed
+        r(ctx,'#3e3e48',118,66,21,2); r(ctx,'#9cff8a',154,62,2,1);
+        if (hotspots()) text(ctx,'▶ 点我看片',128,73,5,Math.floor(sim.time * 2) % 2 ? '#8a4a3e' : '#b5473a');
+      } }
     if (hotspots() && C.teaOffset) placed(ctx,C.teaOffset,()=>{ r(ctx,'#fff6dc',20,15,38,8); text(ctx,'▶ 点我饮茶',39,21,5,'#8a4a3e'); });
     if (hotspots()) placed(ctx,C.storageOffset,()=>{ r(ctx,'#fff6dc',280,682,36,9); text(ctx,'▶ 点开看',298,689,6,'#8a4a3e'); });
     if (!mv) {
@@ -1874,7 +1882,7 @@
     if(funHint) funHint.textContent=C.bands?'↓ 二楼 · 三楼':'↓ 娱乐层';
     $('#room-viewport').setAttribute('aria-label',wide?'办公室全景：上两层同屏，往下滚是娱乐层':C.bands?'办公室三层楼，可上下滚动':'办公室、附楼和娱乐层，可上下滚动');
     canvas.setAttribute('aria-label',wide?'AI 伙伴在工位、游戏室、茶楼、健身房和会议室之间活动，楼下娱乐层有 K 房、阅读室、小花园、黑匣子剧场和小卖部。详细状态可在手记中阅读。':C.bands?'一楼是工位、游戏室、老板桌旁的会议室和累计木牌；二楼是热闹的 K 房、黑匣子剧场、小卖部、茶楼、自助厨房、烧烤、电话亭、健身房、泳池和猫窝；三楼安静，有阅读室、休息室、医务室和菜地。橘猫满楼跑。可上下滚动。':'AI 伙伴在工位、游戏室和老板桌之间活动。下方附楼有会议室、茶楼、休息室和健身房，再往下是娱乐层，可上下滚动。');
-    for (const [id,rect] of [['#hot-show',{x:C.storageOffset[0]+258,y:C.storageOffset[1]+594,w:80,h:88}],['#hot-games',C.gameRect],['#hot-tea',C.teaOffset && {x:C.teaOffset[0],y:C.teaOffset[1],w:78,h:100}],['#hot-tv',C.funOffsets && C.funOffsets.cinema && {x:C.funOffsets.cinema[0]+8,y:C.funOffsets.cinema[1]+2,w:94,h:32}]]) {
+    for (const [id,rect] of [['#hot-show',{x:C.storageOffset[0]+258,y:C.storageOffset[1]+594,w:80,h:88}],['#hot-games',C.gameRect],['#hot-tea',C.teaOffset && {x:C.teaOffset[0],y:C.teaOffset[1],w:78,h:100}],['#hot-wall-tv',{x:96,y:23,w:66,h:46}],['#hot-tv',C.funOffsets && C.funOffsets.cinema && {x:C.funOffsets.cinema[0]+8,y:C.funOffsets.cinema[1]+2,w:94,h:32}]]) {
       const el=$(id); el.hidden=!hotspots() || !rect; if(!rect)continue;
       Object.assign(el.style,{left:`${rect.x/C.W*100}%`,top:`${rect.y/C.H*100}%`,width:`${rect.w/C.W*100}%`,height:`${rect.h/C.H*100}%`});
     }
