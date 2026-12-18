@@ -1,6 +1,6 @@
 # Pixel Office
 
-A quiet, phone-first room for an AI team. Eleven pixel colleagues type, rest, wait for a decision, leave for the day, and deliver notes. The host walks around and returns to the desk when needed. All people, furniture and animations are drawn with Canvas 2D; there are no images, external fonts, music or runtime dependencies.
+A quiet, phone-first room for an AI team. Eleven pixel colleagues type, rest, wait for a decision, leave for the day, and deliver notes. The host walks around and returns to the desk when needed. All people, furniture and animations are drawn with Canvas 2D; there are no images, external fonts, music or runtime dependencies. **One exception (2026-12-18):** on its film turn the black-box theatre's screen plays silent 12-second teasers (each under 1 MB) of Alice's own shorts from `https://aliceljy.github.io/videos/preview/`, because the films live on her own site; tapping the theatre opens the full set at `/videos/`. They load only when the film turn first comes round, never with reduced motion, in the MV or on the wallpaper, and a failed load falls back to the drawn film.
 
 The static page automatically switches to a labelled, fictional 400-second demo if the local API is unavailable. The Node service observes local activity without changing any bot. It is an ambient status display, not a conversation viewer.
 

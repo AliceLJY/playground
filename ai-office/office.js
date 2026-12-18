@@ -45,6 +45,28 @@
   const text = (g, value, x, y, size = 8, color = '#45534b', align = 'center') => { g.fillStyle = color; g.font = `${size}px "PingFang SC",system-ui,sans-serif`; g.textAlign = align; g.textBaseline = 'alphabetic'; g.fillText(value, x, y); };
 
   const placed = (g,offset,draw) => { g.save(); g.translate(...offset); draw(); g.restore(); };
+  // 黑匣子剧场的银幕放 Alice 自己的短片（2026-12-18 她：「像素办公室里他们看电视就是我的视频了」）。
+  // The one outside file this page loads: silent 12-second teasers (≤1 MB, 640×266) from her own site's videos/preview/;
+  // the full films are one tap away at /videos/. Loaded only when the film turn first comes round, never with reduced
+  // motion, in the MV or on the wallpaper. crossOrigin keeps the canvas clean for the group photo (Pages answers ACAO *);
+  // any load error just falls back to the old drawn film.
+  const TV_CLIPS = ['toudaitang','chenzao','yizhan','dianzhan','jianqi','chengxin'];
+  const TV_BASE = location.hostname === 'aliceljy.github.io' ? '/videos/preview/' : 'https://aliceljy.github.io/videos/preview/';
+  let tv = null;
+  function tvVideo(on) {
+    if (calm.matches || mvMode || wallMode) { if (tv) tv.v.pause(); return null; }
+    if (!on) { if (tv && !tv.v.paused) tv.v.pause(); return null; }
+    if (!tv) {
+      const v = document.createElement('video'); v.muted = true; v.defaultMuted = true; v.playsInline = true; v.setAttribute('playsinline', ''); v.setAttribute('muted', '');
+      v.crossOrigin = 'anonymous'; v.preload = 'auto';
+      tv = { v, i: Math.floor(Math.random() * TV_CLIPS.length), broken: false };
+      const next = () => { v.src = TV_BASE + TV_CLIPS[tv.i++ % TV_CLIPS.length] + '.mp4'; v.play().catch(() => {}); };
+      v.addEventListener('ended', next); v.addEventListener('error', () => { tv.broken = true; }); next();
+    }
+    if (tv.broken) return null;
+    if (tv.v.paused && !tv.v.ended) tv.v.play().catch(() => {});
+    return tv.v.readyState >= 2 ? tv.v : null;
+  }
   const wallBoard = () => Core.noticeBoard(sim.notices,now(),guest && !demo,noticesToday);
 
   function plant(g, x, y, large = false) {
@@ -562,17 +584,25 @@
         // Shows and films take turns every 40 s. Show: a follow spot on a performer in costume flicking water sleeves.
         // Film: the screen comes down and plays 阿橘骑游 (an orange cat on a bike past a skyline), with a projector beam.
         if (Math.floor(t / 40) % 2 === 0) {
+          tvVideo(false);
           ctx.fillStyle = '#fff6c02a'; ctx.beginPath(); ctx.moveTo(52,3); ctx.lineTo(58,3); ctx.lineTo(68,30); ctx.lineTo(42,30); ctx.closePath(); ctx.fill();
           const px = 55 + Math.round(Math.sin(t * .5) * 8), sw = Math.sin(t * 3);
           r(ctx,'#00000040',px-6,27,12,2); r(ctx,'#b5473a',px-4,14,8,13); r(ctx,'#efc66c',px-4,18,8,2); r(ctx,'#e4bb91',px-2,8,5,6); r(ctx,'#1b1b22',px-3,6,7,3); r(ctx,'#efc66c',px-1,4,3,2);
           r(ctx,'#f4f1e6',px+4,14+Math.round(sw*3),3+Math.round(Math.abs(sw)*5),3); r(ctx,'#f4f1e6',px-7-Math.round(Math.abs(sw)*4),15-Math.round(sw*2),3+Math.round(Math.abs(sw)*4),3);
           text(ctx,'演出中',84,46,5,'#efc66c');
         } else {
-          const k = (t * 14) % 110;
+          const k = (t * 14) % 110, film = tvVideo(true);
+          if (film) {
+            // Her teaser on a cinemascope strip between the curtains; the screen's few pixels make it pixel art by itself.
+            r(ctx,'#5a6470',12,3,86,23); r(ctx,'#0b0b10',14,4,82,21); ctx.imageSmoothingEnabled = false; ctx.drawImage(film,30,4,50,21); // 640×266 teaser fitted to the 21 px tall screen
+            if (at('movie')) { ctx.fillStyle = '#fff6c020'; ctx.beginPath(); ctx.moveTo(100,74); ctx.lineTo(30,25); ctx.lineTo(80,25); ctx.closePath(); ctx.fill(); }
+            text(ctx,'放映中',84,46,5,'#bcd2dc'); if (hotspots()) text(ctx,'▶ 点我看片',84,53,5,'#ffe9a0');
+          } else {
           r(ctx,'#5a6470',12,3,86,23); r(ctx,'#bcd2dc',14,4,82,15); r(ctx,'#8fa7b4',18,12,9,7); r(ctx,'#8fa7b4',32,9,7,10); r(ctx,'#8fa7b4',60,11,11,8); r(ctx,'#8fa7b4',80,8,8,11); r(ctx,'#c9a27a',14,19,82,6);
           const cx = 14 + Math.round(k) % 74; r(ctx,'#e8963a',cx,15,8,4); r(ctx,'#e8963a',cx+5,13,3,3); r(ctx,'#2f3a3c',cx,19,3,3); r(ctx,'#2f3a3c',cx+6,19,3,3);
           if (at('movie')) { ctx.fillStyle = '#fff6c020'; ctx.beginPath(); ctx.moveTo(100,74); ctx.lineTo(14,26); ctx.lineTo(96,26); ctx.closePath(); ctx.fill(); }
           text(ctx,'放映中',84,46,5,'#bcd2dc');
+          }
         }
       });
       if (o.snack) placed(ctx,o.snack,()=>{
@@ -1844,7 +1874,7 @@
     if(funHint) funHint.textContent=C.bands?'↓ 二楼 · 三楼':'↓ 娱乐层';
     $('#room-viewport').setAttribute('aria-label',wide?'办公室全景：上两层同屏，往下滚是娱乐层':C.bands?'办公室三层楼，可上下滚动':'办公室、附楼和娱乐层，可上下滚动');
     canvas.setAttribute('aria-label',wide?'AI 伙伴在工位、游戏室、茶楼、健身房和会议室之间活动，楼下娱乐层有 K 房、阅读室、小花园、黑匣子剧场和小卖部。详细状态可在手记中阅读。':C.bands?'一楼是工位、游戏室、老板桌旁的会议室和累计木牌；二楼是热闹的 K 房、黑匣子剧场、小卖部、茶楼、自助厨房、烧烤、电话亭、健身房、泳池和猫窝；三楼安静，有阅读室、休息室、医务室和菜地。橘猫满楼跑。可上下滚动。':'AI 伙伴在工位、游戏室和老板桌之间活动。下方附楼有会议室、茶楼、休息室和健身房，再往下是娱乐层，可上下滚动。');
-    for (const [id,rect] of [['#hot-show',{x:C.storageOffset[0]+258,y:C.storageOffset[1]+594,w:80,h:88}],['#hot-games',C.gameRect],['#hot-tea',C.teaOffset && {x:C.teaOffset[0],y:C.teaOffset[1],w:78,h:100}]]) {
+    for (const [id,rect] of [['#hot-show',{x:C.storageOffset[0]+258,y:C.storageOffset[1]+594,w:80,h:88}],['#hot-games',C.gameRect],['#hot-tea',C.teaOffset && {x:C.teaOffset[0],y:C.teaOffset[1],w:78,h:100}],['#hot-tv',C.funOffsets && C.funOffsets.cinema && {x:C.funOffsets.cinema[0]+8,y:C.funOffsets.cinema[1]+2,w:94,h:32}]]) {
       const el=$(id); el.hidden=!hotspots() || !rect; if(!rect)continue;
       Object.assign(el.style,{left:`${rect.x/C.W*100}%`,top:`${rect.y/C.H*100}%`,width:`${rect.w/C.W*100}%`,height:`${rect.h/C.H*100}%`});
     }
