@@ -1,0 +1,85 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1,maximum-scale=1,user-scalable=no">
+<title>碎碎平安 · 闯关版</title>
+<meta name="claude:search" content="A bright cartoon smash game in twelve levels from the twelfth lunar month to New Year's Eve. Tap, swipe or hold to break year-end chores such as clutter, report pages, parcels, dishes and relatives' questions, pick a power-up after each level, and smash a giant red slip with your own worry at the end. No failure and no timer.">
+<style>
+:root{--ink:#2b2747;--bg:#fffaf3;--red:#f25c54;--red2:#d8403a;--gold:#ffc94a;--gold2:#f3a712;--blue:#6cb4ff;--blue2:#3f86e6;color-scheme:light}
+*{box-sizing:border-box;min-width:0}
+html,body{margin:0;height:100%;overflow:hidden;background:var(--bg);color:var(--ink);font:16px/1.45 "PingFang SC","Hiragino Sans GB","Microsoft YaHei","Noto Sans CJK SC",system-ui,sans-serif;-webkit-user-select:none;user-select:none;-webkit-tap-highlight-color:transparent;overscroll-behavior:none}
+#field{position:fixed;left:0;top:0;touch-action:none;z-index:1}
+.dust-overlay{position:fixed;left:0;top:0;pointer-events:none;z-index:5}
+button{font:inherit;color:var(--ink);background:#fff;border:3px solid var(--ink);border-radius:16px;box-shadow:0 4px 0 var(--ink);min-height:44px;min-width:44px;padding:6px 14px;font-weight:800;cursor:pointer;touch-action:manipulation}
+button:active{transform:translateY(3px);box-shadow:0 1px 0 var(--ink)}
+button:focus-visible,input:focus-visible{outline:3px solid var(--blue2);outline-offset:2px}
+button.primary{background:var(--red);color:#fff}
+#top{position:fixed;left:0;right:0;top:0;z-index:10;padding:8px 10px 0;pointer-events:none}
+#top .row1{display:flex;gap:8px;align-items:center}
+#top button{pointer-events:auto}
+#lvlbtn{display:flex;flex-direction:column;align-items:flex-start;line-height:1.15;padding:4px 12px;flex:1 1 auto;max-width:300px;text-align:left}
+#lvl{font-size:13px;opacity:.75}
+#ttl{font-size:16px;white-space:nowrap;overflow:hidden;text-overflow:ellipsis;max-width:100%}
+#mute{margin-left:auto;font-size:14px}
+#meter{display:flex;align-items:center;gap:8px;margin-top:8px}
+#track{flex:1;height:14px;border:3px solid var(--ink);border-radius:10px;background:#fff;overflow:hidden}
+#bar{height:100%;width:0;background:linear-gradient(90deg,var(--gold),var(--red));transition:width .15s}
+#prog{font-size:13px;font-weight:800;white-space:nowrap}
+#powers{display:flex;gap:4px;flex-wrap:nowrap;overflow:hidden;margin-top:6px;height:20px}
+#powers span{flex:0 0 auto;font-size:12px;font-weight:800;background:#fff3cf;border:2px solid var(--ink);border-radius:8px;padding:0 6px;white-space:nowrap;line-height:16px}
+#hint{position:fixed;left:50%;bottom:calc(12px + env(safe-area-inset-bottom));transform:translateX(-50%);z-index:10;max-width:94vw;background:#fff;border:3px solid var(--ink);border-radius:18px;box-shadow:0 4px 0 var(--ink);padding:9px 16px;font-weight:900;font-size:17px;text-align:center;pointer-events:none;transition:opacity .3s,transform .3s}
+#hint.ok{background:#e2f6ec}
+#hint.gone{opacity:0;transform:translate(-50%,16px)}
+#hint.pop{animation:pop .35s}
+@keyframes pop{0%{transform:translate(-50%,0) scale(.85)}60%{transform:translate(-50%,0) scale(1.06)}100%{transform:translate(-50%,0) scale(1)}}
+#toast{position:fixed;left:50%;top:112px;transform:translate(-50%,-10px);z-index:11;max-width:92vw;background:#fff3cf;border:3px solid var(--ink);border-radius:14px;padding:6px 12px;font-size:14px;font-weight:800;opacity:0;pointer-events:none;transition:.3s;text-align:center}
+#toast.on{opacity:1;transform:translate(-50%,0)}
+#sheet{position:fixed;inset:0;z-index:20;display:none;align-items:center;justify-content:center;padding:14px;background:rgba(255,246,235,.82);-webkit-backdrop-filter:blur(3px);backdrop-filter:blur(3px)}
+#sheet.on{display:flex}
+#card{width:100%;max-width:460px;max-height:100%;overflow:auto;background:#fff;border:3px solid var(--ink);border-radius:24px;box-shadow:0 6px 0 var(--ink);padding:18px 16px;text-align:center}
+#card h1{font-size:44px;line-height:1.05;margin:4px 0 10px;color:var(--red2);text-shadow:3px 3px 0 var(--gold)}
+#card h1 small{display:block;font-size:18px;color:var(--ink);text-shadow:none;margin-top:4px}
+#card h1.big{font-size:56px;margin:12px 0}
+#card h2{font-size:26px;margin:2px 0 6px}
+.eyebrow{margin:0;font-size:13px;font-weight:800;opacity:.7}
+.sub{margin:0 0 12px;font-size:15px}
+.legend{display:flex;gap:6px;justify-content:center;flex-wrap:wrap;margin:6px 0 14px}
+.legend span{border:2px solid var(--ink);border-radius:12px;padding:4px 10px;font-size:14px;background:#fff7ec}
+.legend b{color:var(--red2);margin-right:4px}
+label{display:block;font-weight:800;font-size:15px;margin-bottom:6px}
+#worry{width:100%;font:inherit;font-size:18px;font-weight:800;text-align:center;padding:10px;border:3px solid var(--ink);border-radius:14px;background:#fff0ef;color:var(--ink);min-height:48px;-webkit-user-select:text;user-select:text}
+.row{display:flex;gap:10px;justify-content:center;margin-top:14px;flex-wrap:wrap}
+.row button{flex:1 1 0;max-width:220px}
+.grid{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:10px}
+.lv{display:flex;flex-direction:column;align-items:flex-start;text-align:left;padding:8px 10px;min-height:76px;line-height:1.25;border-radius:14px}
+.lv i{font-style:normal;font-size:12px;opacity:.7}
+.lv b{font-size:14px}
+.lv em{font-style:normal;font-size:12px;color:var(--red2)}
+.lv.done{background:#e2f6ec}
+.lv.done i::after{content:"  · 清过"}
+.pw{display:block;width:100%;margin:8px 0;text-align:left;padding:10px 14px}
+.pw b{display:block;font-size:17px}
+.pw b i{font-style:normal;font-size:12px;opacity:.7}
+.pw span{font-size:14px;font-weight:600}
+@media (max-height:420px){#card{padding:10px 12px}#card h1{font-size:28px;margin:0 0 6px}#card h1 small{display:inline;font-size:14px;margin-left:6px}.legend{display:none}.row{margin-top:8px}#sheet.clear #card{max-width:680px}.pw{display:inline-block;width:calc(33.3% - 6px);vertical-align:top;margin:4px 2px;padding:6px 8px}.pw b{font-size:15px}.pw span{font-size:12px}#card h2{font-size:20px}.sub{margin-bottom:6px}}
+@media (prefers-reduced-motion:reduce){#hint.pop{animation:none}}
+</style>
+</head>
+<body>
+<canvas id="field" aria-label="游戏画面"></canvas>
+<div id="top">
+  <div class="row1">
+    <button id="lvlbtn" aria-label="选关"><span id="lvl">第1关</span><span id="ttl">碎碎平安</span></button>
+    <button id="mute" aria-pressed="false">有声</button>
+  </div>
+  <div id="meter"><div id="track"><div id="bar"></div></div><span id="prog"></span></div>
+  <div id="powers"></div>
+</div>
+<div id="hint" class="gone"></div>
+<div id="toast"></div>
+<div id="sheet"><div id="card"></div></div>
+<script src="src/core.js"></script>
+<script type="module" src="src/game.js"></script>
+</body>
+</html>
