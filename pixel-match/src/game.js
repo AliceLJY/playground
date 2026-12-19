@@ -13,6 +13,15 @@
 
   const panel = $('#panel'), bar = $('#bar');
   const levels = $('#levels'), levelRow = $('#level-row'); // 浏览器缓存里的旧页面没有这两块，下面都要容得下空
+  // 每关开局在画面里说一句这关要注意什么（AGENTS.md）；消掉第一对或玩满 6 秒就收。元素由脚本建，缓存里的旧页面也有。
+  const LEVEL_TIPS = ['点两张一样的小人，线拐弯不超过两次就消掉', '新来两位同事，棋盘变宽了', '无忧和无虑、Cobbler 和豆包长得像，看清再点', '老板和 Cobbler、Codex 和 Grok Bot 长得像', '全员到齐，老板和 CC 最难分，卡住就点「提示」'];
+  const lvTip = document.createElement('div');
+  lvTip.id = 'level-tip';
+  lvTip.style.cssText = 'position:fixed;left:50%;transform:translateX(-50%);width:max-content;max-width:calc(100vw - 24px);box-sizing:border-box;padding:6px 14px;border-radius:999px;background:#45534be6;color:#fff6dc;font:700 14px/1.35 ' + FONT + ';text-align:center;pointer-events:none;opacity:0;transition:opacity .5s;z-index:2';
+  document.body.appendChild(lvTip);
+  let tipOn = false;
+  const showTip = (lv) => { lvTip.textContent = `第 ${lv + 1} 关 · ${LEVEL_TIPS[lv]}`; lvTip.style.top = `${(L ? L.hud : 50) + 6}px`; lvTip.style.opacity = '1'; tipOn = true; };
+  const hideTip = () => { if (tipOn) { lvTip.style.opacity = '0'; tipOn = false; } };
   let dpr = 1, vw = 0, vh = 0, L = null, sprites = new Map(), likeFn = null, backdrop = null;
   let mode = 'title', level = 0, seed = Number(params.get('seed')) || (Date.now() % 100000), game = null;
   let photoAge = 0, photoWait = 0, wonAt = null, frozen = false, pilot = null, pilotStep = null, pilotWait = 0, last = 0, ready = false;
@@ -201,6 +210,7 @@
       drawHud();
       if (game) drawBoard(game.time);
     }
+    if (tipOn && (mode !== 'play' || !game || game.matches > 0 || game.time > 6)) hideTip();
     drawTimes.push(performance.now() - t0); if (drawTimes.length > 600) drawTimes.shift();
   }
 
@@ -239,7 +249,7 @@
   function startLevel(lv, sd) {
     level = lv; if (sd != null) seed = sd; else seed = (seed * 1103515245 + 12345) % 2147483647;
     if (!L || L.cols !== C.LEVELS[lv].cols || L.rows !== C.LEVELS[lv].rows) relayout();
-    game = C.createGame(lv, seed); mode = 'play'; wonAt = null; hidePanel(); updateBar();
+    game = C.createGame(lv, seed); mode = 'play'; wonAt = null; hidePanel(); updateBar(); showTip(lv);
   }
   function onWon() {
     mode = level === C.LEVELS.length - 1 ? 'done' : 'photo'; photoAge = 0; updateBar();

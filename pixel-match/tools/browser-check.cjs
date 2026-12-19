@@ -66,6 +66,8 @@ async function open(browser, query, vp, dpr) {
     await page.touchscreen.tap(move[1].x, move[1].y); await page.waitForTimeout(150);
     p = await page.evaluate(() => window.__pixelMatch.probe());
     check('点第二张一样的：消掉一对', p.matches === 1 && p.grid[move[0].r][move[0].c] === -1 && p.grid[move[1].r][move[1].c] === -1, `matches=${p.matches}`);
+    await page.waitForTimeout(700);
+    check('消掉第一对以后开局提示收掉', await page.evaluate(() => +getComputedStyle(document.getElementById('level-tip')).opacity) < 0.05);
     await page.screenshot({ path: path.join(out, 'tap-matched.png') });
     const pair = await page.evaluate(() => { const g = window.__pixelMatch.probe().grid; const cells = []; g.forEach((row, r) => row.forEach((t, c) => { if (t >= 0) cells.push({ r, c, t }); })); const a = cells[0], b = cells.find((x) => x.t !== a.t); return [a, b].map((x) => ({ ...window.__pixelMatch.cellCenter(x.r, x.c), r: x.r, c: x.c })); });
     await page.touchscreen.tap(pair[0].x, pair[0].y); await page.waitForTimeout(80); await page.touchscreen.tap(pair[1].x, pair[1].y); await page.waitForTimeout(80);
@@ -91,13 +93,18 @@ async function open(browser, query, vp, dpr) {
     const probe = () => page.evaluate(() => window.__pixelMatch.probe());
     const btn = (name) => page.getByRole('button', { name, exact: true });
     const tap = (name) => btn(name).tap({ timeout: 2000 }).then(() => true, () => false);
-    const went = [];
+    const went = [], tips = [];
+    const tipNow = () => page.evaluate(() => { const e = document.getElementById('level-tip'); if (!e) return null; const r = e.getBoundingClientRect(); return { text: e.textContent, op: +getComputedStyle(e).opacity, top: r.top, bottom: r.bottom, left: r.left, right: r.right, vw: innerWidth }; });
     for (let i = 0; i < C.LEVELS.length; i++) {
       const a = await tap(`第 ${i + 1} 关`), intro = await probe();
       const b = a && await tap('开始'), play = await probe();
+      await page.waitForTimeout(700); const tip = await tipNow(); tips.push(tip && tip.text);
+      if (i > 0) await page.screenshot({ path: path.join(out, `level-${i + 1}-start.png`) });
+      check(`第 ${i + 1} 关开局：画面里有这一关自己的一句提示，在顶栏下、整句在屏幕内`, tip && tip.text.startsWith(`第 ${i + 1} 关 · `) && tip.op > 0.9 && tip.top >= 50 && tip.left >= 0 && tip.right <= tip.vw, JSON.stringify(tip));
       went.push(a && b && intro.mode === 'intro' && intro.level === i && play.mode === 'play' && play.level === i && play.remaining === C.LEVELS[i].cols * C.LEVELS[i].rows);
       if (!(await tap('暂停') && await tap('换一关') && (await probe()).mode === 'title')) { went[i] = false; break; }
     }
+    check('五关的开局提示各不相同', new Set(tips).size === C.LEVELS.length, JSON.stringify(tips));
     check('开始画面 1–5 关都能直接选，进去的就是那一关；暂停后「换一关」回到开始画面', went.length === C.LEVELS.length && went.every(Boolean), JSON.stringify(went));
     for (const [v, name] of [['lost', '时间到'], ['final', '全部通关']]) {
       await page.goto(new URL(`?view=${v}`, root).href); await page.waitForFunction(() => window.__pixelMatch && window.__pixelMatch.ready, null, { polling: 100 });
