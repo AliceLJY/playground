@@ -7,7 +7,7 @@
 // the page (tap, swipe, hold), and a fading ring shows where the finger lands. To keep the film short, frames are only written
 // at the start of a level or boss phase and near its end; the clock still runs in between, so each level is one real run cut.
 // Route: start card (types a worry) → levels 1, 2, 3 (tap, swipe, hold) with power picks → level picker → 6 (年终总结大本子)
-// → 11 (春运大箱子, three phases) → pick → 12 (the worry slip) → final card → signature end card.
+// → 11 (春运大箱子, three phases) → pick → 12 (the worry slip) → final card → where-to-play card → signature end card.
 const {chromium}=require('playwright');
 const {spawn}=require('child_process');
 const fs=require('fs'),path=require('path');
@@ -92,9 +92,11 @@ function takeOverClock(){
 
   // play the level that is on screen until it is done; keep the opening, each boss phase's opening, and the run-in to the end
   const play=async({head=4.5,phaseHead=3,tail=0.86})=>{
-    let s=await look();const n=s.n;section('level'+n);let phase=s.phase,phaseAt=s.t,cut=false;
+    let s=await look();
+    while(s.sheet.includes('on')){await frame();s=await look();}   // the picked power stays lit for a moment before the level starts
+    const n=s.n;section('level'+n);let phase=s.phase,phaseAt=s.t,cut=false;
     const keep=s=>s.done||s.t<head||(s.phase!==undefined&&s.phase>0&&s.t-phaseAt<phaseHead)||s.frac>=tail;
-    let wait=1.6;   // let the level's opening line be read before the first move (a move makes it go away)
+    let wait=1.1;   // let the level's opening line be read before the first move (a move makes it go away)
     while(true){
       s=await look();if(s.sheet.includes('on'))break;
       if(s.phase!==phase){phase=s.phase;phaseAt=s.t;}
@@ -114,17 +116,27 @@ function takeOverClock(){
     rec=true;mark('clear',{level:n});
   };
 
-  section('title');await hold(1.6);
-  {const b=await page.locator('#worry').boundingBox();await press(b.x+b.width/2,b.y+b.height/2);await hold(0.3);
-   for(const ch of WORRY){await page.keyboard.type(ch);mark('key');await hold(0.28);}await hold(0.7);}
-  await button('[data-act=go1]',0.2);
-  await play({head:5});await hold(1.6);await button('.pw',0.6);          // 1 · tap → first power
-  await play({head:5});await hold(1.4);await button('.pw',0.5);          // 2 · swipe
-  await play({head:5.5});await hold(1.4);await button('[data-act=levels]',0.5);await hold(1.2);
-  await button('[data-lv="6"]',0.5);await play({head:6,tail:0.88});await hold(1.2);   // 6 · the big 年终总结 book, powers given on the way in
-  await button('[data-act=levels]',0.4);await hold(0.8);await button('[data-lv="11"]',0.5);
-  await play({head:3.2,phaseHead:3.4,tail:2});await hold(1.4);await button('.pw',0.5);                 // 11 · locks, zipper, blast
-  await play({head:3.6,phaseHead:3.2,tail:0.93});section('final');await hold(4.5);                  // 12 · the worry slip, then 「碎碎平安」
+  // paced for a film of about one minute with the end card (Alice 2026-12-19: 「速度要快一些……压缩到1分钟」)
+  section('title');await hold(0.9);
+  {const b=await page.locator('#worry').boundingBox();await press(b.x+b.width/2,b.y+b.height/2);await hold(0.2);
+   for(const ch of WORRY){await page.keyboard.type(ch);mark('key');await hold(0.2);}await hold(0.4);}
+  await button('[data-act=go1]',0.15);
+  await play({head:2.8,tail:0.94});await hold(0.9);await button('.pw',0.35);          // 1 · tap → first power
+  await play({head:2.8,tail:0.94});await hold(0.8);await button('.pw',0.3);           // 2 · swipe
+  await play({head:3,tail:0.94});await hold(0.7);await button('[data-act=levels]',0.25);await hold(0.6);
+  await button('[data-lv="6"]',0.3);await play({head:3.4,tail:0.93});await hold(0.7);   // 6 · the big 年终总结 book, powers given on the way in
+  await button('[data-act=levels]',0.25);await hold(0.5);await button('[data-lv="11"]',0.3);
+  await play({head:2.2,phaseHead:2.2,tail:2});await hold(0.8);await button('.pw',0.3);  // 11 · locks, zipper, blast
+  await play({head:2.4,phaseHead:2.2,tail:0.96});section('final');await hold(1.8);
+  // where to play it: a card over the last frame, plain address only (no QR code, Alice 2026-11-11)
+  await page.evaluate(()=>{const d=document.createElement('div');d.id='rec-play';
+    d.innerHTML='<div><p>手机浏览器打开就能玩</p><b>aliceljy.github.io</b><b>/playground/suisui-levels</b><small>腊八到除夕 · 十二关 · 砸碎你的烦心事</small></div>';
+    const st=document.createElement('style');st.textContent='#rec-play{position:fixed;inset:0;z-index:98;display:grid;place-items:center;background:#2b274799;animation:rec-in .35s ease-out both}'+
+      '#rec-play div{background:#fffaf3;border:4px solid #2b2747;border-radius:22px;box-shadow:0 8px 0 #2b2747;padding:26px 24px;width:86%;text-align:center;font-family:inherit}'+
+      '#rec-play p{margin:0 0 14px;font-size:27px;font-weight:900;color:#d8403a}#rec-play b{display:block;font-size:25px;font-weight:900;color:#2b2747;line-height:1.35}'+
+      '#rec-play small{display:block;margin-top:16px;font-size:17px;font-weight:700;color:#6b6585}@keyframes rec-in{from{opacity:0;transform:scale(.96)}to{opacity:1;transform:none}}';
+    document.head.appendChild(st);document.body.appendChild(d);});
+  section('play-here');mark('play-here');await hold(2.6);       // 12 · the worry slip, then 「碎碎平安」
 
   if(endDir){
     section('endcard');mark('endcard');

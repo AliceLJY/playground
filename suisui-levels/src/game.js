@@ -15,6 +15,7 @@ const sound = new Sound(); sound.muted = store.get('muted', '0') === '1';
 // ---------- run state ----------
 const run = { pw: {}, picks: [], worry: store.get('worry', ''), cleared: new Set(JSON.parse(store.get('cleared', '[]'))), seed: +params.get('seed') || 0 };
 let st = null, paused = true, now = 0, clearAt = null, finale = null;
+let picking = null;   // a power just tapped: its card lights up for a moment before the next level starts
 const fx = { floats: [], rings: [], trails: [], confetti: [], trauma: 0, bursts: 0 };
 
 // ---------- layout ----------
@@ -132,7 +133,7 @@ $('card').addEventListener('click', (e) => {
   sound.unlock();
   const w = $('worry'); if (w) { run.worry = cleanNote(w.value); store.set('worry', run.worry); }
   if (b.dataset.lv) return startLevel(+b.dataset.lv);
-  if (b.dataset.pw) { const k = b.dataset.pw; run.pw[k] = (run.pw[k] || 0) + 1; run.picks.push(k); return startLevel(st.n + 1, { fromPick: true }); }
+  if (b.dataset.pw) { if (picking) return; picking = { k: b.dataset.pw, at: now }; if (b.classList) { b.classList.add('picked'); $('card').classList.add('picking'); } return; }
   const a = b.dataset.act;
   if (a === 'go1') { run.pw = {}; run.picks = []; startLevel(1, { fromPick: true }); }
   else if (a === 'levels') showLevels();
@@ -380,6 +381,7 @@ function frame(ts) {
     C.tick(st, dt); handleEvents();
     if (clearAt != null && now - clearAt > 1.0) { clearAt = null; stopHold(); ptrs.clear(); showClear(); }
   }
+  if (picking && now - picking.at > 0.42) { const k = picking.k; picking = null; $('card').classList.remove('picking'); run.pw[k] = (run.pw[k] || 0) + 1; run.picks.push(k); startLevel(st.n + 1, { fromPick: true }); }
   fx.trauma = Math.max(0, fx.trauma - dt * 1.6);
   render(st ? st.t : 0);
   requestAnimationFrame(frame);

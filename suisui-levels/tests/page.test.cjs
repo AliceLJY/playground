@@ -48,8 +48,9 @@ test('real pointer events clear all 12 levels, the power card and the final card
     frames(1200);
     if(lv<12){assert.match(P.snapshot().sheet,/clear/,`level ${lv}: no power card`);
       const m=w.ids.card.innerHTML.match(/data-pw="(\w+)"/g);assert.strictEqual(m.length,3,'power card does not offer three');
-      w.ids.card.fire('click',{target:{closest:()=>({dataset:{pw:m[0].slice(9,-1)}})}});frames(32);
-      assert.strictEqual(P.snapshot().level,lv+1);}
+      w.ids.card.fire('click',{target:{closest:()=>({dataset:{pw:m[0].slice(9,-1)}})}});frames(160);
+      assert.strictEqual(P.snapshot().level,lv,`level ${lv}: the picked power should light up for a moment before the next level`);
+      frames(400);assert.strictEqual(P.snapshot().level,lv+1);}
     else{assert.match(P.snapshot().sheet,/finale/);assert.match(w.ids.card.innerHTML,/碎碎平安/);}
   }
 });

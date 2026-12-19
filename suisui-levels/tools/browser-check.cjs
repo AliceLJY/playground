@@ -65,7 +65,10 @@ const VIEWS={p390:[390,664,true],p412:[412,700,true],p360:[360,600,true],land:[7
     const sh=await p.evaluate(()=>({sheet:__PLAYTEST__.snapshot().sheet,n:document.querySelectorAll('.pw').length}));
     check('level 1 cleared by real taps opens the power card with three choices',/clear/.test(sh.sheet)&&sh.n===3,sh);
     const b=await buttons(p,'#card button');check('power card buttons on screen, >= 44 px and tappable',b.every(x=>x.ok),b.filter(x=>!x.ok));
-    await p.locator('.pw').first().tap();await p.waitForTimeout(700);
+    await p.locator('.pw').first().tap();
+    const lit=await p.evaluate(()=>({picked:document.querySelectorAll('.pw.picked').length,faded:[...document.querySelectorAll('.pw:not(.picked)')].map(e=>+getComputedStyle(e).opacity)}));
+    check('the tapped power lights up and the other two fade before the next level starts',lit.picked===1&&lit.faded.length===2&&lit.faded.every(o=>o<.6),lit);
+    await p.waitForTimeout(700);
     const s2=await p.evaluate(()=>__PLAYTEST__.snapshot());
     check('picking a power starts level 2 with one power and level 2\'s line',s2.level===2&&Object.keys(s2.powers).length===1&&s2.hintShown,s2);
     await ctx.close();
