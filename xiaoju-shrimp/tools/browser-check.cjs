@@ -30,6 +30,17 @@ const OUT=process.argv[2]||'/tmp/sneak-shots',BASE=(process.argv[3]||'http://127
    if(r.card||r.s.level!==2||r.s.paused||r.s.tick<1){console.error('FAIL playtest 3: choosing level 2 did not start it at once',JSON.stringify(r));process.exitCode=1;}
    if(!/地毯/.test(r.legend)||!/听得见/.test(r.legend)){console.error('FAIL playtest 3: level 2 legend missing',r.legend);process.exitCode=1;}
    await p.screenshot({path:path.join(OUT,'phone-L2-picked.png')});await p.close();}
+  // each level's opening line is still on screen 2.5 s in while the cat has not moved (it used to be replaced within a second)
+  for(const [lv,want] of [[0,/出口/],[1,/玩具响/],[2,/先去叼虾/]]){
+    const p=await b.newPage({viewport:{width:390,height:664}});
+    await p.goto(BASE);await p.waitForFunction(()=>window.__PLAYTEST__&&window.__PLAYTEST__.ready,null,{polling:100});
+    await p.click(`#cardbox [data-lv="${lv}"]`);await p.waitForTimeout(2500);
+    const m=await p.evaluate(()=>{const e=document.getElementById('msg'),r=e.getBoundingClientRect();return{text:e.textContent,on:r.top>=0&&r.bottom<=innerHeight};});
+    await p.screenshot({path:path.join(OUT,`phone-L${lv+1}-opening-2_5s.png`)});
+    if(!want.test(m.text)||!m.on){console.error(`FAIL opening line: level ${lv+1} at 2.5 s shows`,JSON.stringify(m));process.exitCode=1;}
+    else console.log(`level ${lv+1} opening line still on screen at 2.5 s: ${m.text}`);
+    await p.close();
+  }
   // real input: tap a cell on the phone layout and see the cat move
   const p=await b.newPage({viewport:{width:390,height:664}});
   await p.goto(BASE);await p.waitForFunction(()=>window.__PLAYTEST__&&window.__PLAYTEST__.ready,null,{polling:100});

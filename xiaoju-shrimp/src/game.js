@@ -25,9 +25,14 @@ function start(sd,lv){
   $('title').textContent=L.def.title;
   $('legend').innerHTML=LEGEND[LV];
   say(LV===2?'先去叼虾：虾盘在主人跟前。她低头吃饭时走，筷子一停就站住别动。':LV===1?'先别急：等孩子的玩具响了（头上变绿）再过蓝色木地板，地毯上随时能停下躲。':'目标：溜到右上角闪光的「出口」。点一格小橘就走过去，点小橘它停下。');
-  hud();
+  openingUntil=40;hud();
 }
 function say(t,cls){const m=$('msg');m.textContent=t;m.className=cls||'';}
+// The opening line of each level stays until the cat first moves or 4 s of play have gone by (40 logic ticks of 0.1 s);
+// until then, running commentary on the toy and the chopsticks does not replace it. Being caught still does.
+let openingUntil=0;
+const AMBIENT=new Set(['toyOn','toyOff','rug','warn','look','eat']);
+const holdOpening=()=>S&&S.tick<openingUntil&&S.cat.move==null&&S.cat.target<0;
 function hud(){
   if(!S)return;
   const toShrimp=LV===2&&!S.carry;
@@ -288,7 +293,9 @@ addEventListener('resize',layout);
 
 // ---- loop
 function onEvents(){
+  const hold=holdOpening();if(!hold)openingUntil=0;
   for(const ev of S.events){
+    if(hold&&AMBIENT.has(ev))continue;
     if(ev==='hiss'||ev==='hug'){flash=0;say(TXT[LV].hit,'alert');}
     if(ev==='heard')say('嗒——被她听见了！快踩着地毯悄悄躲开。','alert');
     if(ev==='toyOn'&&S.kid.state==='play')say('玩具响了！她听不见，快过木地板！','good');
