@@ -152,6 +152,8 @@ for m in marks:
             add(gong(1.8, 220, 1), tt, 0.1); firecrackers(tt, 10, 0.5, 0.05)
     elif nm == "button":
         n = int(0.03 * SR); add(onepole(rng.normal(0, 1, n), 3000) * np.exp(-np.arange(n) / SR / 0.006), tt, 0.1)
+    elif nm == "play-here":  # the where-to-play card: three rising bells
+        for k, mm in enumerate((74, 78, 81)): add(bell(mm + 12, 1.0), tt + 0.12 * k, 0.07, pan=0.1)
     elif nm == "key":
         add(bell(86, 0.3), tt, 0.035)
 
