@@ -14,13 +14,14 @@ const VIEWS={p390:[390,664,true],p412:[412,700,true],p360:[360,600,true],land:[7
   const open=async(ctx,q='')=>{const p=await ctx.newPage();p.on('pageerror',e=>errors.push(String(e)));
     p.on('request',r=>{const u=r.url();if(!u.startsWith(dir)&&!u.startsWith('data:')&&!u.startsWith('blob:'))outside.push(u);});
     await p.goto(base+q);await p.waitForFunction(()=>window.__PLAYTEST__?.ready,null,{polling:100});await p.waitForTimeout(400);return p;};
-  const buttons=p=>p.evaluate(()=>[...document.querySelectorAll('button')].filter(e=>e.offsetParent&&getComputedStyle(e).visibility!=='hidden').map(e=>{const r=e.getBoundingClientRect(),hit=document.elementFromPoint(r.x+r.width/2,r.y+r.height/2);
-    return{label:e.textContent.trim().slice(0,12),top:Math.round(r.top),bottom:Math.round(r.bottom),h:Math.round(r.height),w:Math.round(r.width),ok:r.top>=0&&r.bottom<=innerHeight&&r.left>=0&&r.right<=innerWidth&&r.height>=44&&r.width>=44&&!!hit&&e.contains(hit)};}));
+  // sel: with a card up, only the card's own buttons count; the top bar is meant to sit blurred and covered behind it
+  const buttons=(p,sel='button')=>p.evaluate(sel=>[...document.querySelectorAll(sel)].filter(e=>e.offsetParent&&getComputedStyle(e).visibility!=='hidden').map(e=>{const r=e.getBoundingClientRect(),hit=document.elementFromPoint(r.x+r.width/2,r.y+r.height/2);
+    return{label:e.textContent.trim().slice(0,12),top:Math.round(r.top),bottom:Math.round(r.bottom),h:Math.round(r.height),w:Math.round(r.width),ok:r.top>=0&&r.bottom<=innerHeight&&r.left>=0&&r.right<=innerWidth&&r.height>=44&&r.width>=44&&!!hit&&e.contains(hit)};}),sel);
   const hint=p=>p.evaluate(()=>{const e=document.getElementById('hint'),r=e.getBoundingClientRect();return{text:e.textContent,op:+getComputedStyle(e).opacity,on:r.top>=0&&r.bottom<=innerHeight&&r.left>=0&&r.right<=innerWidth};});
 
   for(const [name,[w,h,touch]] of Object.entries(VIEWS)){
     const ctx=await ctxFor(w,h,touch);
-    let p=await open(ctx,'?view=start');let b=await buttons(p);
+    let p=await open(ctx,'?view=start');let b=await buttons(p,'#card button');
     check(`${name}: start card buttons on screen, >= 44 px and tappable`,b.length>=2&&b.every(x=>x.ok),b.filter(x=>!x.ok));
     await p.screenshot({path:`${out}/${name}-start.png`});
     await p.goto(base+'?level=1');await p.waitForTimeout(700);b=await buttons(p);
@@ -29,18 +30,26 @@ const VIEWS={p390:[390,664,true],p412:[412,700,true],p360:[360,600,true],land:[7
     await p.screenshot({path:`${out}/${name}-level-1.png`});
     for(const v of ['clear','finale']){await p.goto(`${base}?view=${v}`);await p.waitForTimeout(600);
       const got=await p.evaluate(()=>document.documentElement.dataset.view);check(`${name}: ?view=${v} reports it reached ${v}`,got===v,got);
-      b=await buttons(p);check(`${name}: ${v} card buttons on screen, >= 44 px and tappable`,b.length>=2&&b.every(x=>x.ok),b.filter(x=>!x.ok));
+      b=await buttons(p,'#card button');check(`${name}: ${v} card buttons on screen, >= 44 px and tappable`,b.length>=2&&b.every(x=>x.ok),b.filter(x=>!x.ok));
       await p.screenshot({path:`${out}/${name}-${v}.png`});}
     await ctx.close();
   }
   { // every level's opening screenshot shows its own line
     const ctx=await ctxFor(390,664,true),p=await open(ctx),seen=[];
-    const want=await p.evaluate(()=>SuiRun.LEVELS.map(L=>L.hint));
+    // nothing is written into the worry box here, so the finale's line names the stand-in slip instead of 「你写下的」
+    const want=await p.evaluate(()=>SuiRun.LEVELS.map(L=>L.hint.replace('这是你写下的烦心事',`没写烦心事，就砸「${SuiRun.WORRIES[0]}」`)));
     for(let n=1;n<=12;n++){await p.goto(`${base}?level=${n}`);await p.waitForFunction(()=>window.__PLAYTEST__?.ready,null,{polling:100});await p.waitForTimeout(900);
       const hh=await hint(p),lv=await p.evaluate(()=>__PLAYTEST__.snapshot().level);seen.push(hh.text);
       await p.screenshot({path:`${out}/level-${String(n).padStart(2,'0')}-start.png`});
-      check(`level ${n}: opening screenshot shows this level's own line`,lv===n&&hh.text===want[n-1]&&hh.op>.5&&hh.on,{lv,...hh,want:want[n-1]});}
-    check('the 12 opening lines are all different',new Set(seen).size===12,seen);await ctx.close();
+      check(`level ${n}: opening screenshot shows this level's own line`,lv===n&&hh.text===want[n-1]&&hh.op>.5&&hh.on,{lv,...hh,want:want[n-1]});
+      const chips=await p.evaluate(()=>{const box=document.getElementById('powers').getBoundingClientRect(),r=[...document.querySelectorAll('#powers span')].map(e=>{const b=e.getBoundingClientRect();return{t:e.textContent,l:b.left,r:b.right,fit:e.scrollWidth<=e.clientWidth+1};});
+        return{n:r.length,ok:r.every((c,i)=>c.fit&&c.l>=box.left-.5&&c.r<=box.right+.5&&(!i||c.l>=r[i-1].r-.5)),r};});
+      check(`level ${n}: power chips sit in one row inside the bar without covering each other or cutting their text`,chips.ok,chips);}
+    check('the 12 opening lines are all different',new Set(seen).size===12,seen);
+    await p.evaluate(()=>localStorage.setItem('suisui-run.worry','催稿'));await p.goto(`${base}?level=12`);await p.waitForFunction(()=>window.__PLAYTEST__?.ready,null,{polling:100});await p.waitForTimeout(900);
+    const hw=await hint(p),slip=await p.evaluate(()=>{const b=__PLAYTEST__.state().boss;return b&&b.text;});
+    check('level 12 with a written worry: the line says it is what you wrote and the slip carries it',hw.text.startsWith('这是你写下的烦心事')&&slip==='催稿',{text:hw.text,slip});
+    await ctx.close();
   }
   { // real taps clear level 1, feedback shows with sound off, the power card leads into level 2
     const ctx=await ctxFor(390,664,true),p=await open(ctx,'?level=1');
@@ -55,7 +64,7 @@ const VIEWS={p390:[390,664,true],p412:[412,700,true],p360:[360,600,true],land:[7
     await p.waitForTimeout(1500);await p.screenshot({path:`${out}/level-1-clear.png`});
     const sh=await p.evaluate(()=>({sheet:__PLAYTEST__.snapshot().sheet,n:document.querySelectorAll('.pw').length}));
     check('level 1 cleared by real taps opens the power card with three choices',/clear/.test(sh.sheet)&&sh.n===3,sh);
-    const b=await buttons(p);check('power card buttons on screen, >= 44 px and tappable',b.every(x=>x.ok),b.filter(x=>!x.ok));
+    const b=await buttons(p,'#card button');check('power card buttons on screen, >= 44 px and tappable',b.every(x=>x.ok),b.filter(x=>!x.ok));
     await p.locator('.pw').first().tap();await p.waitForTimeout(700);
     const s2=await p.evaluate(()=>__PLAYTEST__.snapshot());
     check('picking a power starts level 2 with one power and level 2\'s line',s2.level===2&&Object.keys(s2.powers).length===1&&s2.hintShown,s2);

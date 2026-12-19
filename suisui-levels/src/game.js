@@ -59,6 +59,12 @@ function summarizePowers() {
 function renderPowers() {
   const el = $('powers'); el.innerHTML = '';
   for (const k of C.POWER_IDS) if (run.pw[k]) { const s = document.createElement('span'); s.textContent = POWERS[k].name + (run.pw[k] > 1 ? '×' + run.pw[k] : ''); el.appendChild(s); }
+  // one row only: chips that do not fit fold into a last 「+N 项」 chip instead of squeezing over each other
+  const chips = [...el.children];
+  if (el.scrollWidth > el.clientWidth + 1) {
+    const more = document.createElement('span'); el.appendChild(more); let hidden = 0;
+    do { chips[chips.length - 1 - hidden].remove(); hidden++; more.textContent = `+${hidden} 项`; } while (hidden < chips.length - 1 && el.scrollWidth > el.clientWidth + 1);
+  }
 }
 function renderProgress() {
   const L = st.L, bar = $('bar'), lab = $('prog');
@@ -76,6 +82,8 @@ function renderProgress() {
 
 let hintTimer = 0;
 function setHint(text, ok) {
+  // the finale's line says the slip is what the player wrote; when nothing was written it carries a stand-in, so say that
+  if (!run.worry && text.startsWith('这是你写下的烦心事')) text = text.replace('这是你写下的烦心事', `没写烦心事，就砸「${C.WORRIES[0]}」`);
   const h = $('hint');
   clearTimeout(hintTimer);
   h.textContent = text; h.classList.remove('gone'); h.classList.toggle('ok', !!ok);

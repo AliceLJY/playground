@@ -21,7 +21,9 @@ test('opens on the start card, with the worry box and both ways in', () => {
 
 test('every level opens with its own line in the hint bar', () => {
   for(const L of C.LEVELS){const {P,frames}=page({search:`?level=${L.id}`});frames(64);
-    const s=P.snapshot();assert.strictEqual(s.level,L.id);assert.strictEqual(s.hint,L.hint);assert.ok(s.hintShown,`level ${L.id}: hint hidden at start`);}
+    // no worry is written here, so the finale's line names the stand-in slip instead of 「你写下的」
+    const want=L.hint.replace('这是你写下的烦心事',`没写烦心事，就砸「${C.WORRIES[0]}」`);
+    const s=P.snapshot();assert.strictEqual(s.level,L.id);assert.strictEqual(s.hint,want);assert.ok(s.hintShown,`level ${L.id}: hint hidden at start`);}
 });
 
 test('a tap that breaks something leaves feedback you can see with the sound off (words, shake)', () => {
