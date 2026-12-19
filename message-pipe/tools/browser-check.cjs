@@ -114,6 +114,16 @@ const check=(name,pass,detail)=>{report.checks.push({name,pass:!!pass,detail});i
     await ctx.close();
   }
 
+  // 3a. a first visit can pick any of the five levels (AGENTS.md: levels are open from the start)
+  {
+    const {ctx,page,errors}=await open('','phone');
+    const st=await page.evaluate(()=>[...document.querySelectorAll('[data-level]')].map(b=>!b.disabled));
+    check('phone a first visit shows five level buttons, all of them enabled',st.length===5&&st.every(Boolean),st);
+    await page.locator('[data-level="4"]').click();await page.waitForTimeout(300);
+    check('phone picking level 5 on a first visit starts level 5',(await page.evaluate(()=>window.__pipe.snapshot().level))===4);
+    check('phone level picker: no page errors',errors.length===0,errors);
+    await ctx.close();
+  }
   // 3b. every level opens with its own line in the note row; after three real turns level 2 goes back to the plain line
   {
     const {ctx,page,errors}=await open('','phone'),notes=[];

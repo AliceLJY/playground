@@ -7,7 +7,7 @@ const canvas=$('board'),ctx=canvas.getContext('2d');
 const COL={bg:'#181a26',tile:'#262a3d',tileEdge:'#363b55',term:'#30364f',pipe:'#5f6684',live:'#ffb347',station:'#3fb8a0',done:'#2f8f73',alert:'#ff5d5d',text:'#f4ecd8',
   cat:'#dc8d35',catLight:'#edaf50',stripe:'#ad652d',white:'#fff0d3',ear:'#d58d74',bike:'#4fc3a1',wheel:'#d9d2c0'};
 const params=new URLSearchParams(location.search),VIEW=params.get('view');
-const STORE='message-pipe.unlocked';
+const STORE='message-pipe.unlocked';   // how far this browser has got: only picks the 「开始第 N 关」 button; every level can be chosen (AGENTS.md: 关卡默认全部开放)
 let unlocked=1;try{unlocked=Math.max(1,Math.min(LV.length,+localStorage.getItem(STORE)||1));}catch(e){}
 
 let S=null,seed=+params.get('seed')||((Date.now()%100000)+1),paused=false,frozen=false,cardMode='title',anim={},face=1,drawMs=[],viewInfo=null,last=0;
@@ -24,7 +24,7 @@ function showCard(mode){
   cardMode=mode;const box=$('cardbox');$('card').hidden=false;
   const def=S?S.def:LV[0];
   if(mode==='title'){
-    let lv='';for(let i=0;i<LV.length;i++)lv+=`<button type="button" data-level="${i}" ${i<unlocked?'':'disabled'} aria-label="第 ${i+1} 关">${i+1}</button>`;
+    let lv='';for(let i=0;i<LV.length;i++)lv+=`<button type="button" data-level="${i}" aria-label="第 ${i+1} 关">${i+1}</button>`;
     box.innerHTML=`<h1>一条消息的旅程</h1><p class="how"><span>👆 点管道<br>转一转</span><span class="ra">→</span><span><b class="n1">① ② ③</b><br>按数字接</span><span class="ra">→</span><span><b class="go1">▶</b><br>发车</span></p>
       <button type="button" id="c-go">▶ 开始第 ${Math.min(unlocked,LV.length)} 关</button><p class="small">选关</p><div class="levels">${lv}</div>`;
     $('c-go').onclick=()=>intro(Math.min(unlocked,LV.length)-1);

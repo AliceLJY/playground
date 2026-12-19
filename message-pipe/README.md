@@ -21,7 +21,7 @@ Each level ends on one line about what that step protects you from in real work.
 - Stuck? The ↻ next to the send button reshuffles and starts over.
 - When it looks connected, press "发车" (or Enter on a keyboard). A failed ride costs time: the clock keeps running while the cat rides and while the note is up.
 - Leaving the page or pressing Esc pauses; press "继续" to resume.
-- Every retry reshuffles the pipes; the station order stays. Clearing a level unlocks the next one.
+- Every retry reshuffles the pipes; the station order stays. All five levels can be picked from the start; the start button picks up at the level you reached.
 
 ## How it is made
 
