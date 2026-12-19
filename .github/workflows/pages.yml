@@ -263,6 +263,17 @@ jobs:
           for f in server/*.mjs; do node --check "$f"; done
           node --test tests/*.test.cjs
 
+      - name: Check Sui Sui Ping An level run
+        working-directory: suisui-levels
+        run: |
+          # 碎碎平安闯关版：core.js 是普通脚本，其余是 ES module；测试含两个机器人的时长两侧断言和整页指针事件通关
+          node --check src/core.js
+          for f in src/game.js src/draw.js src/sound.js vendor/dissolve-atlas.js; do node --input-type=module --check < "$f"; done
+          node --check tools/autoplay.cjs
+          node --check tools/build-single.cjs
+          node --check tools/browser-check.cjs
+          node --test tests/*.test.cjs
+
       - name: Check Secret Sweeper
         working-directory: secret-sweeper
         run: |
@@ -660,6 +671,13 @@ jobs:
           cp suisui/index.html _site/suisui/index.html
           cp suisui/THIRD_PARTY_NOTICES.md _site/suisui/
           cp -R suisui/src suisui/vendor suisui/assets _site/suisui/
+
+      - name: Assemble Sui Sui Ping An level run
+        run: |
+          # 碎碎平安闯关版：二维画布加 dissolve 粒子引擎（MIT，原样放在 vendor/），全部代码画，没有构建步骤
+          mkdir -p _site/suisui-levels
+          cp suisui-levels/index.html suisui-levels/THIRD_PARTY_NOTICES.md _site/suisui-levels/
+          cp -R suisui-levels/src suisui-levels/vendor _site/suisui-levels/
 
       - name: Assemble Secret Sweeper
         run: |
