@@ -15,6 +15,9 @@ let geo={ts:60,ox:0,oy:0};
 
 // ---------- cards ----------
 const NUM=C.NUM;
+// Each level opens with its own line in the note row, saying what is new in it (AGENTS.md); after three turns it goes back to the plain line.
+// Levels 2-5 only say that a trap exists, not where it is: spotting the shortcut is the puzzle (SPEC section 2).
+const LEVEL_NOTES=[null,'这关有条近路会跳过站：① 到 ⑤ 一站都不能少','新站 ⑤ 验货：东西交回来，先验再送到终点','有条近路会绕开中间两站，按 ① 到 ④ 一站站接','这关有十字管：横竖两路各走各的，互不相通'];
 // numbers carry the rule; names are small flavour text
 function routeLine(def){return def.stations.map((s,k)=>`<span class="rn">${NUM[k]}<small>${s.name}</small></span>`).join('<span class="ra">→</span>');}
 function showCard(mode){
@@ -69,7 +72,7 @@ function hud(){
   if(S.fail){msg.textContent=S.fail.text;msg.className='alert';}
   else if(S.phase==='ride'){msg.textContent='小橘猫出发了……';msg.className='';}
   else if(S.phase==='cleared'){msg.textContent='送到了！';msg.className='good';}
-  else{const ok=C.reaches(def,S.cells);msg.textContent=ok?'▶ 接到终点了，发车！':'👆 点管道转一转，按 '+def.stations.map((x,k)=>NUM[k]).join(' ')+' 接到终点';msg.className=ok?'good':'';}
+  else{const ok=C.reaches(def,S.cells),note=LEVEL_NOTES[S.level];msg.textContent=ok?'▶ 接到终点了，发车！':note&&S.steps<3&&!S.rides?note:'👆 点管道转一转，按 '+def.stations.map((x,k)=>NUM[k]).join(' ')+' 接到终点';msg.className=ok?'good':'';}
   $('go').disabled=S.phase!=='play';
   $('go').classList.toggle('ready',S.phase==='play'&&!S.fail&&C.reaches(def,S.cells));
 }

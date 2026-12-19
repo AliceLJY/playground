@@ -114,6 +114,24 @@ const check=(name,pass,detail)=>{report.checks.push({name,pass:!!pass,detail});i
     await ctx.close();
   }
 
+  // 3b. every level opens with its own line in the note row; after three real turns level 2 goes back to the plain line
+  {
+    const {ctx,page,errors}=await open('','phone'),notes=[];
+    for(let i=0;i<5;i++){
+      await page.evaluate(l=>window.__pipe.start(l,7),i);await page.waitForTimeout(250);
+      const m=await page.evaluate(()=>{const e=document.getElementById('msg'),r=e.getBoundingClientRect();return{text:e.textContent,on:r.top>=0&&r.bottom<=innerHeight&&r.height>0};});
+      notes.push(m.text);if(i)await page.screenshot({path:path.join(out,`phone-level-${i+1}-note.png`)});
+      check(`phone level ${i+1} opens with ${i?'its own line':'the plain line'} in the note row, on screen`,m.on&&(i?!m.text.includes('点管道转一转')&&m.text.length>6:m.text.includes('点管道转一转')),m);
+    }
+    check('phone the five opening lines are all different',new Set(notes).size===5,notes);
+    await page.evaluate(()=>window.__pipe.start(1,7));await page.waitForTimeout(200);
+    for(const i of (await page.evaluate(()=>window.__pipe.solution())).slice(0,3)){await tapCell(page,'phone',i);await page.waitForTimeout(60);}
+    await page.waitForTimeout(200);const after=await page.textContent('#msg');
+    check('phone level 2: after three turns the note row is back to the plain line (or says the route is done)',after.includes('点管道转一转')||after.includes('接到终点了'),after);
+    check('phone opening lines: no page errors',errors.length===0,errors);
+    await ctx.close();
+  }
+
   // 4. pause on hide: clock stops, nothing moves; 继续 resumes; timeout card retries cleanly
   {
     const {ctx,page,errors}=await open('','phone');
