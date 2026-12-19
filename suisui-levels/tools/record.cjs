@@ -1,6 +1,8 @@
 // Portrait demo film for 碎碎平安 · 闯关版, run by hand (not part of CI). Needs Playwright, Google Chrome and ffmpeg on the machine.
 //   python3 -m http.server 8813 --bind 127.0.0.1        (in the repository root)
-//   NODE_PATH="$(npm root -g)" node tools/record.cjs <video-only.mp4> <events.json> [--endcard <dir with endcard.html>] [--base URL]
+//   NODE_PATH="$(npm root -g)" node tools/record.cjs <video-only.mp4> <events.json> [--endcard <dir with endcard.html>] [--base URL] [--no-address]
+// --no-address: leave out the where-to-play card after the final card (the Douyin cut carries no address at all; Alice 2026-12-19).
+//   Pair it with an end card whose config has no 「试玩」 row. The other platforms get the address as a strip on top instead.
 // The page clock (performance.now, Date.now, requestAnimationFrame, setTimeout, CSS animations) is taken over before load; every
 // video frame advances it by exactly 1/30 s and is screenshot at device pixels (540×960 CSS × 2 = 1080×1920).
 // The precise bot from tools/autoplay.cjs picks each move from the real rules; the move is then made with real mouse events on
@@ -15,7 +17,7 @@ const fs=require('fs'),path=require('path');
 const args=process.argv.slice(2),flag=(n,d)=>{const i=args.indexOf('--'+n);return i>=0?args[i+1]:d;};
 const [out,evOut]=args;
 if(!out||!evOut){console.error('usage: record.cjs <video.mp4> <events.json> [--endcard dir] [--base url]');process.exit(2);}
-const base=flag('base','http://127.0.0.1:8813/suisui-levels/'),endDir=flag('endcard',null),FPS=30,FRAME=1000/FPS,W=540,H=960,DPR=2;
+const base=flag('base','http://127.0.0.1:8813/suisui-levels/'),endDir=flag('endcard',null),noAddress=args.includes('--no-address'),FPS=30,FRAME=1000/FPS,W=540,H=960,DPR=2;
 const WORRY='催进度';
 
 // the bot's move picker, lifted from autoplay.cjs so the film plays by the same rules the timing tables were tuned with
@@ -128,6 +130,7 @@ function takeOverClock(){
   await button('[data-act=levels]',0.25);await hold(0.5);await button('[data-lv="11"]',0.3);
   await play({head:2.2,phaseHead:2.2,tail:2});await hold(0.8);await button('.pw',0.3);  // 11 · locks, zipper, blast
   await play({head:2.4,phaseHead:2.2,tail:0.96});section('final');await hold(1.8);
+  if(!noAddress){
   // where to play it: a card over the last frame, plain address only (no QR code, Alice 2026-11-11)
   await page.evaluate(()=>{const d=document.createElement('div');d.id='rec-play';
     d.innerHTML='<div><p>手机浏览器打开就能玩</p><b>aliceljy.github.io</b><b>/playground/suisui-levels</b><small>腊八到除夕 · 十二关 · 砸碎你的烦心事</small></div>';
@@ -137,6 +140,7 @@ function takeOverClock(){
       '#rec-play small{display:block;margin-top:16px;font-size:17px;font-weight:700;color:#6b6585}@keyframes rec-in{from{opacity:0;transform:scale(.96)}to{opacity:1;transform:none}}';
     document.head.appendChild(st);document.body.appendChild(d);});
   section('play-here');mark('play-here');await hold(2.6);       // 12 · the worry slip, then 「碎碎平安」
+  }else await hold(0.8);
 
   if(endDir){
     section('endcard');mark('endcard');
