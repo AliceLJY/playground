@@ -96,11 +96,14 @@ const ro=new ResizeObserver(resize);ro.observe(stage);
 resize();
 
 /* ---------- game flow ---------- */
+// One line on the play screen at the start of each level, saying what this level asks for or what is new in it (AGENTS.md).
+const LEVEL_HINTS=['萤火飞进灯圈时，点那个圈','萤火更快更密，圈里有红火星时别点','灯圈会飘，红火星一开局就有','萤火绕着飞，圈更小，看准了再点','点空圈也扣 1 秒，别乱点'];
 function attract(){game=K.create({seed:(Math.random()*1e9)|0,level:lv,live:false,dims});running=false;}
 function start(){
   audio();
   game=K.create({seed,level:lv,live:true,dims});seed=(Math.random()*1e9)|0;
   running=true;paused=false;fx=[];txt=[];multFlash=0;hint=1;
+  $('hint').textContent='第'+lv+'关 · '+LEVELS[lv-1].n+' · '+LEVEL_HINTS[lv-1];
   $('ovStart').hidden=true;$('ovEnd').hidden=true;
   tone(PENT[0],.25,'triangle',.12);tone(PENT[4],.3,'triangle',.12,0,.1);
 }

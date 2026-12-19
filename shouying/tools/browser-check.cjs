@@ -27,6 +27,15 @@ const VIEWS={p390:[390,664,true],p412:[412,700,true],p360:[360,600,true],land:[7
     }
     await ctx.close();
   }
+  {const ctx=await browser.newContext({viewport:{width:390,height:664},hasTouch:true,isMobile:true,deviceScaleFactor:2}),p=await open(ctx),seen=[];
+    for(let lv=1;lv<=5;lv++){
+      if(lv>1){await p.goto(base);await p.waitForFunction(()=>window.__PLAYTEST__?.ready,null,{polling:100});}
+      await p.locator(`#lvs button[data-lv="${lv}"]`).tap();await p.locator('#bStart').tap();await p.waitForTimeout(1200);
+      const h=await p.evaluate(()=>{const e=document.getElementById('hint'),r=e.getBoundingClientRect();return{text:e.textContent,op:+getComputedStyle(e).opacity,on:r.top>=0&&r.bottom<=innerHeight};});
+      seen.push(h.text);await p.screenshot({path:`${out}/level-${lv}-start.png`});
+      check(`level ${lv}: the play screen opens with this level's own line`,h.text.startsWith(`第${lv}关`)&&h.op>.5&&h.on,h);
+    }
+    check('the five level lines are all different',new Set(seen).size===5,seen);await ctx.close();}
   const ctx=await browser.newContext({viewport:{width:390,height:664},hasTouch:true,isMobile:true,deviceScaleFactor:2}),p=await open(ctx);
   await p.locator('#snd').tap({timeout:2000}).catch(()=>{});
   check('sound can be switched off from the title',await p.evaluate(()=>localStorage.getItem('shouying.snd'))==='0');
