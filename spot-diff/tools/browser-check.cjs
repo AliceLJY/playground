@@ -13,7 +13,13 @@ const fails = []; const ok = (c, m) => { if (!c) fails.push(m); };
     await p.screenshot({ path: path.join(out, `${name}-title.png`) });
     const btn = await p.$('#panel-buttons button.main'); ok(btn && await btn.isVisible(), `${name} 开始按钮看不见`);
     const bb = await btn.boundingBox(); ok(bb && bb.y + bb.height <= vp.height, `${name} 开始按钮掉出屏幕`);
-    await p.click('#panel-buttons button:nth-child(2)');   // 静音开始，免得无头浏览器放歌
+    await p.click('#panel-buttons button.main');   // 放歌开始：顺带验歌词跟着播放走
+    await p.waitForFunction(() => document.querySelector('#song').readyState >= 1, null, { polling: 100, timeout: 15000 });
+    await p.evaluate(() => { const a = document.querySelector('#song'); a.currentTime = 40; });
+    await p.waitForFunction(() => document.querySelector('#lyric').classList.contains('on'), null, { polling: 100, timeout: 8000 }).catch(() => {});
+    const ly = await p.textContent('#lyric'); ok(ly === '臨別細細相送', `${name} 40 秒处歌词不对：${ly}`);
+    await p.screenshot({ path: path.join(out, `${name}-lyric.png`) });
+    await p.evaluate(() => document.querySelector('#song').pause());
     for (let li = 0; li < 6; li++) {
       await p.evaluate((i) => window.__PLAYTEST__.start(i), li);
       await p.waitForFunction(() => [...document.querySelectorAll('.pic img')].every((i) => i.complete && i.naturalWidth > 0), null, { polling: 100 });

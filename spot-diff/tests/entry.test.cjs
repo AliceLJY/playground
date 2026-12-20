@@ -6,10 +6,10 @@ const path = require('path');
 const DIR = path.join(__dirname, '..');
 const read = (p) => fs.readFileSync(path.join(DIR, p), 'utf8');
 
-test('10 脚本顺序 关卡数据 → 规则 → 页面；都不向站外请求', () => {
+test('10 脚本顺序 关卡数据 → 歌词 → 规则 → 页面；都不向站外请求', () => {
   const html = read('index.html');
   const scripts = [...html.matchAll(/<script src="([^"]+)"/g)].map((m) => m[1]);
-  assert.deepEqual(scripts, ['src/levels.js', 'src/core.js', 'src/game.js']);
+  assert.deepEqual(scripts, ['src/levels.js', 'src/lyrics.js', 'src/core.js', 'src/game.js']);
   for (const f of ['index.html', ...scripts]) assert.doesNotMatch(read(f), /(src|href)=["']?https?:|fetch\(|XMLHttpRequest/, `${f} 向站外要东西`);
 });
 
@@ -35,4 +35,13 @@ test('13 CI 有自己的检查与拷贝；两份 README 分开写、末尾有固
   const cn = read('README_CN.md'), en = read('README.md');
   assert.match(cn, /谁会点开、AI 素材/); assert.match(en, /Who it's for, AI assets/);
   assert.doesNotMatch(en, /[一-鿿]{6,}/, '英文 README 里混了大段中文');
+});
+
+test('14 歌词 37 句、按时间排好、不重叠、都在歌的长度内', () => {
+  global.window = {}; require('../src/lyrics.js'); const L = global.window.SPOT_LYRICS;
+  assert.equal(L.length, 37);
+  for (let i = 0; i < L.length; i++) {
+    const [a, b, s] = L[i]; assert.ok(b > a && a >= 0 && b <= 177.5 && s.length >= 4, `第 ${i + 1} 句不对`);
+    if (i) assert.ok(a >= L[i - 1][1] - 1e-6, `第 ${i} 和 ${i + 1} 句重叠`);
+  }
 });

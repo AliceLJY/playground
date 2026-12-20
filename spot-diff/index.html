@@ -18,8 +18,10 @@ button.main{background:#b8442f;border-color:#e07a52;color:#fff;min-height:52px;f
 #bar .info{flex:1;min-width:150px;font-size:15px;line-height:1.3}
 #bar .info b{display:block;font-size:17px;color:#f6d79a}
 #cnt,#time{font-variant-numeric:tabular-nums}
+#lyric{margin:0 0 6px;min-height:1.5em;text-align:center;font:600 22px/1.5 "Kaiti TC","STKaiti","KaiTi","Kaiti SC",serif;color:#f6e7c8;text-shadow:0 1px 3px #000c;transition:opacity .25s;opacity:0}
+#lyric.on{opacity:1}
 #stage{flex:1;display:flex;flex-direction:column;gap:8px;justify-content:center;align-items:center}
-.pic{position:relative;width:100%;max-width:min(100%,calc((100dvh - 190px) / 2 * 16 / 9));aspect-ratio:16/9;border-radius:8px;overflow:hidden;box-shadow:0 0 0 2px #c9a46a55;touch-action:manipulation;cursor:crosshair}
+.pic{position:relative;width:100%;max-width:min(100%,calc((100dvh - 226px) / 2 * 16 / 9));aspect-ratio:16/9;border-radius:8px;overflow:hidden;box-shadow:0 0 0 2px #c9a46a55;touch-action:manipulation;cursor:crosshair}
 .pic img{display:block;width:100%;height:100%;object-fit:cover;-webkit-user-drag:none;user-select:none;pointer-events:none}
 .pic svg{position:absolute;inset:0;width:100%;height:100%;pointer-events:none}
 .pic .tag{position:absolute;left:8px;top:6px;font-size:13px;background:#2b2420c0;padding:2px 8px;border-radius:6px;pointer-events:none}
@@ -55,6 +57,7 @@ noscript{display:grid;place-items:center;min-height:100vh}
     <button id="music-btn" type="button">♪ 关歌</button>
     <button id="menu-btn" type="button">选关</button>
   </div>
+  <p id="lyric" aria-live="off"></p>
   <div id="stage">
     <div class="pic" aria-label="上图（原图）"><img alt="原图" draggable="false"><svg viewBox="0 0 1920 1080" preserveAspectRatio="none"></svg><span class="tag">原图</span></div>
     <div class="pic" aria-label="下图（找不同）"><img alt="找不同的那张" draggable="false"><svg viewBox="0 0 1920 1080" preserveAspectRatio="none"></svg><span class="tag">找不同</span></div>
@@ -72,6 +75,7 @@ noscript{display:grid;place-items:center;min-height:100vh}
 <audio id="song" src="assets/song.m4a" loop preload="none"></audio>
 <noscript>这个小游戏需要打开 JavaScript 才能玩。</noscript>
 <script src="src/levels.js"></script>
+<script src="src/lyrics.js"></script>
 <script src="src/core.js"></script>
 <script src="src/game.js"></script>
 </body>

@@ -594,7 +594,7 @@ jobs:
           cp -R spot-diff/assets _site/spot-diff/
           V="${GITHUB_SHA::8}"
           sed -i -E "s#\"(src/[a-z]+\.js)\"#\"\1?v=$V\"#g" _site/spot-diff/index.html
-          test "$(grep -o "?v=$V" _site/spot-diff/index.html | wc -l)" -eq 3
+          test "$(grep -o "?v=$V" _site/spot-diff/index.html | wc -l)" -eq 4
 
       - name: Assemble Coal Build
         run: |

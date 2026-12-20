@@ -8,6 +8,14 @@
   const done = new Set(JSON.parse(localStorage.getItem(STORE) || '[]'));
   let st = null, timer = null, startAt = 0, musicOn = true, bannerTimer = null;
   const audio = $('#song');
+  // 歌词：跟着正在播的歌走；静音时不显示
+  const LY = window.SPOT_LYRICS || [];
+  function lyric() {
+    const el = $('#lyric'); if (!el) return;
+    const t = audio.currentTime; const line = !audio.paused && LY.find(([a, b]) => t >= a && t < b);
+    if (line) { if (el.textContent !== line[2]) el.textContent = line[2]; el.classList.add('on'); } else el.classList.remove('on');
+  }
+  audio.addEventListener('timeupdate', lyric); audio.addEventListener('pause', lyric);
 
   const pics = [...document.querySelectorAll('.pic')];
   function svgOf(pic) { return pic.querySelector('svg'); }
@@ -99,6 +107,7 @@
   // 固定机位与试玩钩子
   const api = {
     get ready() { return document.readyState === 'complete'; },
+    lyricAt: (t) => { const l = LY.find(([a, b]) => t >= a && t < b); return l ? l[2] : ''; },
     snapshot: () => st && { level: st.level, found: [...st.found], misses: st.misses, hints: st.hints, done: st.done },
     reset: () => { title(); },
     start: (i) => startLevel(i),
