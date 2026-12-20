@@ -6,7 +6,7 @@
 <meta name="theme-color" content="#2b2420">
 <link rel="icon" href="data:,">
 <title>找不同 · 欲言又止</title>
-<meta name="description" content="边听歌边找茬：粤语歌《欲言又止》MV 的六关找不同，每关五处，都是 AI 画画时真犯过的错。">
+<meta name="description" content="边听歌边找茬：粤语歌《欲言又止》MV 的十八关找不同，入门、进阶、高手三档，都是 AI 画画时真犯过的那类错。">
 <style>
 html,body{margin:0;min-height:100%;background:#2b2420;color:#f3e9d6;font-family:"PingFang SC","Hiragino Sans GB","Microsoft YaHei",system-ui,sans-serif}
 [hidden]{display:none!important}
@@ -42,9 +42,10 @@ g.miss path{stroke:#ff4a3a;stroke-width:12;stroke-linecap:round}
 #panel .row button.main{background:#b8442f;border-color:#e07a52;color:#fff}
 #levels{margin-top:14px}
 #levels p{margin:0 0 6px;font-size:14px;color:#7a6a58}
-#level-row{display:grid;grid-template-columns:repeat(3,1fr);gap:8px}
-#level-row button{min-height:54px;background:#fff6e4;color:#3d2b1f;font-size:18px}
-#level-row small{display:block;font-weight:400;font-size:12px;margin-top:2px}
+#level-row{display:grid;grid-template-columns:repeat(6,1fr);gap:6px}
+#level-row p.tier{grid-column:1/-1;margin:8px 0 0;font-size:13px;font-weight:700;color:#8a3a2a;text-align:left}
+#level-row button{min-width:0;min-height:48px;padding:0 2px;background:#fff6e4;color:#3d2b1f;font-size:17px}
+#level-row small{display:block;font-weight:400;font-size:10px;margin-top:2px;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
 #credit{font-size:12px;color:#7a6a58;margin-top:12px}
 noscript{display:grid;place-items:center;min-height:100vh}
 </style>
@@ -62,14 +63,14 @@ noscript{display:grid;place-items:center;min-height:100vh}
     <div class="pic" aria-label="上图（原图）"><img alt="原图" draggable="false"><svg viewBox="0 0 1920 1080" preserveAspectRatio="none"></svg><span class="tag">原图</span></div>
     <div class="pic" aria-label="下图（找不同）"><img alt="找不同的那张" draggable="false"><svg viewBox="0 0 1920 1080" preserveAspectRatio="none"></svg><span class="tag">找不同</span></div>
   </div>
-  <ul id="found-list" aria-label="这关的五处不同"></ul>
+  <ul id="found-list" aria-label="这关的不同之处"></ul>
 </div>
 <div id="banner" hidden role="status"></div>
 <div id="panel" hidden><div class="card" role="dialog" aria-live="polite">
   <h1 id="panel-title"></h1>
   <p id="panel-text"></p>
   <div class="row" id="panel-buttons"></div>
-  <div id="levels" role="group" aria-label="选关"><p>六关都开着，直接挑也行</p><div id="level-row"></div></div>
+  <div id="levels" role="group" aria-label="选关"><p>十八关都开着，直接挑也行</p><div id="level-row"></div></div>
   <p id="credit">歌：《欲言又止》粤语版　作曲·演唱 安闲静雅<br>画：AI 协作完成的 MV 画面</p>
 </div></div>
 <audio id="song" src="assets/song.m4a" loop preload="none"></audio>

@@ -2,10 +2,13 @@
 
 [中文](README_CN.md)
 
-Listen to the song and hunt for slips. Two pictures, one above the other (side by side on wide screens); tap the five places where they differ.
+Listen to the song and hunt for slips. Two pictures, one above the other (side by side on wide screens); tap the places where they differ.
 
-- Six levels, all open from the start; each level opens with one line at the bottom saying what to look for.
-- Three hints per level. A wrong tap only shows a red cross and is counted; you cannot lose.
+- Eighteen levels in three tiers, all open from the start; each level opens with one line at the bottom saying what to look for.
+  - Beginner (levels 1–6): five differences, three hints.
+  - Intermediate (7–12): seven smaller differences, two hints.
+  - Expert (13–18): nine differences, one hint; three stars only if you finish within 150 seconds; three wrong taps in a row pause you for three seconds.
+- A wrong tap only shows a red cross and is counted; you cannot lose.
 - The music is Alice's own Cantonese recording of her song "Yuyan Youzhi" (it starts only when you press the start-with-music button; you can play muted).
 
 Play: <https://aliceljy.github.io/playground/spot-diff/>
@@ -14,12 +17,12 @@ Play: <https://aliceljy.github.io/playground/spot-diff/>
 
 Every picture is a frame from the music video for this song. While the video was being made, the AI kept slipping: the travel bundle wandered from one side of the door to the other, a hairpin switched sides, a jade pendant vanished, a white curtain blew in from nowhere. Alice spotted them one after another and turned them into this game.
 
-Picture A is an approved frame from the video. For picture B, Gemini was asked to make five specific edits, and only the pixels that really changed inside those five boxes were pasted back onto A. Outside the answer boxes the two pictures are identical pixel for pixel, so there is no spot that looks different but does not count. The spec is in [SPEC.md](SPEC.md) (Chinese).
+Picture A is an approved frame from the video. For picture B, Gemini was asked to make specific edits, and only the pixels that really changed inside each answer box were pasted back onto A. A few edits Gemini did not manage (a lantern going dark, a hat or bundle changing colour) were recoloured by code, which only touches the patch that grows out from the object's centre and stops at its outline, so no rectangles show. Outside the answer boxes the two pictures are identical pixel for pixel, so there is no spot that looks different but does not count. The spec is in [SPEC.md](SPEC.md) (Chinese).
 
 ## Layout
 
 - `src/levels.js` level data (generated, do not edit); `src/core.js` hit testing, hints, scoring; `src/game.js` the page.
-- `assets/` twelve pictures and one song.
+- `assets/` thirty-six pictures and one song.
 - No build step. Tests: `node --test tests/*.test.cjs` in this folder. Browser check: `NODE_PATH="$(npm root -g)" node tools/browser-check.cjs http://127.0.0.1:8765/spot-diff/ <out-dir>` (serve the repository root with `python3 -m http.server 8765` first).
 
 ## Who it's for, AI assets

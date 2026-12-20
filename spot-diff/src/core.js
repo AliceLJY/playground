@@ -5,6 +5,9 @@
   const MIN_HALF = 55;   // 判定区最小半宽（图片像素）：小处不同也给手指留够余量
   const PAD = 24;        // 判定区在答案框外再放宽多少
   const HINTS = 3;
+  // 三档：入门 5 处 3 次提示；进阶 7 处 2 次提示；高手 9 处 1 次提示、限时拿三星、连错 3 次停 3 秒
+  const TIER = { '入门': { hints: 3, limit: 0 }, '进阶': { hints: 2, limit: 0 }, '高手': { hints: 1, limit: 150 } };
+  const LOCK_AFTER = 3, LOCK_MS = 3000;
 
   function zone(d) {
     const [x0, y0, x1, y1] = d.bbox;
@@ -31,22 +34,27 @@
     });
     return best;
   }
-  function newState(levelIndex) {
-    return { level: levelIndex, found: [], misses: 0, hints: HINTS, hinted: [], elapsed: 0, done: false };
+  function tierOf(levels, i) { return TIER[levels[i].tier] || TIER['入门']; }
+  function newState(levelIndex, levels) {
+    const t = levels ? tierOf(levels, levelIndex) : TIER['入门'];
+    return { level: levelIndex, found: [], misses: 0, hints: t.hints, hints0: t.hints, limit: t.limit, hinted: [], elapsed: 0, done: false, streak: 0, lockUntil: 0 };
   }
   // 点一下：返回 {hit:i} / {miss:true} / {already:i}
-  function tap(levels, st, x, y) {
+  function tap(levels, st, x, y, now = 0) {
     if (st.done) return { ignored: true };
+    if (now && now < st.lockUntil) return { locked: true };
     const L = levels[st.level];
     const i = hitTest(L, x, y, st.found);
     if (i >= 0) {
-      st.found.push(i);
+      st.found.push(i); st.streak = 0;
       if (st.found.length === L.diffs.length) st.done = true;
       return { hit: i, done: st.done };
     }
     const j = hitTest(L, x, y, []);
     if (j >= 0) return { already: j };
-    st.misses += 1;
+    st.misses += 1; st.streak += 1;
+    const lv = TIER[L.tier] === TIER['高手'];
+    if (lv && st.streak >= LOCK_AFTER) { st.streak = 0; st.lockUntil = now + LOCK_MS; return { miss: true, lock: LOCK_MS }; }
     return { miss: true };
   }
   // 提示：按顺序挑一个还没找到、也还没提示过的
@@ -61,11 +69,12 @@
   }
   // 结算星级：不用提示、点错不超过 2 次三星；用了提示或错多两星；其余一星
   function stars(st) {
-    const used = HINTS - st.hints;
-    if (used === 0 && st.misses <= 2) return 3;
+    const used = (st.hints0 ?? HINTS) - st.hints;
+    const inTime = !st.limit || st.elapsed <= st.limit;
+    if (used === 0 && st.misses <= 2 && inTime) return 3;
     if (used <= 1 && st.misses <= 6) return 2;
     return 1;
   }
-  const api = { IMG_W, IMG_H, HINTS, zone, circleOf, hitTest, newState, tap, hint, stars };
+  const api = { IMG_W, IMG_H, HINTS, TIER, LOCK_AFTER, LOCK_MS, tierOf, zone, circleOf, hitTest, newState, tap, hint, stars };
   if (typeof module === 'object' && module.exports) module.exports = api; else root.SpotCore = api;
 })(typeof globalThis !== 'undefined' ? globalThis : this);
