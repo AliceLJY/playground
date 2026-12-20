@@ -493,7 +493,7 @@ jobs:
           cp -R muke-zhai/src muke-zhai/assets _site/muke-zhai/
           # 同像素办公室：脚本引用带上本次提交号，免得新 index.html 配到缓存里的旧 JS
           V="${GITHUB_SHA::8}"
-          sed -i -E "s#\"(src/[a-z]+\.js)\"#\"\1?v=$V\"#g" _site/muke-zhai/index.html
+          perl -pi -e "s#\"(src/[a-z]+\.js)\"#\"\$1?v=$V\"#g" _site/muke-zhai/index.html
           test "$(grep -o "?v=$V" _site/muke-zhai/index.html | wc -l)" -eq 4
 
       - name: Assemble Guangzhou Rich
@@ -504,7 +504,7 @@ jobs:
           cp -R guangzhou-rich/src _site/guangzhou-rich/
           # 同穆柯寨：脚本和样式引用带上本次提交号，免得新 index.html 配到缓存里的旧文件
           V="${GITHUB_SHA::8}"
-          sed -i -E "s#\"(src/[a-z]+\.(js|css))\"#\"\1?v=$V\"#g" _site/guangzhou-rich/index.html
+          perl -pi -e "s#\"(src/[a-z]+\.(js|css))\"#\"\$1?v=$V\"#g" _site/guangzhou-rich/index.html
           test "$(grep -o "?v=$V" _site/guangzhou-rich/index.html | wc -l)" -eq 4
 
       - name: Check Wangchuan
@@ -522,7 +522,7 @@ jobs:
           cp -R wangchuan/assets _site/wangchuan/
           # 同穆柯寨：脚本引用带上本次提交号，免得新 index.html 配到缓存里的旧 JS
           V="${GITHUB_SHA::8}"
-          sed -i -E "s#\"((layout|main)\.js)\"#\"\1?v=$V\"#g" _site/wangchuan/index.html
+          perl -pi -e "s#\"((layout|main)\.js)\"#\"\$1?v=$V\"#g" _site/wangchuan/index.html
           test "$(grep -o "?v=$V" _site/wangchuan/index.html | wc -l)" -eq 2
 
       - name: Check Phone Keyboard
@@ -582,7 +582,7 @@ jobs:
           cp -R pixel-match/src _site/pixel-match/
           # 引用带提交号：免得新页面配上浏览器里缓存的旧脚本
           V="${GITHUB_SHA::8}"
-          sed -i -E "s#\"(src/[a-z]+\.js)\"#\"\1?v=$V\"#g" _site/pixel-match/index.html
+          perl -pi -e "s#\"(src/[a-z]+\.js)\"#\"\$1?v=$V\"#g" _site/pixel-match/index.html
           test "$(grep -o "?v=$V" _site/pixel-match/index.html | wc -l)" -eq 5
 
       - name: Assemble Spot the Difference
@@ -593,7 +593,7 @@ jobs:
           cp -R spot-diff/src _site/spot-diff/
           cp -R spot-diff/assets _site/spot-diff/
           V="${GITHUB_SHA::8}"
-          sed -i -E "s#\"(src/[a-z]+\.js)\"#\"\1?v=$V\"#g" _site/spot-diff/index.html
+          perl -pi -e "s#\"(src/[a-z]+\.js)\"#\"\$1?v=$V\"#g" _site/spot-diff/index.html
           test "$(grep -o "?v=$V" _site/spot-diff/index.html | wc -l)" -eq 4
 
       - name: Assemble Coal Build
@@ -630,7 +630,7 @@ jobs:
           cp bun-poke/index.html _site/bun-poke/index.html
           cp -R bun-poke/src bun-poke/assets _site/bun-poke/
           V=${GITHUB_SHA::8}
-          sed -i -E "s#\"(src/[a-z]+\.js)\"#\"\1?v=$V\"#g" _site/bun-poke/index.html
+          perl -pi -e "s#\"(src/[a-z]+\.js)\"#\"\$1?v=$V\"#g" _site/bun-poke/index.html
           test "$(grep -o "?v=$V" _site/bun-poke/index.html | wc -l)" -eq 2
 
       - name: Assemble Fish Heist
@@ -640,7 +640,7 @@ jobs:
           cp fish-heist/index.html _site/fish-heist/index.html
           cp -R fish-heist/src fish-heist/assets _site/fish-heist/
           V=${GITHUB_SHA::8}
-          sed -i -E "s#\"(src/[a-z]+\.js)\"#\"\1?v=$V\"#g" _site/fish-heist/index.html
+          perl -pi -e "s#\"(src/[a-z]+\.js)\"#\"\$1?v=$V\"#g" _site/fish-heist/index.html
           test "$(grep -o "?v=$V" _site/fish-heist/index.html | wc -l)" -eq 2
 
       - name: Assemble Tear Calendar
@@ -766,7 +766,7 @@ jobs:
           # Pages 把文件缓存 10 分钟：给脚本和样式的引用带上本次提交号，新 index.html 永远拉到配套的 JS / CSS，
           # 不会再出现「按钮有了、点了没反应」（2026-11-01 探班菜单那次就是新 HTML 配旧 JS）
           V="${GITHUB_SHA::8}"
-          sed -i -e "s#\"office-core.js\"#\"office-core.js?v=$V\"#" -e "s#\"office.js\"#\"office.js?v=$V\"#" -e "s#\"style.css\"#\"style.css?v=$V\"#" _site/ai-office/index.html
+          perl -pi -e "s#\"office-core.js\"#\"office-core.js?v=$V\"#; s#\"office.js\"#\"office.js?v=$V\"#; s#\"style.css\"#\"style.css?v=$V\"#" _site/ai-office/index.html
           test "$(grep -o "?v=$V" _site/ai-office/index.html | wc -l)" -eq 3
 
       - name: Assemble Agent Engine, Handwritten Board and Gear Repair
