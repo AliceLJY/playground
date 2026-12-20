@@ -2,7 +2,7 @@
 
 A tiny coal creature and its orbiting AI helpers survive three original AI disasters. Drag with one finger to move; the helpers shoot automatically. Collect experience, choose a workflow upgrade, survive the countdown, then defeat the boss to unlock the next stage. A stage takes about two to four minutes. All warnings are readable with sound off.
 
-**[Play](https://aliceljy.github.io/playground/coal-breakout/)** · [Chinese guide](README_CN.md)
+**[Play](https://play.aliceljy.xyz/coal-breakout/)** · [Chinese guide](README_CN.md)
 
 ## Controls and stages
 

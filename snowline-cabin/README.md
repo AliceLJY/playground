@@ -2,7 +2,7 @@
 
 A lit cabin on a snowy summit at night, to orbit, look at and play with for a while. A lodge, a lookout tower, a woodshed and a tea stall share one summit; seven smaller summits around it each carry a sign of life: a red-roofed hut, a porch lamp, a small beacon tower, a cairn. Two lines of prayer flags run from the lodge to the two hamlets.
 
-**[Open it](https://aliceljy.github.io/playground/snowline-cabin/)**
+**[Open it](https://play.aliceljy.xyz/snowline-cabin/)**
 
 No models and no image files: every shape, the wood grain, the clouds, the snow and the moon are generated in code.
 

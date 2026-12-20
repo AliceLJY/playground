@@ -1,6 +1,6 @@
 # Daomadan Sprite
 
-[中文](README_CN.md) · **Live: https://aliceljy.github.io/playground/daomadan-sprite/**
+[中文](README_CN.md) · **Live: https://play.aliceljy.xyz/daomadan-sprite/**
 
 One master still of a Cantonese opera daomadan (a female warrior general) turned by AI into five game actions — idle, walk, spear thrust, jump and hurt — and then dropped onto a small stage to try. It sits on the "Behind the AI" shelf: it shows how one picture becomes a whole action set, it is not a full game.
 

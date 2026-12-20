@@ -1,6 +1,6 @@
 # Sagrada Família · a guide built in code
 
-Live: https://aliceljy.github.io/playground/sagrada-familia/
+Live: https://play.aliceljy.xyz/sagrada-familia/
 
 The Sagrada Família, built from code alone. Orbit the eighteen towers, the three façades, the apse and the chamfered Eixample blocks around them; click a place in the right-hand list and the camera flies there; or walk in through a door on any façade and look at the branching columns, the vaults with their skylights, and the coloured light that the side windows throw on the floor and the columns. Three lighting presets: in the morning the Nativity side burns blue and green, in the evening the Passion side burns red, orange and yellow.
 

@@ -1,6 +1,6 @@
 # A Corner of a Lingnan Garden
 
-A walkable scene built from a single picture. [Open it](https://aliceljy.github.io/playground/lingnan-garden/)
+A walkable scene built from a single picture. [Open it](https://play.aliceljy.xyz/lingnan-garden/)
 
 The work started with reading: what sets Lingnan (Cantonese) gardens apart from gardens elsewhere, with sources for each point in [facts.md](facts.md) (in Chinese). A prompt written from those notes produced an AI illustration, and everything visible in that picture was then listed and rebuilt in code with Three.js as a 3D scene you can walk through in first person. The picture is only a reference; it is not used as a texture. "Compare" in the page shows it next to the scene.
 

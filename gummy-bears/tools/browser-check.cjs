@@ -1,7 +1,7 @@
 // node tools/browser-check.cjs [page-url]
 // Real-browser check with Playwright and installed Chrome. Runs one browser, sequentially.
 // Without a URL it serves this folder and checks both the source entry (/dev.html) and dist/index.html.
-// Online: node tools/browser-check.cjs https://aliceljy.github.io/playground/gummy-bears/
+// Online: node tools/browser-check.cjs https://play.aliceljy.xyz/gummy-bears/
 // Writes 8 screenshots (4 scenes × desktop 1440×900 and phone 390×664) to shots/, plus shots/report.json:
 //   01-row (resting row) · 02-stretch (one bear pulled long, still held) · 03-fling (thrown, squashed on landing)
 //   · 04-pile (poured to the cap and settled).

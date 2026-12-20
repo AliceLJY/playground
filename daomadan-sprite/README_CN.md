@@ -1,6 +1,6 @@
 # 刀马旦精灵
 
-[English](README.md) · **在线看：https://aliceljy.github.io/playground/daomadan-sprite/**
+[English](README.md) · **在线看：https://play.aliceljy.xyz/daomadan-sprite/**
 
 一张粤剧刀马旦原画，用 AI 变出待机、走、出枪、跳、受击五个游戏动作，最后放到舞台上试玩。放在首页「AI 幕后」那一排：讲的是一张原画怎么变成整套动作，不是一个完整的游戏。
 

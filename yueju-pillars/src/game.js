@@ -158,7 +158,7 @@ function card(){
   o.drawImage(cv,0,0);
   o.fillStyle='#B3261E';o.fillRect(0,foot,W,FH);
   o.fillStyle='#FFF7E6';o.font=`900 44px ${serif}`;o.fillText('你是哪一根柱？',70,foot+82);
-  o.font=`400 30px ${serif}`;o.fillText('aliceljy.github.io/playground/yueju-pillars',70,foot+138);
+  o.font=`400 30px ${serif}`;o.fillText('play.aliceljy.xyz/yueju-pillars',70,foot+138);
   o.textAlign='right';o.font=`900 32px ${serif}`;o.fillText('我的AI小木屋',W-70,foot+82);
   const url=out.toDataURL('image/png');
   $('cardimg').src=url;$('dl').href=url;$('modal').classList.add('on');

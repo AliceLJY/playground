@@ -88,7 +88,7 @@ const fs = require('node:fs'), path = require('node:path'), { execFileSync } = r
       ['借鉴', 'Ian（@ianneo_ai）的折叠庭院小屋，他参考了 Akshat Singh 的 404 页'],
       ['构思', '小试AI · 与 AI 协作完成'],
     ];
-    nt.innerHTML = '<h2>推开手记</h2><div class="rule"></div>' + NOTES.map(([l, b]) => `<div class="row"><div class="lab">${l}</div><div class="body">${b}</div></div>`).join('') + '<div class="foot">网页可以自己点：aliceljy.github.io/playground/xiguan-house</div>';
+    nt.innerHTML = '<h2>推开手记</h2><div class="rule"></div>' + NOTES.map(([l, b]) => `<div class="row"><div class="lab">${l}</div><div class="body">${b}</div></div>`).join('') + '<div class="foot">网页可以自己点：play.aliceljy.xyz/xiguan-house</div>';
     document.body.appendChild(nt);
     window.dispatchEvent(new Event('resize'));
   });

@@ -2,7 +2,7 @@
 
 A rent-collecting board game around a loop of Guangzhou neighbourhoods: Shangxiajiu, Beijing Road, Shamian, Dongshankou, Zhujiang New Town, Canton Tower, Baiyun Mountain, Chimelong… Each turn you choose to roll two dice or one, decide whether to buy the empty lot you land on, pay rent on other people's lots, and add a floor when you come back to your own. After fifteen rounds the richest player wins; anyone who cannot pay rent is out. Built for a phone held upright, playable on a desktop too, about ten minutes a game.
 
-**Live: https://aliceljy.github.io/playground/guangzhou-rich/**
+**Live: https://play.aliceljy.xyz/guangzhou-rich/**
 
 ## Opponents
 
@@ -13,7 +13,7 @@ A rent-collecting board game around a loop of Guangzhou neighbourhoods: Shangxia
 ## Key safety
 
 - Your key stays in your browser and goes straight to DeepSeek / Qwen; this site has no server and never sees it.
-- By default it lives only in page memory and is gone when you close the page. It is saved to localStorage only if you tick "remember on this device"; note that all of `aliceljy.github.io` is one origin, so other pages on this site can read it. Use "forget saved keys" when you are done.
+- By default it lives only in page memory and is gone when you close the page. It is saved to localStorage only if you tick "remember on this device"; note that all of `play.aliceljy.xyz` is one origin, so other pages on this site can read it. Use "forget saved keys" when you are done.
 - The page loads no third-party scripts, fonts or images and is locked down with a Content Security Policy; to allow a relay endpoint of your choice, network access is open to any https address (never plain http).
 - A relay endpoint must allow direct calls from web pages (CORS). If it does not, the seat shows "this address does not allow direct calls from a web page" and the rule bot takes over.
 

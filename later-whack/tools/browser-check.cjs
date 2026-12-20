@@ -1,12 +1,12 @@
 // Browser acceptance for 推到以后, run by hand (not part of CI). Needs a Playwright install; uses its bundled Chromium.
 //   python3 -m http.server 8963 --bind 127.0.0.1            (inside later-whack/)
 //   NODE_PATH="$(npm root -g)" node tools/browser-check.cjs <output-dir> [page-url]
-// page-url defaults to http://127.0.0.1:8963/index.html; online it is https://aliceljy.github.io/playground/later-whack/
+// page-url defaults to http://127.0.0.1:8963/index.html; online it is https://play.aliceljy.xyz/later-whack/
 // Writes screenshots and report.json into <output-dir>; exits 1 when any check fails.
 const {chromium}=require('playwright');
 const fs=require('fs'),path=require('path');
 const out=process.argv[2]||'check-out',base=process.argv[3]||'http://127.0.0.1:8963/index.html';
-const page0=new URL(base),dir=page0.pathname.replace(/[^/]*$/,'');   // the page's own folder: '/' locally, '/playground/later-whack/' online
+const page0=new URL(base),dir=page0.pathname.replace(/[^/]*$/,'');   // the page's own folder: '/' locally, '/later-whack/' online
 const rel=u=>{const x=new URL(u);return x.origin===page0.origin&&x.pathname.startsWith(dir)?x.pathname.slice(dir.length):null;};
 const ALLOWED=new Set(['','index.html','src/core.js','src/game.js']);
 fs.mkdirSync(out,{recursive:true});

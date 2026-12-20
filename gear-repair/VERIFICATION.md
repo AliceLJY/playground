@@ -11,7 +11,7 @@ python3 -m http.server 8972 --bind 127.0.0.1 &
 NODE_PATH="$(npm root -g)" node tools/browser-check.cjs check-out
 ```
 
-浏览器检查需要本机已有 Playwright 和 Chrome，本仓不安装它们；截图和 `report.json` 写进 `check-out/`（不进仓）。对线上复验：第二个参数换成 `https://aliceljy.github.io/playground/gear-repair/index.html`。
+浏览器检查需要本机已有 Playwright 和 Chrome，本仓不安装它们；截图和 `report.json` 写进 `check-out/`（不进仓）。对线上复验：第二个参数换成 `https://play.aliceljy.xyz/gear-repair/index.html`。
 
 ## 素材核对
 

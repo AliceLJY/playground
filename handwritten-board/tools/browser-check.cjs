@@ -8,7 +8,7 @@ const fs = require('fs'), path = require('path');
 const C = require('../src/core.js'), PAGES = require('../src/pages.js');
 const out = process.argv[2] || 'check-out', base = process.argv[3] || 'http://127.0.0.1:8973/index.html', origin = new URL(base).origin;
 
-// The page may live below the site root (online it is /playground/<name>/); compare request paths relative to that folder.
+// The page may live below the site root (online it is /<name>/ on play.aliceljy.xyz; it was /playground/<name>/ on GitHub Pages); compare request paths relative to that folder.
 const basePath = new URL(base).pathname.replace(/[^/]*$/, '');
 const rel = (p) => (p.startsWith(basePath) ? '/' + p.slice(basePath.length) : p);
 fs.mkdirSync(out, { recursive: true });

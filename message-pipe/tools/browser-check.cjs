@@ -1,7 +1,7 @@
 // Browser acceptance for 一条消息的旅程, run by hand (not part of CI). Needs Playwright and Google Chrome on the machine.
 //   python3 -m http.server 8942 --bind 127.0.0.1          (inside message-pipe/)
 //   NODE_PATH="$(npm root -g)" node tools/browser-check.cjs <output-dir> [page-url]
-// page-url defaults to the local server; for the live check pass https://aliceljy.github.io/playground/message-pipe/
+// page-url defaults to the local server; for the live check pass https://play.aliceljy.xyz/message-pipe/
 // Writes screenshots and report.json into <output-dir>; exits 1 when any check fails. Read the screenshots afterwards.
 const {chromium}=require('playwright');
 const fs=require('fs'),path=require('path');

@@ -2,7 +2,9 @@
 // 存的只是「第几秒做了哪个动作」：没有名字、没有文字、没有 id，七天自然过期；服务端按白名单重建对象，多余字段一律丢掉。
 // 协议见 README「跨用户痕迹」一节。
 
-export const ORIGIN = 'https://aliceljy.github.io';
+// 游戏页 2026-12-20 从 GitHub Pages 搬到 Cloudflare（play.aliceljy.xyz）；旧的 aliceljy.github.io 先留着，跳转期间老页面也能用
+export const ORIGINS = ['https://play.aliceljy.xyz', 'https://aliceljy.github.io'];
+export const ORIGIN = ORIGINS[0];
 export const MAX_BODY = 2048;      // 字节
 export const MAX_DUR = 1800;       // 一次最长记半小时
 export const MAX_ACTS = 200;
@@ -32,17 +34,21 @@ export function cleanTrace(x) {
   return { v: 1, dur: Math.round(dur * 10) / 10, acts };
 }
 
-function cors(extra) {
-  return { 'access-control-allow-origin': ORIGIN, 'access-control-allow-methods': 'GET, POST, PUT, OPTIONS', 'access-control-allow-headers': 'content-type', 'access-control-max-age': '86400', vary: 'origin', ...extra };
+function cors(allow, extra) {
+  return { 'access-control-allow-origin': allow, 'access-control-allow-methods': 'GET, POST, PUT, OPTIONS', 'access-control-allow-headers': 'content-type', 'access-control-max-age': '86400', vary: 'origin', ...extra };
 }
-function json(status, body, extra) {
-  return new Response(JSON.stringify(body), { status, headers: cors({ 'content-type': 'application/json; charset=utf-8', ...extra }) });
+function reply(allow, status, body, extra) {
+  return new Response(JSON.stringify(body), { status, headers: cors(allow, { 'content-type': 'application/json; charset=utf-8', ...extra }) });
 }
 
 export async function handle(request, env, now) {
   const url = new URL(request.url);
   const at = now || Date.now();
-  if (request.method === 'OPTIONS') return new Response(null, { status: 204, headers: cors() });
+  const origin = request.headers.get('origin');
+  // 回给浏览器的允许源：白名单里的就原样回，其余回主地址（浏览器自会拦）
+  const allow = ORIGINS.includes(origin) ? origin : ORIGIN;
+  const json = (status, body, extra) => reply(allow, status, body, extra);
+  if (request.method === 'OPTIONS') return new Response(null, { status: 204, headers: cors(allow) });
   const kv = env.DATAI_TRACES;
 
   if (request.method === 'GET' && url.pathname === '/traces') {
@@ -58,8 +64,7 @@ export async function handle(request, env, now) {
   }
 
   if (request.method === 'POST' && url.pathname === '/trace') {
-    const origin = request.headers.get('origin');
-    if (origin && origin !== ORIGIN) return json(403, { error: 'origin' });
+    if (origin && !ORIGINS.includes(origin)) return json(403, { error: 'origin' });
     const text = await request.text();
     if (new TextEncoder().encode(text).length > MAX_BODY) return json(413, { error: 'too large' });
     let body;
@@ -81,8 +86,7 @@ export async function handle(request, env, now) {
   // 换成完整的那一趟：PUT /trace/<k>，body { t, v, dur, acts }。凭条对得上、在时限内才换；进门时刻不变
   const m = url.pathname.match(/^\/trace\/([0-9]{13}-[a-z0-9]{1,8})$/);
   if (request.method === 'PUT' && m) {
-    const origin = request.headers.get('origin');
-    if (origin && origin !== ORIGIN) return json(403, { error: 'origin' });
+    if (origin && !ORIGINS.includes(origin)) return json(403, { error: 'origin' });
     const text = await request.text();
     if (new TextEncoder().encode(text).length > MAX_BODY + 100) return json(413, { error: 'too large' });
     let body;

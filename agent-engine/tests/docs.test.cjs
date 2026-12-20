@@ -38,8 +38,8 @@ test('nothing in the docs points back to a person or a machine', () => {
     for (const [what, re] of [['a local user path', new RegExp('/' + 'Users/')], ['the local account name', new RegExp(ACCOUNT, 'i')], ['a tailnet address', /\.ts\.net/], ['a session id', /\b[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}\b/i], ['the output folder name', new RegExp(OUTDIR)]]) {
       assert.ok(!re.test(s), f + ' contains ' + what);
     }
-    const rest = s.replace(new RegExp(NAME + 'LJY', 'g'), '').replace(new RegExp(NAME + 'ljy\\.github\\.io', 'gi'), '').replace(new RegExp(NAME + '_methodology', 'g'), '');
-    assert.ok(!new RegExp(NAME, 'i').test(rest), f + ' contains the author\'s name outside the allowed handle, Pages address and repo name');
+    const rest = s.replace(new RegExp(NAME + 'LJY', 'g'), '').replace(new RegExp(NAME + 'ljy\\.github\\.io', 'gi'), '').replace(new RegExp('(?:[a-z0-9-]+\\.)?' + NAME + 'ljy\\.xyz', 'gi'), '').replace(new RegExp(NAME + '_methodology', 'g'), '');
+    assert.ok(!new RegExp(NAME, 'i').test(rest), f + ' contains the author\'s name outside the allowed handle, site addresses and repo name');
   }
 });
 

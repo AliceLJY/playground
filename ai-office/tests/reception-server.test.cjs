@@ -1,6 +1,6 @@
 const test=require('node:test'),assert=require('node:assert/strict'),fs=require('node:fs/promises'),path=require('node:path'),http=require('node:http');
 const {once}=require('node:events'),{randomBytes}=require('node:crypto');
-const root=path.resolve(__dirname,'..'),DAY=Date.parse('2026-11-02T02:00:00Z'),origin='https://aliceljy.github.io';
+const root=path.resolve(__dirname,'..'),DAY=Date.parse('2026-11-02T02:00:00Z'),origin='https://play.aliceljy.xyz';
 async function setup(t){
  const {createOffice}=await import('../server/office-server.mjs');await fs.mkdir(path.join(root,'tools/.test-data'),{recursive:true});
  const dir=await fs.mkdtemp(path.join(root,'tools/.test-data/reception-')),stateFile=path.join(dir,'state.json');let now=DAY;

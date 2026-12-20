@@ -2,7 +2,7 @@
 
 傍晚的西关骑楼街，街坊在街尽头摆了一台醒狮擂台。你是粤剧武生阿龙，从街口一路打上去：先过早茶阿婆，再过包租公的肚腩，最后上台对付醒狮头。
 
-**在线玩：https://aliceljy.github.io/playground/qilou-brawl/**
+**在线玩：https://play.aliceljy.xyz/qilou-brawl/**
 
 ## 操作
 

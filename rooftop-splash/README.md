@@ -2,7 +2,7 @@
 
 A sunny rooftop water fight: first-person movement, three water blasters, water balloons, cover, bot teammates and opponents, respawning, and a three-minute team score match.
 
-**[Play online](https://aliceljy.github.io/playground/rooftop-splash/)** · [中文说明](README_CN.md)
+**[Play online](https://play.aliceljy.xyz/rooftop-splash/)** · [中文说明](README_CN.md)
 
 Choose blue or orange, 3v3 / 4v4 / 6v6, a score limit and bot difficulty. All other players are computer-controlled; this is a single-player game, not online multiplayer. Reach the target score, or lead when time expires. A soaked player returns after three seconds with full water and brief spawn protection. Firing ends protection.
 

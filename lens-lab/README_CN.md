@@ -2,7 +2,7 @@
 
 [English](README.md) | 简体中文
 
-**[在线打开](https://aliceljy.github.io/playground/lens-lab/)**
+**[在线打开](https://play.aliceljy.xyz/lens-lab/)**
 
 一张光具座，一个主线问题：放大镜和投影仪用的都是凸透镜，为什么一个看到正的像，一个投出倒的像？
 

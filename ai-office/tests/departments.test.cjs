@@ -78,7 +78,7 @@ test('compact meeting room keeps every seat, standing place and the podium disti
 
 test('game room and teahouse links point at games that exist in this repo',()=>{
   const html=fs.readFileSync(path.join(__dirname,'..','index.html'),'utf8');
-  const links=[...html.matchAll(/href="https:\/\/aliceljy\.github\.io\/playground\/([a-z0-9-]+)\/"/g)].map(m=>m[1]);
+  const links=[...html.matchAll(/href="https:\/\/play\.aliceljy\.xyz\/([a-z0-9-]+)\/"/g)].map(m=>m[1]);
   assert.ok(links.length>=15,`${links.length} links`);
   const root=path.join(__dirname,'..','..'),pages=fs.readFileSync(path.join(root,'.github','workflows','pages.yml'),'utf8');
   for(const slug of new Set(links)){

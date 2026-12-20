@@ -1,6 +1,6 @@
 # Coal Balls Build Guangzhou
 
-[中文](README_CN.md) · [Play online](https://aliceljy.github.io/playground/coal-build/)
+[中文](README_CN.md) · [Play online](https://play.aliceljy.xyz/coal-build/)
 
 A crew of little black coal balls carries bricks on their heads and builds old Guangzhou, brick by brick, from the footings to the ridge. An idle building game with three buildings: a qilou arcade shophouse, the Chen Clan Ancestral Hall and Zhenhai Tower.
 

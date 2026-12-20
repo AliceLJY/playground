@@ -9,7 +9,7 @@ A plain tile-matching game (the "connect two" kind), with the tiles replaced by 
 - When a pair is cleared, the two little people wave or hop; after each level everyone lines up in the office for a group photo.
 - Made for a phone held upright in one hand, one to three minutes per level, readable with the sound off.
 
-Play: <https://aliceljy.github.io/playground/pixel-match/>
+Play: <https://play.aliceljy.xyz/pixel-match/>
 
 ## Where the people come from
 

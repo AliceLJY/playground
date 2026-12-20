@@ -2,7 +2,7 @@
 
 A six-scene animated explainer of one idea: a model API only talks; the layer that lets it act, remember and go around a second time is the engine, and what most people tune every day (rules files, skills, a memory store) is the harness on top of it. The scenes are the three layers, what is stuck when you have only the API, the loop and what happens on each turn, the 99% of engineering around the loop (eight failure cards you can flip), three ways to get an engine, and what "a life of its own" means for a companion bot: one more layer of world state that the model cannot overwrite.
 
-**[View online](https://aliceljy.github.io/playground/agent-engine/)** (the page is in Chinese)
+**[View online](https://play.aliceljy.xyz/agent-engine/)** (the page is in Chinese)
 
 It opens on the first scene and plays that scene's entrance, then waits for you: you turn the pages. Press the autoplay button if you would rather be walked through it. Phone in either orientation and desktop; light and dark follow the system. No sound.
 

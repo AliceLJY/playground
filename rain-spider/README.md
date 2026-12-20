@@ -8,7 +8,7 @@ Act two moves to a second-floor balcony across the street. The spider crawls alo
 
 Act three is on the rooftop: it has climbed up and hides behind the laundry on the poles. The city glow is behind the washing, so whatever stands behind a piece shows through. Tap the piece it is behind and a slipper goes through the cloth into it; find it six times and it jumps off the roof. Each round has a clock: run out and it bursts out at you. A wrong piece takes time off the clock and startles it into another piece, so tapping at random does not help. The hard part is that every shadow up there looks leggy: a spider plant in a hanging basket, a round sock rack with its pegs, a broken umbrella's ribs, and it is in among them. The wind moves each piece and the shadow behind it together; only its legs move by themselves now and then. Later on it pulls its legs in and moves them less often. A hit does not just send it to another piece: it bolts out of the laundry and pops up around the roof, over the parapet, behind the bucket, beside the pots, right at your feet, for less than a second each time; swat it enough times, quickly, and it goes back behind the laundry; too slow and it leaps at you. The pop-ups get shorter and the swats needed more as the act goes on, and after the last find the last dash still has to be won.
 
-**[Play online](https://aliceljy.github.io/playground/rain-spider/)**
+**[Play online](https://play.aliceljy.xyz/rain-spider/)**
 
 A sample, made to see whether a 2D web game built from AI-generated stills can keep the look of a film concept frame. The arcade takes one to two minutes, the three fights about two. It plays on phones (portrait), unfolded foldables and desktop.
 

@@ -278,7 +278,8 @@ export async function createOffice({ config, token, botKeys: botKeys_ = {}, stat
   };
   // The guest view: the same desks and statuses, no board and no badge text, readable from the public page's origin
   // only. It is what a path-limited public proxy (tailscale funnel /office -> /guest) exposes; nothing else is reachable.
-  const GUEST_ORIGINS = new Set(['https://aliceljy.github.io']);
+  // 2026-12-20 the public page moved from GitHub Pages to Cloudflare (play.aliceljy.xyz); the old origin stays while it redirects.
+  const GUEST_ORIGINS = new Set(['https://play.aliceljy.xyz', 'https://aliceljy.github.io']);
   function guestSnapshot() {
     // The public feed is the show, not a log: times are rounded to the minute so nobody can read a work diary
     // off it with a script; the board and badge text stay private.
@@ -310,7 +311,7 @@ export async function createOffice({ config, token, botKeys: botKeys_ = {}, stat
   const server = http.createServer(async (req, res) => {
     res.setHeader('X-Content-Type-Options', 'nosniff');
     res.setHeader('Referrer-Policy', 'no-referrer');
-    res.setHeader('Content-Security-Policy', "default-src 'self'; script-src 'self'; style-src 'self'; img-src 'self' data: blob:; media-src 'self' https://aliceljy.github.io; connect-src 'self'; object-src 'none'; base-uri 'none'; frame-ancestors 'none'");
+    res.setHeader('Content-Security-Policy', "default-src 'self'; script-src 'self'; style-src 'self'; img-src 'self' data: blob:; media-src 'self' https://aliceljy.xyz; connect-src 'self'; object-src 'none'; base-uri 'none'; frame-ancestors 'none'");
     try {
       const rawPath = req.url.split('?')[0];
       if (rawPath.startsWith('/guest/')) {

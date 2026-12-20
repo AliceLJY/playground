@@ -2,7 +2,7 @@
 
 通过人与 AI 协作完成的浏览器竞速游戏。毛茸茸的中华田园橘猫骑上自行车，与五只猫穿过西关骑楼、沙面绿荫和珠江大桥。
 
-[在线试玩](https://aliceljy.github.io/playground/xiaoju-racing/) · [英文说明](README.md)
+[在线试玩](https://play.aliceljy.xyz/xiaoju-racing/) · [英文说明](README.md)
 
 ## 怎么玩
 

@@ -1,7 +1,7 @@
 // Browser acceptance for 手撕日历, run by hand (not part of CI). Needs a Playwright install; uses its bundled Chromium.
 //   python3 -m http.server 8971 --bind 127.0.0.1            (inside tear-calendar/)
 //   NODE_PATH="$(npm root -g)" node tools/browser-check.cjs <output-dir> [page-url]
-// page-url defaults to http://127.0.0.1:8971/index.html; online it is https://aliceljy.github.io/playground/tear-calendar/
+// page-url defaults to http://127.0.0.1:8971/index.html; online it is https://play.aliceljy.xyz/tear-calendar/
 // Writes screenshots and report.json into <output-dir>; exits 1 when any check fails. Read the screenshots: green here
 // only means the page runs, lays out and tears; how the paper feels and sounds still needs a person.
 const {chromium}=require('playwright');

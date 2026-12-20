@@ -169,6 +169,6 @@ test('公开仓：页面与文档里没有邮箱、手机号和计划外的外�
   for (const f of ['index.template.html', 'README.md', 'README_CN.md', 'SPEC.md']) {
     const s = fs.readFileSync(path.join(root, f), 'utf8');
     assert.ok(!/@(gmail|qq|163)\.|\b1[3-9]\d{9}\b/.test(s), f + ' 里有邮箱或手机号');
-    assert.ok(!/https?:\/\/(?!aliceljy\.github\.io|127\.0\.0\.1|github\.com\/(AliceLJY|mrdoob))/.test(s.replace(/<!--[\s\S]*?-->/g, '')), f + ' 里有计划外的外链');
+    assert.ok(!/https?:\/\/(?!play\.aliceljy\.xyz|aliceljy\.github\.io|127\.0\.0\.1|github\.com\/(AliceLJY|mrdoob))/.test(s.replace(/<!--[\s\S]*?-->/g, '')), f + ' 里有计划外的外链');
   }
 });

@@ -11,7 +11,7 @@
 - 点错只出个红叉、记一次，不会输。
 - 背景音乐是 Alice 自己唱的粤语歌《欲言又止》（点「开始（放歌）」才播放，也可以静音玩）。
 
-在线玩：<https://aliceljy.github.io/playground/spot-diff/>
+在线玩：<https://play.aliceljy.xyz/spot-diff/>
 
 ## 这些「不同」是哪来的
 

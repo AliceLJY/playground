@@ -4,7 +4,7 @@
 
 A rosewood curio shelf turned museum case, a small spotlight in every slot, holds lifelike collectibles: a blue-and-white meiping vase and charger, a Ru-ware celadon cup, a coloured-glass lotus cup, a white jade bi disc, a sancai horse, a Yixing teapot, a stitched old book, a red candle, a sugar-painting dragon, a string of firecrackers and a bronze censer, plus a few gold-flecked red paper slips with small worries brushed on them. Tap one and it breaks the way its material would: porcelain, jade and glass crack into shards, the horse and the teapot crumble into sand, a slip burns into sparks, the book blows away, the candle and the sugar melt, the firecrackers go off, the censer is pulled into a whirl with its smoke. A new thing drops into the empty slot a moment later, so you can keep going.
 
-**[Play online](https://aliceljy.github.io/playground/suisui/)**
+**[Play online](https://play.aliceljy.xyz/suisui/)**
 
 Works on phones (portrait or landscape) and desktop. No score to chase, no way to lose.
 

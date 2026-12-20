@@ -1,7 +1,7 @@
 // node tools/browser-check.cjs [base-page-url]
 // Real-browser check with Playwright and installed Chrome (GPU). Runs one browser, sequentially.
 // Without a URL it serves this folder and checks both the source entry (/dev.html) and dist/index.html.
-// Online: node tools/browser-check.cjs https://aliceljy.github.io/playground/orbital-station/
+// Online: node tools/browser-check.cjs https://play.aliceljy.xyz/orbital-station/
 // Writes 20 fixed-view screenshots (10 shots × desktop 1440×900 and phone 390×664) to shots/, plus report.json.
 const fs = require('node:fs');
 const path = require('node:path');

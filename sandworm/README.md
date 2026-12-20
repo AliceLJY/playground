@@ -2,7 +2,7 @@
 
 A fictional engineering design archive for a mechanical sandworm that tunnels under the desert. Orbit it, switch cameras, turn on X-ray to see the buried part, and pull the armour apart. Four small diagrams — head cross-section, longitudinal profile, segment assembly and drive cycle — run on the same clock as the main view, so they move and pause together.
 
-**[View online](https://aliceljy.github.io/playground/sandworm/)**
+**[View online](https://play.aliceljy.xyz/sandworm/)**
 
 ## Controls
 

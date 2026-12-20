@@ -437,3 +437,9 @@ coal-breakout/tools/qr-decode.swift
 ```
 
 修改：根 `index.html`、`README.md`、`README_CN.md`、`.github/workflows/pages.yml`。上述清单不包含忽略的验收产物，也不包含其他窗口的改动。
+
+## 2026-12-20 补记：分享图网址换到 Cloudflare
+
+网站从 GitHub Pages 搬到 `https://play.aliceljy.xyz/`，结算海报二维码里的网址随之改成 `https://play.aliceljy.xyz/coal-breakout/`（`src/data.js`）。上面 A9 那一行是当时的记录，解出的是旧网址，原样保留。
+
+新的标准向量这样得来：重新下载 Nayuki 的 `qrcodegen.js`，SHA-256 与夹具里记的 `2511bc17…9480` 一致；同样设置（字节模式、版本4、低纠错、掩码0、不提升纠错）。先拿它对旧网址出一遍，33 行与旧夹具逐模块全同（校准通过），再对新网址出新的 33 行写进 `tests/fixtures/qr-v4-l-mask0.json`。新夹具另用 macOS CoreImage 的二维码识别器独立解码，读出 `https://play.aliceljy.xyz/coal-breakout/`。A9 单测对新夹具通过。浏览器导出 PNG 的那一步这次没有重跑。

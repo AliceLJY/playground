@@ -6,7 +6,7 @@
 
 转过身去，那一面高剑父没有画。
 
-**在线：https://aliceljy.github.io/playground/jianmen-drizzle/**
+**在线：https://play.aliceljy.xyz/jianmen-drizzle/**
 
 ## 操作
 

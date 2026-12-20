@@ -1,7 +1,7 @@
 // node tools/browser-check.cjs [base-page-url]
 // Real-browser check with Playwright and installed Chrome (GPU). Runs one browser, sequentially.
 // Without a URL it serves this folder and checks both the source entry (/dev.html) and dist/index.html.
-// Online: node tools/browser-check.cjs https://aliceljy.github.io/playground/prehistoric-island/
+// Online: node tools/browser-check.cjs https://play.aliceljy.xyz/prehistoric-island/
 // Writes 12 fixed-view screenshots (6 shots × desktop 1440×900 and phone 390×664) to shots/, plus report.json.
 // Written without a GPU and never run before the first review: expect to fix thresholds on the first run.
 const fs = require('node:fs');

@@ -2,7 +2,7 @@
 // Needs an existing Playwright install; this repository installs none.
 //   python3 -m http.server 8977 --bind 127.0.0.1          (inside context-snake/)
 //   NODE_PATH="$(npm root -g)" node tools/browser-check.cjs <output-dir> [base-url]
-// base-url is the page itself, e.g. http://127.0.0.1:8977/ or https://aliceljy.github.io/playground/context-snake/
+// base-url is the page itself, e.g. http://127.0.0.1:8977/ or https://play.aliceljy.xyz/context-snake/
 // Writes screenshots and report.json into <output-dir>; exits 1 when any check fails.
 const {chromium}=require('playwright');
 const fs=require('fs'),path=require('path');

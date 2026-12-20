@@ -1,6 +1,6 @@
 # 煤球打工记
 
-[English](README.md) · [在线玩](https://aliceljy.github.io/playground/coal-shift/)
+[English](README.md) · [在线玩](https://play.aliceljy.xyz/coal-shift/)
 
 像素办公室里还剩最后 60 秒下班。左右挪小煤球接住掉下来的咖啡，躲开红色 bug，三颗心撑到 18:00 就准点下班。
 

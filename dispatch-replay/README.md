@@ -5,7 +5,7 @@ Replays of real Claude Code jobs; a picker in the top right switches between two
 - **Fact-check (Oct 22)**: The author asks for a fact-check of a batch of old blog posts; Claude Code, acting as the dispatcher, spends 68 minutes splitting 15 posts across 21 subagents: 15 checkers and 6 reviewers. Each subagent searches and reads the web and writes its check sheet in its own separate context, which grows to 144k–225k tokens. The report each one hands back to the dispatcher is 205 to 588 characters long.
 - **Yingge short film (Oct 21)**: Through `/goal`, the author asks for a 70-second vertical short film. The dispatcher spends 2 h 37 min on the first cut: 2 subagents for research, 6 for review (5 first-time viewers who retell what they saw without any context, 1 Opus reviewer going shot by shot), plus 8 calls to an external AI, Codex, to draw the paper puppets and backdrops; 3 of those were rejected by the script for the wrong size and redrawn. Codex is a black box in the transcript, so it is drawn as a black hole showing only dispatch, hand-back and run time. The whole session ran about 6 hours; the later music revisions and wrap-up are left out, for the reasons in [SPEC.md](SPEC.md) §3 (in Chinese).
 
-Live: https://aliceljy.github.io/playground/dispatch-replay/
+Live: https://play.aliceljy.xyz/dispatch-replay/
 
 ## Watching it
 

@@ -1,6 +1,6 @@
 # Wangchuan, Lying Down · Deer Park
 
-[中文](README_CN.md) · [Open](https://aliceljy.github.io/playground/wangchuan/)
+[中文](README_CN.md) · [Open](https://play.aliceljy.xyz/wangchuan/)
 
 Wang Wei's four-line poem "Deer Park" (Lu Zhai, 8th century): four lines, four paintings, one after another, deeper into the hills. Empty mountains from afar. The edge of the wood, where voices carry but nobody is seen. The deep wood, with late sun slanting in from the right. Then the ground at your feet: returning light on moss, tree shadows creeping. At the end, on plain paper, the poem appears column by column.
 

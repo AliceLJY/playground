@@ -2,7 +2,7 @@
 
 约 1805 年前后，珠江北岸的广州商馆区：一排西式立面的商馆，馆前空地与旗杆，码头石阶和栈桥，江上是疍家艇、西瓜扁、花艇和帆船。可以从空中看，也可以第一人称走进去，或者跟着茶艇、挑夫、行商、小贩、轿子、官员、僧人、疍家艇、帆船看。天色能在午后、黄昏、入夜之间切换，入夜后商馆和巷子亮灯。
 
-[在线看](https://aliceljy.github.io/playground/thirteen-hongs/) · [WebGPU 版](https://aliceljy.github.io/playground/thirteen-hongs/webgpu.html)（同一套场景，渲染换成 WebGPU；浏览器不支持时自动退回 WebGL2）
+[在线看](https://play.aliceljy.xyz/thirteen-hongs/) · [WebGPU 版](https://play.aliceljy.xyz/thirteen-hongs/webgpu.html)（同一套场景，渲染换成 WebGPU；浏览器不支持时自动退回 WebGL2）
 
 ## 里面有什么
 

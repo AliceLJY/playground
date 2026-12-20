@@ -5,7 +5,8 @@ const path = require('node:path');
 const { pathToFileURL } = require('node:url');
 const D = require('../src/core.js');
 const load = () => import(pathToFileURL(path.join(__dirname, '..', 'worker', 'index.js')).href);
-const ORIGIN = 'https://aliceljy.github.io';
+const ORIGIN = 'https://play.aliceljy.xyz';
+const OLD_ORIGIN = 'https://aliceljy.github.io';
 
 // 照 KV 的行为写的假货：list 按 key 字典序升序、带 limit
 function fakeKV() {
@@ -58,6 +59,23 @@ test('痕迹 2 POST 白名单重建：多余字段（名字、文字、伪造时
   assert.equal((await W.handle(post({ v: 1, dur: 1, acts: [] }, '5.5.5.5', 'https://evil.example'), env)).status, 403);
   assert.equal((await W.handle(new Request('https://w.example/trace', { method: 'OPTIONS', headers: { origin: ORIGIN } }), env)).status, 204);
   assert.equal((await W.handle(new Request('https://w.example/other'), env)).status, 404);
+});
+
+test('痕迹 2b 搬家：新地址 play.aliceljy.xyz 放行；旧的 aliceljy.github.io 跳转期间也放行，回执原样回它的源', async () => {
+  const W = await load();
+  assert.equal(W.ORIGIN, ORIGIN);
+  assert.deepEqual(W.ORIGINS, [ORIGIN, OLD_ORIGIN]);
+  const env = { DATAI_TRACES: fakeKV() };
+  for (const [o, ip] of [[ORIGIN, '7.7.7.1'], [OLD_ORIGIN, '7.7.7.2']]) {
+    const r = await W.handle(post({ v: 1, dur: 5, acts: [[1, 1]] }, ip, o), env, 1700000000000);
+    assert.equal(r.status, 201, o);
+    assert.equal(r.headers.get('access-control-allow-origin'), o);
+    const pre = await W.handle(new Request('https://w.example/trace', { method: 'OPTIONS', headers: { origin: o } }), env);
+    assert.equal(pre.status, 204);
+    assert.equal(pre.headers.get('access-control-allow-origin'), o);
+  }
+  const evil = await W.handle(new Request('https://w.example/traces', { headers: { origin: 'https://aliceljy.xyz' } }), env);
+  assert.equal(evil.headers.get('access-control-allow-origin'), ORIGIN, '主站等别的源拿不到允许');
 });
 
 test('痕迹 3 同一地址每小时最多留 6 次，第 7 次 429；换个小时恢复；别的地址不受影响', async () => {

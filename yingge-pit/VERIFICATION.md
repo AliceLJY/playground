@@ -12,7 +12,7 @@ NODE_PATH="$(npm root -g)" node tools/browser-check.cjs check-out
 NODE_PATH="$(npm root -g)" node tools/record.cjs out.mp4 --mode solo --seed 21     # 整局实录；--seconds 30 只录开局
 ```
 
-浏览器检查与录屏需要本机已有 Playwright、Chrome 和 ffmpeg，本仓不安装它们；截图和 `report.json` 写进 `check-out/`（不进仓）。对线上复验：第二个参数换成 `https://aliceljy.github.io/playground/yingge-pit/index.html`。
+浏览器检查与录屏需要本机已有 Playwright、Chrome 和 ffmpeg，本仓不安装它们；截图和 `report.json` 写进 `check-out/`（不进仓）。对线上复验：第二个参数换成 `https://play.aliceljy.xyz/yingge-pit/index.html`。
 
 ## Node 测试（验收 1–7）
 

@@ -2,7 +2,7 @@
 
 An isometric line drawing of a Xiguan house, the traditional courtyard townhouse of west Guangzhou, that opens when you click it. The sliding bar gate (tanglong) slides into the wall, the main doors swing in flat against the wall, the front roof slope folds over onto the back slope and the whole roof lifts away behind the back wall, the front wall falls forward, both gable walls fall outward, and the coloured-glass windows beside the courtyard slide up. The entrance hall, the screen doors, the open courtyard, the carved screen and the main hall with its ancestral shrine and table are all in view, along with a 13-step stair to the loft. Click again and it closes along the same timeline in reverse.
 
-**[View online](https://aliceljy.github.io/playground/xiguan-house/)**
+**[View online](https://play.aliceljy.xyz/xiguan-house/)**
 
 中文：[README_CN.md](README_CN.md)
 

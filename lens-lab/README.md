@@ -2,7 +2,7 @@
 
 English | [简体中文](README_CN.md)
 
-**[Open it](https://aliceljy.github.io/playground/lens-lab/)** (the lesson text is Chinese)
+**[Open it](https://play.aliceljy.xyz/lens-lab/)** (the lesson text is Chinese)
 
 An optical bench and one question: a magnifier and a projector both use a convex lens, so why does one show things upright and the other throw them upside down?
 

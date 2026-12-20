@@ -2,7 +2,7 @@
 
 通过人与 AI 协作完成的小型浏览器游戏。让小橘猫骑着自行车穿过骑楼、花园和江边，也可以接受三花猫的友好挑战。
 
-[打开试玩](https://aliceljy.github.io/aju-guangzhou-ride/)
+[打开试玩](https://play.aliceljy.xyz/aju/)
 
 ## 怎么玩
 

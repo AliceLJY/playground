@@ -2,7 +2,7 @@
 
 A small browser game made through AI collaboration: ride an orange cat’s bicycle through a colourful Guangzhou-inspired neighbourhood, or accept a friendly challenge from a calico cat.
 
-[Play the demo](https://aliceljy.github.io/aju-guangzhou-ride/) · [中文说明](README_CN.md)
+[Play the demo](https://play.aliceljy.xyz/aju/) · [中文说明](README_CN.md)
 
 ## Play
 

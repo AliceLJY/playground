@@ -4,7 +4,7 @@ Before a show, a small online foyer opens: one stage, twelve seats, strangers wa
 
 A real half hour is compressed to a five-minute sitting. It is the same mechanism as Shared Table (`datai-teahouse`) in a different setting: no server, no accounts, no chat box. The others in the hall are of two kinds: **replays of your own earlier visits** (the browser keeps your last 12 visits, how long you stayed and when you lit a lantern, clapped or took a picture; next time they sit in the hall, labelled "you · yesterday"), and **warm, translucent silhouettes** (added when fewer than three others are present, labelled "figure · not a person", never counted).
 
-**[Play online](https://aliceljy.github.io/playground/show-foyer/)**
+**[Play online](https://play.aliceljy.xyz/show-foyer/)**
 
 With no saved visits, “A cup of tea in return” is part of normal waiting: sit for 25 seconds and a neighbour labelled “领位人 · 非真人” (usher · simulated) arrives. Offer tea for a stamped paper keepsake in your group photo. The visible “直接候场” button skips the invitation while keeping your seat and countdown. Leaving or curtain-up saves this ordinary visit, including tea actions; neither the usher nor the ticket is stored as history. Existing history disables the automatic invitation. Reloading before any visit is saved, or with unavailable storage, still uses this entry. The programme cover keeps the separate replay, which does not save history (see [SPEC.md](SPEC.md)).
 

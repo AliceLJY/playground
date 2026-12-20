@@ -2,7 +2,7 @@
 
 A Cantonese opera troupe is held up by six leading performers, like six pillars, so the system is called the six pillars: the civil-and-military male lead, the second male lead, the leading dan, the second dan, the clown and the senior male role. Answer eight everyday questions to find out which pillar you are; the result page tells you what that pillar is in Cantonese opera and which role you would play in the classic *The Flower Princess*. Long-press the share image to send it to a friend. Going back to a question highlights your saved choice so you can change it.
 
-**[Take the quiz](https://aliceljy.github.io/playground/yueju-pillars/)** (the interface is in Chinese)
+**[Take the quiz](https://play.aliceljy.xyz/yueju-pillars/)** (the interface is in Chinese)
 
 ## Sources
 

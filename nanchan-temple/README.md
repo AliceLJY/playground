@@ -2,7 +2,7 @@
 
 The Great Hall of Nanchan Temple in Wutai, Shanxi, rebuilt in 782 under the Tang, is the oldest surviving timber building in China. This page turns it into a machine you can press: eleven guided steps, each press raising one more layer of the hall; after completion, individual parts can be revisited. The interface text is Chinese.
 
-**[View it live](https://aliceljy.github.io/playground/nanchan-temple/)**
+**[View it live](https://play.aliceljy.xyz/nanchan-temple/)**
 
 ## Controls
 

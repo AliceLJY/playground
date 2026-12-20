@@ -2,7 +2,7 @@
 
 Snake, where the head is a little black coal ball and the body is the context window. Eating files, web pages and logs makes it longer, and the longer it gets the slower it turns: after you press a direction it has to coast a few cells before the turn lands. Running into yourself is "context pollution" and ends the round.
 
-**[Play online](https://aliceljy.github.io/playground/context-snake/)**
+**[Play online](https://play.aliceljy.xyz/context-snake/)**
 
 A round lasts at most two minutes (one "session"). It is built for phones held upright, also works sideways and on desktop, and reads fine with the sound off. The in-game text is Chinese.
 

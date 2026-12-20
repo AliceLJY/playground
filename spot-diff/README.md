@@ -11,7 +11,7 @@ Listen to the song and hunt for slips. Two pictures, one above the other (side b
 - A wrong tap only shows a red cross and is counted; you cannot lose.
 - The music is Alice's own Cantonese recording of her song "Yuyan Youzhi" (it starts only when you press the start-with-music button; you can play muted).
 
-Play: <https://aliceljy.github.io/playground/spot-diff/>
+Play: <https://play.aliceljy.xyz/spot-diff/>
 
 ## Where the differences come from
 

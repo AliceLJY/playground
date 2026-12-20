@@ -2,7 +2,7 @@
 
 A pipe-connecting puzzle. Each tile holds a pipe you can turn: tap it and it rotates 90° clockwise. Connect the start to the end, press "发车" (send), and a little orange tabby on a bicycle carries the message along the pipe. On the way there are stations, each one a step in a real workflow, and the route has to pass all of them in order. Skip one or take them out of order and the cat stops halfway; the station it skipped turns red and says what is missing.
 
-**[Play online](https://aliceljy.github.io/playground/message-pipe/)** (the interface is in Chinese)
+**[Play online](https://play.aliceljy.xyz/message-pipe/)** (the interface is in Chinese)
 
 Five levels, 35–80 seconds each, from easy to hard:
 

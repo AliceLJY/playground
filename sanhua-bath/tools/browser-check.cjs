@@ -1,7 +1,7 @@
 // Browser acceptance for 三花不想洗澡, run by hand (not part of CI). Needs a Playwright install; uses its bundled Chromium.
 //   python3 -m http.server 8973 --bind 127.0.0.1            (inside sanhua-bath/)
 //   NODE_PATH="$(npm root -g)" node tools/browser-check.cjs <output-dir> [page-url]
-// page-url defaults to http://127.0.0.1:8973/index.html; online it is https://aliceljy.github.io/playground/sanhua-bath/
+// page-url defaults to http://127.0.0.1:8973/index.html; online it is https://play.aliceljy.xyz/sanhua-bath/
 // Writes screenshots and report.json into <output-dir>; exits 1 when any check fails. Read the screenshots: green here only
 // means the page runs, lays out and reacts to real drags; whether the bath feels good still needs a person.
 const {chromium}=require('playwright');

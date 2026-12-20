@@ -133,7 +133,7 @@ function takeOverClock(){
   if(!noAddress){
   // where to play it: a card over the last frame, plain address only (no QR code, Alice 2026-11-11)
   await page.evaluate(()=>{const d=document.createElement('div');d.id='rec-play';
-    d.innerHTML='<div><p>手机浏览器打开就能玩</p><b>aliceljy.github.io</b><b>/playground/suisui-levels</b><small>腊八到除夕 · 十二关 · 砸碎你的烦心事</small></div>';
+    d.innerHTML='<div><p>手机浏览器打开就能玩</p><b>play.aliceljy.xyz</b><b>/suisui-levels</b><small>腊八到除夕 · 十二关 · 砸碎你的烦心事</small></div>';
     const st=document.createElement('style');st.textContent='#rec-play{position:fixed;inset:0;z-index:98;display:grid;place-items:center;background:#2b274799;animation:rec-in .35s ease-out both}'+
       '#rec-play div{background:#fffaf3;border:4px solid #2b2747;border-radius:22px;box-shadow:0 8px 0 #2b2747;padding:26px 24px;width:86%;text-align:center;font-family:inherit}'+
       '#rec-play p{margin:0 0 14px;font-size:27px;font-weight:900;color:#d8403a}#rec-play b{display:block;font-size:25px;font-weight:900;color:#2b2747;line-height:1.35}'+

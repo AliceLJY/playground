@@ -22,7 +22,7 @@ test('every playground work has an entry in the pixel office',()=>{
   const dirs=fs.readdirSync(root,{withFileTypes:true})
     .filter(d=>d.isDirectory()&&!d.name.startsWith('.')&&!d.name.startsWith('_')&&d.name!=='node_modules')
     .map(d=>d.name);
-  const missing=dirs.filter(d=>!(d in NOT_A_WORK)&&!html.includes(`/playground/${DEPLOYED_AS[d]||d}/`));
+  const missing=dirs.filter(d=>!(d in NOT_A_WORK)&&!html.includes(`https://play.aliceljy.xyz/${DEPLOYED_AS[d]||d}/`));
   assert.deepEqual(missing,[],`这些目录在像素办公室里没有入口，把链接加进 ai-office/index.html 的游戏室或陈列室，或写进 NOT_A_WORK：${missing.join(', ')}`);
 });
 

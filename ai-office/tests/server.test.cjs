@@ -223,10 +223,12 @@ test('guest feed: same desks, no board, no badge text, CORS only for the public 
   const base=`http://127.0.0.1:${office.server.address().port}`;
   await fetch(base+'/api/notice',{method:'POST',headers:{'content-type':'application/json',Authorization:`Bearer ${token}`},body:JSON.stringify({text:'private board line'})});
   const full=await (await fetch(base+'/api/state')).json(); assert.equal(full.notices.length,1);
-  const r=await fetch(base+'/guest/api/state',{headers:{Origin:'https://aliceljy.github.io'}}); const g=await r.json();
-  assert.equal(r.headers.get('access-control-allow-origin'),'https://aliceljy.github.io');
+  const r=await fetch(base+'/guest/api/state',{headers:{Origin:'https://play.aliceljy.xyz'}}); const g=await r.json();
+  assert.equal(r.headers.get('access-control-allow-origin'),'https://play.aliceljy.xyz');
   assert.equal(g.guest,true); assert.equal(g.demo,false); assert.deepEqual(g.notices,[]); assert.equal(g.roster.length,config.roster.length);
   assert.deepEqual(g.roster.map(a=>a.id),full.roster.map(a=>a.id)); assert.ok(g.roster.every(a=>a.badge===''));
+  const old=await fetch(base+'/guest/api/state',{headers:{Origin:'https://aliceljy.github.io'}}); assert.equal(old.headers.get('access-control-allow-origin'),'https://aliceljy.github.io','the old Pages origin keeps working while it redirects');
+  const mainSite=await fetch(base+'/guest/api/state',{headers:{Origin:'https://aliceljy.xyz'}}); assert.equal(mainSite.headers.get('access-control-allow-origin'),null,'the main site is not the office page');
   const other=await fetch(base+'/guest/api/state',{headers:{Origin:'https://evil.example'}}); assert.equal(other.headers.get('access-control-allow-origin'),null);
   assert.equal((await fetch(base+'/guest/api/notice',{method:'POST'})).status,404);
   assert.equal((await fetch(base+'/guest/index.html')).status,404);
@@ -366,8 +368,8 @@ test('guest visits: a tagged hello counts for 45 s, bad tags 400, CORS only for 
   await office.poll(); office.server.listen(0,'127.0.0.1'); await once(office.server,'listening');
   t.after(()=>new Promise(resolve=>{office.server.close(resolve);office.server.closeAllConnections();}));
   const base=`http://127.0.0.1:${office.server.address().port}`;
-  const hello=(tag,origin='https://aliceljy.github.io')=>fetch(`${base}/guest/visit?v=${tag}`,{headers:{origin}});
-  let r=await hello('0123456789abcdef'); assert.equal(r.status,200); assert.equal(r.headers.get('access-control-allow-origin'),'https://aliceljy.github.io'); assert.equal(r.headers.get('cache-control'),'no-store');
+  const hello=(tag,origin='https://play.aliceljy.xyz')=>fetch(`${base}/guest/visit?v=${tag}`,{headers:{origin}});
+  let r=await hello('0123456789abcdef'); assert.equal(r.status,200); assert.equal(r.headers.get('access-control-allow-origin'),'https://play.aliceljy.xyz'); assert.equal(r.headers.get('cache-control'),'no-store');
   assert.equal((await hello('nope')).status,400); assert.equal((await hello('')).status,400);
   r=await hello('fedcba9876543210','https://evil.example'); assert.equal(r.status,200); assert.equal(r.headers.get('access-control-allow-origin'),null,'no CORS for other origins');
   assert.equal((await hello('0123456789abcdef')).status,429,'same tab twice within two seconds');
@@ -423,8 +425,8 @@ test('treats: menu only, one a minute per visitor, counted for today in both fee
   await office.poll(); office.server.listen(0,'127.0.0.1'); await once(office.server,'listening');
   t.after(()=>new Promise(resolve=>{office.server.close(resolve);office.server.closeAllConnections();}));
   const base=`http://127.0.0.1:${office.server.address().port}`;
-  const send=(body,origin='https://aliceljy.github.io')=>fetch(base+'/guest/treat',{method:'POST',headers:{'content-type':'application/json',origin},body:JSON.stringify(body)});
-  let r=await send({kind:'milktea',v:'0123456789abcdef'}); assert.equal(r.status,200); assert.equal(r.headers.get('access-control-allow-origin'),'https://aliceljy.github.io'); const {at}=await r.json(); assert.equal(at,new Date(DAY).toISOString());
+  const send=(body,origin='https://play.aliceljy.xyz')=>fetch(base+'/guest/treat',{method:'POST',headers:{'content-type':'application/json',origin},body:JSON.stringify(body)});
+  let r=await send({kind:'milktea',v:'0123456789abcdef'}); assert.equal(r.status,200); assert.equal(r.headers.get('access-control-allow-origin'),'https://play.aliceljy.xyz'); const {at}=await r.json(); assert.equal(at,new Date(DAY).toISOString());
   assert.equal((await send({kind:'beer',v:'0123456789abcdef'})).status,400,'not on the menu');
   assert.equal((await send({kind:'coffee',v:'bad'})).status,400);
   assert.equal((await send({kind:'coffee'})).status,400);
@@ -434,7 +436,7 @@ test('treats: menu only, one a minute per visitor, counted for today in both fee
   const full=await (await fetch(base+'/api/state')).json(), guest=await (await fetch(base+'/guest/api/state')).json();
   assert.deepEqual(full.treats.map(x=>x.kind),['milktea','coffee']); assert.deepEqual(full.treatsToday,{milktea:1,coffee:1}); assert.deepEqual(guest.treatsToday,{milktea:1,coffee:1}); assert.deepEqual(guest.treats.map(x=>x.kind),['milktea','coffee']);
   time+=61000; assert.equal((await send({kind:'cake',v:'0123456789abcdef'})).status,200,'a minute later the same visitor may send again');
-  const pre=await fetch(base+'/guest/treat',{method:'OPTIONS',headers:{origin:'https://aliceljy.github.io'}}); assert.equal(pre.status,204); assert.equal(pre.headers.get('access-control-allow-methods'),'POST');
+  const pre=await fetch(base+'/guest/treat',{method:'OPTIONS',headers:{origin:'https://play.aliceljy.xyz'}}); assert.equal(pre.status,204); assert.equal(pre.headers.get('access-control-allow-methods'),'POST');
   assert.equal((await fetch(base+'/guest/treat',{method:'OPTIONS',headers:{origin:'https://evil.example'}})).status,404);
   const again=await createOffice({config,token:randomBytes(24).toString('hex'),stateFile:path.join(dir,'state.json'),clock:()=>time,collector:async()=>({})}); await again.poll();
   assert.equal(again.snapshot().treats.length,3,'treats survive a restart'); assert.deepEqual(again.snapshot().treatsToday,{milktea:1,coffee:1,cake:1});

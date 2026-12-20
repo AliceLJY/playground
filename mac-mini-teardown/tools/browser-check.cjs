@@ -8,7 +8,7 @@ const out = path.resolve(process.argv[2] || 'browser-check');
 const base = process.argv[3] || 'file://' + path.resolve(__dirname, '../dist/index.html');
 fs.mkdirSync(out, { recursive: true });
 const pageUrl = base.split('?')[0];
-// 比对请求路径按页面所在目录换算（本地在 dist/，线上在 /playground/mac-mini-teardown/）
+// 比对请求路径按页面所在目录换算（本地在 dist/，线上在 /mac-mini-teardown/）
 const isExternal = (u) => !(u.startsWith('data:') || u.startsWith('blob:')) && (base.startsWith('file:') ? u.split('?')[0] !== pageUrl : new URL(u).origin !== new URL(base).origin || !new URL(u).pathname.startsWith(new URL(base).pathname.replace(/[^/]*$/, '')));
 
 (async () => {

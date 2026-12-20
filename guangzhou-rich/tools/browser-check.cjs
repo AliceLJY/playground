@@ -1,7 +1,7 @@
 // 花城收租佬 · 浏览器检查（验收条目 5–9）。
 // 用法：先在本目录起 http 服务（python3 -m http.server 8811），再
 //   NODE_PATH="$(npm root -g)" node tools/browser-check.cjs http://127.0.0.1:8811/ shots
-// 线上复验把地址换成 https://aliceljy.github.io/playground/guangzhou-rich/。
+// 线上复验把地址换成 https://play.aliceljy.xyz/guangzhou-rich/。
 // 模型座位全部用 page.route 拦截 mock，不发真实请求；key 是假的。
 const { chromium } = require('playwright');
 const fs = require('node:fs');

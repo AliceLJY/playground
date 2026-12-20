@@ -1,6 +1,6 @@
 // 穆柯寨 · 浏览器验收。用法（先在本目录起 http.server）：
 //   NODE_PATH="$(npm root -g)" node tools/browser-check.cjs http://127.0.0.1:8793/ <截图目录>
-// 线上复验把地址换成 https://aliceljy.github.io/playground/muke-zhai/
+// 线上复验把地址换成 https://play.aliceljy.xyz/muke-zhai/
 const { chromium } = require('playwright');
 const fs = require('fs'), path = require('path');
 const base = process.argv[2], out = process.argv[3] || 'shots';

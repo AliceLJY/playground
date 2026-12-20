@@ -24,7 +24,7 @@
 - `POST /guest/meet`，JSON 只接受 `{kind,v}`。kind：`pitch` / `research` / `learn` / `chat`；v：16–32 位小写十六进制随机标签。没有自由输入框；标签从不进入事件、统计、快照或状态文件。
 - 成功 `200 {ok:true,at:"ISO"}`。同毫秒成功请求的 at 按毫秒递增，避免按 at 去重时吞掉事件。坏 kind/tag/JSON、多余字段、Authorization 或 X-Office-Key、任何 query、>256 B 体均 400；含分块传输上限。没有鉴权或凭据需求，也不接受 token。
 - 同标签五分钟一次，429 带 Retry-After。走原有共享全局 limiter（每分钟 120 次）；独立 meet 标签键使不同访客可连续发起。meet 路径不走旧的按地址 guestHits 表，满足“不记 IP”；旧接口行为不变。标签冷却只留内存，进程重启后重置，与 treat 的做法一致。
-- Pages Origin `https://aliceljy.github.io` 的 OPTIONS 为 204，允许 POST 和 content-type；POST 成功和错误都有相同来源 CORS。其它 Origin 不开放读取。
+- 游戏页 Origin `https://play.aliceljy.xyz`（2026-12-20 起；旧的 `https://aliceljy.github.io` 跳转期间也放行）的 OPTIONS 为 204，允许 POST 和 content-type；POST 成功和错误都有相同来源 CORS。其它 Origin 不开放读取。
 - `state.meets` 保留最近 50 条，条目严格为 `{kind,at}`。`meetDay` / `meetCounts` 单独保留北京日分类计数，避免第 51 拨后今日计数不再增长。场景保留 `stats.meetsTotal` / `stats.today.meets`，事件 kind 为 `reception`。
 - `/api/state` 和 `/guest/api/state` 都有最近十条 `meets`、`meetsToday` 及上述 stats；guest 仍不含公告正文、build、访客标签等私有字段。缺新字段的旧快照继续可用；存在但形状非法时整份拒收。
 - 公网 `/office/meet` 继续由现有 funnel 映射至 `/guest/meet`，无需改路由。

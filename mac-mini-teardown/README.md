@@ -6,7 +6,7 @@ My Mac mini (M4, 2024) is running out of disk. Some people just open it and swap
 
 Left alone, the page tours itself for 54 seconds; touch it and it is yours: turn the dial, press previous / next or ← →, take it apart or put it back. After 25 idle seconds the tour comes back.
 
-Live: https://aliceljy.github.io/playground/mac-mini-teardown/
+Live: https://play.aliceljy.xyz/mac-mini-teardown/
 
 ## Where the numbers come from
 

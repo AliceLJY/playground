@@ -2,7 +2,7 @@
 
 一张网上找来的户型图，读出墙、门窗和房间，变成一张可以自己摆家具的彩色平面图；切到 3D，房子从图上长出来，可以转着看，也可以从入户门走进去。
 
-**[在线看](https://aliceljy.github.io/playground/floorplan-walk/)**
+**[在线看](https://play.aliceljy.xyz/floorplan-walk/)**
 
 和旁边那张 [户型图 · 三维小样](../floorplan/) 是同一套房子、同一份数据。那一页是成片里的手机页，家具是简化体块，重点在 CAD 图和光追效果图；这一页能摆家具、能走进去。
 

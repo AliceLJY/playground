@@ -2,7 +2,7 @@
 
 A rainy night on an arcade street in old Guangzhou. Three manholes have been pushed open and giant cockroaches are pouring out. Armed with a bug sprayer and one plastic slipper, put the lids back one by one and catch the last ferry.
 
-[Play online](https://aliceljy.github.io/playground/qilou-rain/)
+[Play online](https://play.aliceljy.xyz/qilou-rain/)
 
 ## How to play
 

@@ -6,7 +6,7 @@ The author did not fix it. The task sheet named the symptom (teeth get wider out
 
 This page puts the two versions side by side. One button switches between the original and the repaired version; red dots mark every place where two outlines cross or one gear's vertex sits inside the other.
 
-**[View online](https://aliceljy.github.io/playground/gear-repair/)**
+**[View online](https://play.aliceljy.xyz/gear-repair/)**
 
 ## Controls
 

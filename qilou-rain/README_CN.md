@@ -2,7 +2,7 @@
 
 雨夜的西关骑楼街，三个沙井盖被顶开，蟑螂从里面涌上来。拿一把杀虫喷雾和一只凉拖，把井盖逐个盖回去，再赶上渡口的末班船。
 
-[在线玩](https://aliceljy.github.io/playground/qilou-rain/)
+[在线玩](https://play.aliceljy.xyz/qilou-rain/)
 
 ## 怎么玩
 

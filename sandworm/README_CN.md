@@ -2,7 +2,7 @@
 
 一份虚构的工程设计档案：一条在沙漠地下掘进的机械沙虫。可以转着看、切机位，开 X 光看埋在沙里的部分，把装甲往外拆开。头部横截面、全长纵剖面、单环结构和蠕动周期四张小图跟主视图用同一个时钟，一起动、一起停。
 
-**[在线看](https://aliceljy.github.io/playground/sandworm/)**
+**[在线看](https://play.aliceljy.xyz/sandworm/)**
 
 ## 操作
 

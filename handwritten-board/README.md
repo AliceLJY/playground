@@ -2,7 +2,7 @@
 
 Two pages of handwritten board write themselves out one stroke at a time, and what they say is how the board itself is made: a handwriting font revealed character by character, a hand that follows the pen tip, and a red pen that circles the key words. Tap the picture to pause or resume; change the speed, replay, switch between flipping pages and one long scroll, or change the font. One pass takes about 36 seconds.
 
-**[Watch online](https://aliceljy.github.io/playground/handwritten-board/)** (the words on the board are in Chinese)
+**[Watch online](https://play.aliceljy.xyz/handwritten-board/)** (the words on the board are in Chinese)
 
 It fits phones in either orientation and desktop. On a phone held upright the board switches to a squarer shape so the writing stays large; turn the phone or resize the window and it switches again without losing its place. There is no sound.
 

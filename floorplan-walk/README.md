@@ -2,7 +2,7 @@
 
 One floor-plan image found online, read into walls, openings and rooms, and turned into a coloured plan you can furnish yourself. Switch to 3D and the house grows out of that plan; orbit it, or walk in through the front door.
 
-**[Open it](https://aliceljy.github.io/playground/floorplan-walk/)**
+**[Open it](https://play.aliceljy.xyz/floorplan-walk/)**
 
 It is the same house and the same data as [Floor Plan · 3D Sample](../floorplan/) next to it. That page is the phone page from a video project, with furniture as plain blocks and the weight on the CAD sheet and path-traced renders. This one lets you place furniture and walk in.
 

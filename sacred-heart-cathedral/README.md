@@ -1,6 +1,6 @@
 # Sacred Heart Cathedral, Guangzhou · an architectural tour in pure code
 
-Live: https://aliceljy.github.io/playground/sacred-heart-cathedral/
+Live: https://play.aliceljy.xyz/sacred-heart-cathedral/
 
 The twin-spired granite cathedral on Yide Road in Guangzhou, built entirely in code. Orbit the south front with its three portals, rose window and pair of octagonal stone spires, the flanks with their clerestory windows, flying buttresses and row of side chapels, and the apse at the north end. Or walk in through the gate, up five steps and through the central door into the nave: two rows of clustered piers, brick rib vaults, the tall apse windows, and coloured light from the glass falling on the floor and piers. Three kinds of daylight: in the morning the east windows are lit, in the evening the west ones, at noon the rose in the south front.
 

@@ -2,7 +2,7 @@
 
 山西五台南禅寺大殿，唐建中三年（782 年）重建，是国内现存最早的木构建筑。这一页把它做成一台「可以按的机器」：首次按 11 步顺序建造，按一下殿就搭一层；搭完后可以直接回看部位。
 
-**[在线看](https://aliceljy.github.io/playground/nanchan-temple/)**
+**[在线看](https://play.aliceljy.xyz/nanchan-temple/)**
 
 ## 操作
 

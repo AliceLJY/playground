@@ -2,7 +2,7 @@
 
 一座可以点开的广州西关大屋，等距线稿。点一下：趟栊拉进墙里，大门朝里推开贴到墙上，屋面前坡翻过来扣在后坡上、再整块掀到后墙外，前墙往前倒，两面山墙往外倒，天井边的满洲窗往上推开。门官厅、挡中、天井、花罩、正厅的神楼和八仙桌，还有通到阁楼的 13 级楼梯，都露出来。再点一下，沿同一条时间线倒回去合上。
 
-**[在线看](https://aliceljy.github.io/playground/xiguan-house/)**
+**[在线看](https://play.aliceljy.xyz/xiguan-house/)**
 
 English: [README.md](README.md)
 

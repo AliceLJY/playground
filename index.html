@@ -439,7 +439,7 @@
       <p class="meta">DOM + SVG · 十八关三档全开 · 高手限时三星 · 手机竖屏单手</p>
     </a>
 
-    <a class="card" href="https://aliceljy.github.io/drug-mystery-desk/" data-tag="推理探案">
+    <a class="card" href="https://drug-mystery-desk.aliceljy.xyz/" data-tag="推理探案">
       <p class="name">药研悬案局<span class="en">drug-mystery-desk</span></p>
       <p class="desc">七宗临床试验悬案。七份心电图叠在一起严丝合缝；人离开公司之后，账号还在操作；只按手印的老人，同意书上却是连笔签名。读证物、连线索、击破证词，证据链完整才能结案。案件纯属虚构。</p>
       <p class="meta">推理探案 · 七案，每案 15–35 分钟 · 浏览器直接玩，不用安装 · 手机电脑都行 · 独立仓作品，点开去它自己的页面</p>
@@ -686,11 +686,12 @@
   var home = document.getElementById('boards'), chips = document.querySelector('#boardbar .chips'), baseTitle = document.title;
   function el(tag, cls, text) { var e = document.createElement(tag); if (cls) e.className = cls; if (text != null) e.textContent = text; return e; }
   function nameOf(a) { return a.querySelector('.name').firstChild.textContent.trim(); }
-  // 封面：covers/<目录名>.webp。站内卡片取链接的第一段，本站的外链 Pages 取仓名；GitHub 外链没有封面，画一块占位
+  // 封面：covers/<目录名>.webp。站内卡片取链接的第一段，本站的外链子域名取仓名；GitHub 外链没有封面，画一块占位
   function coverOf(a) {
     if (a.dataset.cover) return a.dataset.cover;   // 外链作品（如 GitHub README）没有目录名可推，直接写 data-cover
-    var h = a.getAttribute('href'), m = /^https:\/\/aliceljy\.github\.io\/([^\/]+)/.exec(h);
-    if (m) return 'covers/' + m[1] + '.webp';
+    // 独立仓作品挂在自己的子域名上（drug-mystery-desk.aliceljy.xyz），子域名就是仓名；play. 是本站自己
+    var h = a.getAttribute('href'), m = /^https:\/\/([a-z0-9-]+)\.aliceljy\.xyz\//.exec(h);
+    if (m && m[1] !== 'play') return 'covers/' + m[1] + '.webp';
     if (/^https?:/.test(h)) return null;
     return 'covers/' + h.replace(/\/.*$/, '') + '.webp';
   }

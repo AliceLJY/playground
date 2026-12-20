@@ -5,7 +5,8 @@ export const LIMIT = {
   msgsPerSec: 30, fingersPerSec: 15, floodMs: 3000, helloMs: 5000,
   pingEvery: 15000, silentMs: 40000, tickMs: 100,
 };
-export const ORIGINS = [/^https:\/\/aliceljy\.github\.io$/, /^http:\/\/127\.0\.0\.1(:\d+)?$/, /^http:\/\/localhost(:\d+)?$/];
+// play.aliceljy.xyz is the game's home since 2026-12-20; the old GitHub Pages origin stays allowed while it redirects.
+export const ORIGINS = [/^https:\/\/play\.aliceljy\.xyz$/, /^https:\/\/aliceljy\.github\.io$/, /^http:\/\/127\.0\.0\.1(:\d+)?$/, /^http:\/\/localhost(:\d+)?$/];
 
 // Token bucket. `flooding(windowMs)` is true when more messages were dropped in the window than the bucket would
 // have allowed in it, i.e. someone keeps sending at twice the limit or more. (Timing "since it first ran dry" does

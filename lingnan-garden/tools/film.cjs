@@ -29,7 +29,7 @@ const SHOTS = [
   { name: 'inside', dur: 16 },   // 实际时长由转身的角度表定，见 installFilm
   { name: 'bridge', dur: 6 },
   { name: 'rock', dur: 6 },
-  { name: 'finale', dur: 8, text: [3.2, 9, '浏览器打开就能走进去\naliceljy.github.io/playground'] },
+  { name: 'finale', dur: 8, text: [3.2, 9, '浏览器打开就能走进去\nplay.aliceljy.xyz'] },
 ];
 
 function installFilm(opt) {   // 在页面里执行一次

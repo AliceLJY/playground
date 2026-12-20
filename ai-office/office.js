@@ -48,10 +48,10 @@
   // 黑匣子剧场的银幕放 Alice 自己的短片（2026-12-18 她：「像素办公室里他们看电视就是我的视频了」）。
   // The one outside file this page loads: silent 12-second teasers (≤1 MB, 640×266) from her own site's videos/preview/;
   // the full films are one tap away at /videos/. Loaded only when the film turn first comes round, never with reduced
-  // motion, in the MV or on the wallpaper. crossOrigin keeps the canvas clean for the group photo (Pages answers ACAO *);
+  // motion, in the MV or on the wallpaper. crossOrigin keeps the canvas clean for the group photo (GitHub Pages answered ACAO *; the main site on Cloudflare must send Access-Control-Allow-Origin for videos/preview/ too, or the clips error out);
   // any load error just falls back to the old drawn film.
   const TV_CLIPS = ['toudaitang','chenzao','yizhan','dianzhan','huanzhao','chengxin'];
-  const TV_BASE = location.hostname === 'aliceljy.github.io' ? '/videos/preview/' : 'https://aliceljy.github.io/videos/preview/';
+  const TV_BASE = location.hostname === 'aliceljy.xyz' ? '/videos/preview/' : 'https://aliceljy.xyz/videos/preview/';
   let tv = null;
   function tvVideo(on) {
     if (calm.matches || mvMode || wallMode) { if (tv) tv.v.pause(); return null; }

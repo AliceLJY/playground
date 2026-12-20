@@ -1,6 +1,6 @@
 # 小黑煤球盖广州
 
-[English version](README.md) · [在线玩](https://aliceljy.github.io/playground/coal-build/)
+[English version](README.md) · [在线玩](https://play.aliceljy.xyz/coal-build/)
 
 一群小黑煤球顶着青砖，一块块把广州的老房子从地基砌到屋脊。放置建造小游戏，三栋：骑楼 → 陈家祠 → 镇海楼。
 

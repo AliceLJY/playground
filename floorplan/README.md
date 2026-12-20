@@ -2,7 +2,7 @@
 
 Starting from a floor plan found online: read the walls, openings and rooms, compute the areas, extrude a model you can orbit, then add a CAD sheet, two path-traced renders and a winter-solstice sunlight study. Four tabs, best viewed upright on a phone; on a desktop it narrows to a centred column.
 
-**[View online](https://aliceljy.github.io/playground/floorplan/)**
+**[View online](https://play.aliceljy.xyz/floorplan/)**
 
 ## The four tabs
 

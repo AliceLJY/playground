@@ -9,7 +9,7 @@
 - 消掉一对时两个小人挥手或跳一下；过关大家在办公室里出来合影。
 - 手机竖屏单手玩，一关一到三分钟，没有声音也不缺信息。
 
-在线玩：<https://aliceljy.github.io/playground/pixel-match/>
+在线玩：<https://play.aliceljy.xyz/pixel-match/>
 
 ## 小人从哪来
 

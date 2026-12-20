@@ -6,7 +6,7 @@ DeepSeek Harness（简称 dsh）是作者在自己的 Mac mini 上跑的一个 a
 
 这一页把两个版本放在一起：一个按钮在原版和返修后之间切换，红点标出每一处两条齿廓线交叉、或一个轮子的顶点落进另一个轮子里的地方。
 
-**[在线看](https://aliceljy.github.io/playground/gear-repair/)**
+**[在线看](https://play.aliceljy.xyz/gear-repair/)**
 
 ## 操作
 

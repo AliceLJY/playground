@@ -2,7 +2,7 @@
 
 雨夜里一块街角的微缩模型，整条街只剩一家老杂货店还亮着灯。先点开场卡上的「点一下开始」，再在外面转着看，双指张开（或滚轮往前）放大，就会被「吸」进模型里，以真人的视高站在街上。进店值一个夜班，收银台上贴着一张《夜班须知》。
 
-**[打开玩](https://aliceljy.github.io/playground/diorama-walk/)** · 不敢玩可以开[安心版](https://aliceljy.github.io/playground/diorama-walk/?calm=1)，不会有吓人的东西。
+**[打开玩](https://play.aliceljy.xyz/diorama-walk/)** · 不敢玩可以开[安心版](https://play.aliceljy.xyz/diorama-walk/?calm=1)，不会有吓人的东西。
 
 有惊吓，建议戴耳机、关灯玩。
 

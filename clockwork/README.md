@@ -2,7 +2,7 @@
 
 A single diagram of a mechanical clock (`source.jpg`) was handed to Gemini 4 Argon with a request to turn it into an interactive 3D page. This folder builds on the code it wrote in one pass (later changes are listed below): a three-stage gear train meshing at the ratios printed on the diagram. The center wheel turns once an hour, the third wheel 8 times, the escape wheel 60 times.
 
-**[View online](https://aliceljy.github.io/playground/clockwork/)**
+**[View online](https://play.aliceljy.xyz/clockwork/)**
 
 ## Controls
 

@@ -2,7 +2,7 @@
 
 The foreign factories of Canton on the north bank of the Pearl River, around 1805: a row of Western-fronted trading houses, the open ground and flagstaffs before them, stone landing steps and a jetty, and a river busy with sampans, chop boats, flower boats and junks. Look from above, walk in at eye level, or follow a tea lighter, a porter, a hong merchant, a hawker, a sedan chair, an official, a monk, a boat family's sampan or a junk. The light can be switched between afternoon, dusk and night; after dark the factories and lanes light up.
 
-[Open it](https://aliceljy.github.io/playground/thirteen-hongs/) · [WebGPU build](https://aliceljy.github.io/playground/thirteen-hongs/webgpu.html) (same scene on a WebGPU renderer; falls back to WebGL2 where WebGPU is missing)
+[Open it](https://play.aliceljy.xyz/thirteen-hongs/) · [WebGPU build](https://play.aliceljy.xyz/thirteen-hongs/webgpu.html) (same scene on a WebGPU renderer; falls back to WebGL2 where WebGPU is missing)
 
 ## What is in it
 

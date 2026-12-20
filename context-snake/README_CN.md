@@ -2,7 +2,7 @@
 
 贪吃蛇，蛇头是小黑煤球，蛇身就是上下文。吃文件、网页、日志会变长，越长拐弯越慢：按了方向，要先走几格才拐。撞到自己叫「上下文污染」，这局结束。
 
-**[在线玩](https://aliceljy.github.io/playground/context-snake/)**
+**[在线玩](https://play.aliceljy.xyz/context-snake/)**
 
 一局最多两分钟（一次「会话」），手机竖屏优先，横屏和电脑也能玩，静音也看得懂。
 

@@ -2,7 +2,7 @@
 
 从一张网上找来的户型图出发：读出墙、门窗和房间，算出面积，拉成可以转着看的三维模型，再配上 CAD 平面图、两套光追效果图和冬至日照。四个标签页，手机竖着看最合适，电脑上会收成居中的一栏。
 
-**[在线看](https://aliceljy.github.io/playground/floorplan/)**
+**[在线看](https://play.aliceljy.xyz/floorplan/)**
 
 ## 四个标签
 

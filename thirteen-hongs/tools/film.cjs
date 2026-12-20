@@ -24,7 +24,7 @@ const SHOTS = [
   { name: 'faces', dur: 6.5, skip: 6, sub: '近看：脸和衣服是开场时现画的' },
   { name: 'handover', dur: 9, skip: 8.5, sub: '茶箱落艇：一箱箱递上去' },
   { name: 'night', dur: 9.5, tod: [[0.4, 'dusk'], [4.4, 'night']], sub: '天色从黄昏到入夜' },
-  { name: 'lanenight', dur: 9.5, skip: 5, sub: '入夜的靖远街，灯笼亮了', link: [5.4, '浏览器打开就能走进去\naliceljy.github.io/playground'] },
+  { name: 'lanenight', dur: 9.5, skip: 5, sub: '入夜的靖远街，灯笼亮了', link: [5.4, '浏览器打开就能走进去\nplay.aliceljy.xyz'] },
 ];   // 2026-12-11 质感那一轮：白天的巷子换成入夜的巷子放在最后，灯笼的光是这一轮最出效果的画面
 for (const s of SHOTS) { s.dur0 = s.dur; s.dur = Math.round(s.dur / PACE * FPS) / FPS; if (s.tod) s.tod = s.tod.map(([at, k]) => [at / PACE, k]); if (s.link) s.link = [s.link[0] / PACE, s.link[1]]; }
 function installFilm() {   // 在页面里执行一次

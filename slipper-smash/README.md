@@ -2,7 +2,7 @@
 
 A rainy night in an old Guangzhou alley, and the cockroaches keep leaping up. Hold and swipe across them to flatten each one with a flip-flop; chained hits multiply the score. Missing an ordinary bug breaks the combo and records a miss, but costs no tea and does not prevent the boss from appearing. Leave the milk tea cups with the red ring alone, because the round ends once three are spilled. Last 45 seconds and the muscle-bound boss walks in: wear it down within 25 seconds and you get a photo together.
 
-**[Play online](https://aliceljy.github.io/playground/slipper-smash/)**
+**[Play online](https://play.aliceljy.xyz/slipper-smash/)**
 
 A round takes about a minute. It plays on phones in either orientation and on desktop.
 

@@ -70,11 +70,11 @@ test('history cache avoids reparsing unchanged files; mtime change invalidates i
 });
 test('history guest rounds every at, Pages-only CORS, shared limiter and raw/encoded traversal 404',async t=>{
  const x=await setup(t),dir=x.opts.config.historyDir;await fs.mkdir(dir);await fs.writeFile(path.join(dir,'2026-11-02.json'),JSON.stringify(archive('2026-11-02')));
- for(const origin of ['https://aliceljy.github.io','https://example.com']){
-  const r=await fetch(x.base+'/guest/api/history/2026-11-02',{headers:{origin}});assert.equal(r.status,200);assert.equal(r.headers.get('access-control-allow-origin'),origin.includes('aliceljy')?origin:null);const data=await r.json();for(const e of [...data.events,...data.timeline])assert.equal(Date.parse(e.at)%M,0);
+ for(const origin of ['https://play.aliceljy.xyz','https://aliceljy.github.io','https://aliceljy.xyz','https://example.com']){
+  const r=await fetch(x.base+'/guest/api/history/2026-11-02',{headers:{origin}});assert.equal(r.status,200);assert.equal(r.headers.get('access-control-allow-origin'),['https://play.aliceljy.xyz','https://aliceljy.github.io'].includes(origin)?origin:null);const data=await r.json();for(const e of [...data.events,...data.timeline])assert.equal(Date.parse(e.at)%M,0);
  }
  for(const p of ['/api/history/../state','/api/history/%2e%2e/state','/guest/api/history/%2e%2e/%2e%2e/api/state','/api/history/2026-11-02/../2026-11-02']){
   const result=await new Promise((resolve,reject)=>{http.get({hostname:'127.0.0.1',port:new URL(x.base).port,path:p},res=>{let data='';res.on('data',c=>data+=c);res.on('end',()=>resolve({status:res.statusCode,data}));}).on('error',reject);});assert.equal(result.status,404,p);assert.equal(result.data,'{"error":"Not found"}');
  }
- let last;for(let i=0;i<121;i++)last=await fetch(x.base+'/guest/api/history',{headers:{origin:'https://aliceljy.github.io'}});assert.equal(last.status,429);assert.equal(last.headers.get('access-control-allow-origin'),'https://aliceljy.github.io');
+ let last;for(let i=0;i<121;i++)last=await fetch(x.base+'/guest/api/history',{headers:{origin:'https://play.aliceljy.xyz'}});assert.equal(last.status,429);assert.equal(last.headers.get('access-control-allow-origin'),'https://play.aliceljy.xyz');
 });

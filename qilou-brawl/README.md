@@ -2,7 +2,7 @@
 
 Dusk on an old Xiguan arcade street in Guangzhou. The neighbours have set up a lion-dance ring at the far end, and you are Ah Long, a Cantonese-opera martial hero, fighting your way there: past the dim-sum grannies, past the landlord's belly charge, and finally into the ring against the lion-dance head.
 
-**Play online: https://aliceljy.github.io/playground/qilou-brawl/**
+**Play online: https://play.aliceljy.xyz/qilou-brawl/**
 
 ## Controls
 

@@ -1,6 +1,6 @@
 // 真实浏览器检查：正常入口进、键鼠与触屏各走一段、固定机位逐个进、整局自动打通。
 // 用法：NODE_PATH="$(npm root -g)" node tools/browser-check.cjs <页面地址> <输出目录>
-//   本地打包产物 http://127.0.0.1:8947/dist/index.html ，线上 https://aliceljy.github.io/playground/qilou-rain/
+//   本地打包产物 http://127.0.0.1:8947/dist/index.html ，线上 https://play.aliceljy.xyz/qilou-rain/
 const { chromium } = require('playwright');
 const fs = require('fs'), path = require('path');
 const results = []; let fail = 0;

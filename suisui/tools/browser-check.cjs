@@ -1,7 +1,7 @@
 // Browser acceptance for 碎碎平安 (SPEC 6.5–6.9), run by hand (not part of CI). Needs Playwright with its Chromium.
 //   python3 -m http.server 8971 --bind 127.0.0.1            (inside suisui/)
 //   NODE_PATH="$(npm root -g)" node tools/browser-check.cjs <output-dir> [page-url] [extra-query]
-// page-url defaults to http://127.0.0.1:8971/index.html; online it is https://aliceljy.github.io/playground/suisui/
+// page-url defaults to http://127.0.0.1:8971/index.html; online it is https://play.aliceljy.xyz/suisui/
 // Writes screenshots and report.json into <output-dir>; exits 1 when any check fails. Read the screenshots afterwards.
 const {chromium}=require('playwright');
 const fs=require('fs'),path=require('path');

@@ -30,7 +30,9 @@ test('only a browser upgrade from an allowed origin on /room/ws gets in',async()
   const {W,srv}=await boot();
   try{
     assert.equal((await client(W,srv.port)).status,101);
+    assert.equal((await client(W,srv.port,{origin:'https://play.aliceljy.xyz'})).status,101);
     assert.equal((await client(W,srv.port,{origin:'https://aliceljy.github.io'})).status,101);
+    assert.equal((await client(W,srv.port,{origin:'https://aliceljy.xyz'})).status,403);
     assert.equal((await client(W,srv.port,{origin:'https://evil.example'})).status,403);
     assert.equal((await client(W,srv.port,{origin:'null'})).status,403);
     assert.equal((await client(W,srv.port,{path:'/room/ws/../x'})).status,404);

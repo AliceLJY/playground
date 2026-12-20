@@ -6,7 +6,7 @@ Step into Gao Jianfu's 1926 landscape. The hanging scroll is inscribed with Lu Y
 
 Turn around: Gao Jianfu never painted that side.
 
-**Live: https://aliceljy.github.io/playground/jianmen-drizzle/**
+**Live: https://play.aliceljy.xyz/jianmen-drizzle/**
 
 ## Controls
 

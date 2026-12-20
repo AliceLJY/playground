@@ -26,15 +26,15 @@ const check=(name,value)=>{report.checks.push({name,passed:!!value});console.log
    if(u.hostname==='mac-mini.tail791fb9.ts.net') {
     if(!guest)return route.abort();
     const target=base+'/guest/'+u.pathname.replace(/^\/office\//,'')+u.search;
-    const r=await fetch(target,{headers:{origin:'https://aliceljy.github.io'}});return route.fulfill({status:r.status,headers:Object.fromEntries(r.headers),body:await r.text()});
+    const r=await fetch(target,{headers:{origin:'https://play.aliceljy.xyz'}});return route.fulfill({status:r.status,headers:Object.fromEntries(r.headers),body:await r.text()});
    }
-   if(guest && u.hostname==='aliceljy.github.io') {
+   if(guest && u.hostname==='play.aliceljy.xyz') {
     const f=u.pathname.split('/').at(-1)||'index.html';if(!['index.html','office.js','office-core.js','style.css','demo-script.json'].includes(f))return route.fulfill({status:404,body:''});
     return route.fulfill({contentType:f.endsWith('.js')?'text/javascript':f.endsWith('.json')?'application/json':f.endsWith('.css')?'text/css':'text/html',body:await fs.readFile(path.join(root,f))});
    }
    return route.abort();
   });
-  await p.clock.install({time:T});await p.goto((guest?'https://aliceljy.github.io/playground/ai-office/':base+'/')+query);await p.waitForFunction(()=>window.__PLAYTEST__?.ready,{},{polling:50});await p.evaluate(()=>window.__PLAYTEST__.step(0));return p;
+  await p.clock.install({time:T});await p.goto((guest?'https://play.aliceljy.xyz/ai-office/':base+'/')+query);await p.waitForFunction(()=>window.__PLAYTEST__?.ready,{},{polling:50});await p.evaluate(()=>window.__PLAYTEST__.step(0));return p;
  }
  async function shot(p,name){const s=await p.evaluate(()=>window.__PLAYTEST__.snapshot());report.frames.push({name,state:s});await p.screenshot({path:path.join(out,name+'.png')});return s;}
  async function open(p,day='2026-11-02'){await p.waitForFunction(()=>!document.querySelector('#history-tab').hidden,{},{polling:50});await p.locator('#history-tab').click();await p.locator(`[data-day="${day}"]`).click();await p.waitForFunction(()=>!!window.__PLAYTEST__.snapshot().replay,{},{polling:50});}

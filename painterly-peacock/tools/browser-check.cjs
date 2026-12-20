@@ -1,7 +1,7 @@
 // node tools/browser-check.cjs [base-page-url]
 // Real-browser check with Playwright and installed Chrome (GPU). Runs one browser, sequentially.
 // Without a URL it serves this folder and checks both the source entry (/dev.html) and dist/index.html.
-// Online: node tools/browser-check.cjs https://aliceljy.github.io/playground/painterly-peacock/
+// Online: node tools/browser-check.cjs https://play.aliceljy.xyz/painterly-peacock/
 // Writes 10 fixed-scene screenshots (5 scenes × desktop 1440×900 and phone 390×664) to shots/, plus report.json.
 // Written in a session that could not download a browser, so it has NOT been run yet: expect to adjust
 // thresholds (the pixel ones especially) on the first real run.

@@ -2,7 +2,7 @@
 
 A browser racing game made through human–AI collaboration. A furry orange tabby rides a bicycle against five other cats on an original Guangzhou-inspired circuit: Xiguan arcades, a shaded avenue and the Pearl River bridge.
 
-[Play online](https://aliceljy.github.io/playground/xiaoju-racing/) · [中文说明](README_CN.md)
+[Play online](https://play.aliceljy.xyz/xiaoju-racing/) · [中文说明](README_CN.md)
 
 ## Play
 

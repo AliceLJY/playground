@@ -1,7 +1,7 @@
 // Browser acceptance for 小黑煤球盖广州, run by hand (not part of CI). Needs a Playwright install; uses its bundled Chromium.
 //   python3 -m http.server 8971 --bind 127.0.0.1            (inside coal-build/)
 //   NODE_PATH="$(npm root -g)" node tools/browser-check.cjs <output-dir> [page-url]
-// page-url defaults to http://127.0.0.1:8971/index.html; online it is https://aliceljy.github.io/playground/coal-build/
+// page-url defaults to http://127.0.0.1:8971/index.html; online it is https://play.aliceljy.xyz/coal-build/
 // Writes screenshots and report.json into <output-dir>; exits 1 when any check fails. Read the screenshots afterwards.
 const {chromium}=require('playwright');
 const fs=require('fs'),path=require('path');

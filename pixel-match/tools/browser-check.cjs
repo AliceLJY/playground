@@ -2,7 +2,7 @@
 //
 //   NODE_PATH="$(npm root -g)" node tools/browser-check.cjs <页面地址> <输出目录>
 //   本地：python3 -m http.server 8765（在仓根）后用 http://127.0.0.1:8765/pixel-match/
-//   线上：https://aliceljy.github.io/playground/pixel-match/
+//   线上：https://play.aliceljy.xyz/pixel-match/
 // 请求路径按页面所在目录换算（basePath），本地和线上同一套判据。任何一条不过退出码 1。
 const { chromium } = require('playwright');
 const fs = require('fs');

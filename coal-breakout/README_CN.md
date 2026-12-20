@@ -2,7 +2,7 @@
 
 小黑煤球带着环绕的人工智能小助手，闯过三种日常灾难。单指拖动走位，小助手自动开火；捡经验、选工作流卡，撑过倒计时，再打掉首领，解锁下一关。每关约两分钟出头，所有危险静音也看得懂。
 
-**[在线玩](https://aliceljy.github.io/playground/coal-breakout/)** · [英文说明](README.md)
+**[在线玩](https://play.aliceljy.xyz/coal-breakout/)** · [英文说明](README.md)
 
 ## 怎么玩
 

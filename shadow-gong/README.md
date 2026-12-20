@@ -2,7 +2,7 @@
 
 After the show, a shadow puppet with a small bronze gong guards the oil lamp behind the screen. Moths, living scissors and a rat king that steals lamp oil take turns on the cloth. When a weapon lights up, press guard once: a perfectly timed press rings the gong, makes the lamp flare and slows time for a moment, and leaves the opponent open. Fill its posture and step in for the finishing blow.
 
-**[Play online](https://aliceljy.github.io/playground/shadow-gong/)**
+**[Play online](https://play.aliceljy.xyz/shadow-gong/)**
 
 Four scenes per run — moths, scissors, a mixed crowd and the rat king — in three to five minutes. Each break between scenes refills a little lamp oil, and a loss at the rat king can be retried from the rat king.
 

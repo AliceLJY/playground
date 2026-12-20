@@ -2,7 +2,7 @@
 // 浏览器验收：真实点按走一遍三关，逐张截图，检查页面报错、按钮是否完整落在手机可视区内。
 // 用法：NODE_PATH="$(npm root -g)" node tools/browser-check.cjs <页面地址> <截图目录>
 //   本地：先在仓库根目录 python3 -m http.server 8765，再传 http://127.0.0.1:8765/houyi-shot/
-//   线上：https://aliceljy.github.io/playground/houyi-shot/
+//   线上：https://play.aliceljy.xyz/houyi-shot/
 const { chromium } = require('playwright');
 const fs = require('node:fs');
 const path = require('node:path');

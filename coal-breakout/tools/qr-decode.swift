@@ -9,6 +9,6 @@ request.symbologies = [.qr]
 let handler = VNImageRequestHandler(url: URL(fileURLWithPath: path), options: [:])
 try handler.perform([request])
 let payloads = (request.results ?? []).compactMap { $0.payloadStringValue }
-let expected = "https://aliceljy.github.io/playground/coal-breakout/"
+let expected = "https://play.aliceljy.xyz/coal-breakout/"
 print(payloads.joined(separator: "\n"))
 if !payloads.contains(expected) { exit(1) }

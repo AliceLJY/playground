@@ -1,6 +1,6 @@
 # 岭南园林一角
 
-照一张图搭出来的可走场景。[在线打开](https://aliceljy.github.io/playground/lingnan-garden/)
+照一张图搭出来的可走场景。[在线打开](https://play.aliceljy.xyz/lingnan-garden/)
 
 先查了岭南园林和别处园林不一样的地方（[facts.md](facts.md)，逐条写了来源），再照查到的写提示词让 AI 画了一张图，最后把图里看得见的东西一样样列出来，用 Three.js 纯代码搭成三维场景，可以第一人称走进去。那张图只用来对照，没有贴进场景；页面里点「对照原图」能并排看。
 

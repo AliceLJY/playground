@@ -1,6 +1,6 @@
 # 辋川卧游 · 鹿柴
 
-[English](README.md) · [打开](https://aliceljy.github.io/playground/wangchuan/)
+[English](README.md) · [打开](https://play.aliceljy.xyz/wangchuan/)
 
 王维《鹿柴》，四句诗四幅画，一幅一幅往山里走。远望空山；走到林边，听见人语、看不见人；进了深林，夕阳从右边斜照进来；低头，返照落在青苔上，树影慢慢挪。走到头，卷尾的素纸上，诗一行一行显出来。
 

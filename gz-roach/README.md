@@ -2,7 +2,7 @@
 
 A Guangzhou cockroach (the American cockroach, *Periplaneta americana*) scaled up 85 times, running in place on old red floor tiles. You can take it apart.
 
-**[Open it](https://aliceljy.github.io/playground/gz-roach/)**
+**[Open it](https://play.aliceljy.xyz/gz-roach/)**
 
 Drag the speed slider from a walk up to 1.5 m/s. At first the six legs touch down in two alternating tripods; above 1 m/s the front legs lift and it runs on four; faster still the middle legs lift too and it runs on its two hind legs. High-speed four- and two-legged running is based on Full & Tu (1991); the exact 1.0 and 1.25 m/s switch points are choices made for this exhibit. The gait diagram, the force under each foot and the readouts all come from the same speed.
 

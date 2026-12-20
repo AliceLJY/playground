@@ -2,7 +2,7 @@
 
 Three Yingge paper puppets — Puning on the left, Jiazi in the middle, Chaoyang Fenggang on the right — hold a little Teochew stage. A white-robed rod puppet (the evil spirit of the dance drama *Yingge*) climbs up out of the orchestra pit below the stage boards, flinging its white sleeves and lashing out with iron rods. Watch which lane's sleeve swells, and the moment that rod lights up, tap the lane: that puppet swings its drumsticks and the boss bounces, flips over backwards and drops back into the pit a notch. Miss and the puppet is knocked flat, gets up three seconds later, and the boss climbs a notch; if it reaches the stage front it takes the stage. Land hits in a row to fill the drum meter, then tap the big gong for a three-puppet "Big Yingge". Knock it all the way back after three waves, the boards close over the pit, and the puppets paint their faces and pass on the baton.
 
-**[Play online](https://aliceljy.github.io/playground/yingge-pit/)**
+**[Play online](https://play.aliceljy.xyz/yingge-pit/)**
 
 About a minute per round. Made for portrait phones; landscape and desktop work too. Two people can play on one phone: Dad (阿爸) has the left half, Xinyuan (心远) the right, and the middle lane goes to whoever taps first.
 

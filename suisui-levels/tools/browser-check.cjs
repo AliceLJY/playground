@@ -5,7 +5,7 @@
 // Passing proves it runs, not that it looks or feels right: open the screenshots and read them.
 const {chromium}=require('playwright'),fs=require('node:fs');
 const [base,out]=process.argv.slice(2);if(!base||!out)throw Error('URL and output directory required');fs.mkdirSync(out,{recursive:true});
-const dir=new URL('.',new URL(base)).href;   // works for local root and for /playground/suisui-levels/ online
+const dir=new URL('.',new URL(base)).href;   // works for local root and for /suisui-levels/ online
 const VIEWS={p390:[390,664,true],p412:[412,700,true],p360:[360,600,true],land:[700,340,true],desk:[1280,800,false]};
 (async()=>{
   const browser=await chromium.launch({channel:'chrome',headless:true}),errors=[],outside=[],checks=[];

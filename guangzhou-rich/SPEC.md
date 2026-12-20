@@ -32,11 +32,11 @@
 - 同一服务商可以坐多个座位（例如两个 DeepSeek，一个官方、一个中转站），每个座位单独填 key、接口地址（默认官方）、模型名（默认 `deepseek-chat` / `qwen-plus`，可改）。默认模型名没有在本版实测调用过，填错了服务商会报错，按下面的退回处理。
 - 模型只做两件事：在代码给出的合法选项里选一个编号，和说一句不超过 30 字的嘴炮。prompt 约 250 字以内（掷骰时附上前方 12 格里值得一提的格子），`max_tokens` 60；每个模型座位每回合 1–2 次请求。嘴炮里像 key 的长串一律抹成 `***`。
 - 回了非法编号、不是 JSON、超时（8 秒）、HTTP 报错、网络或跨域被拦 → 这一回合用规则机器人的决定，游戏不卡；座位旁标一行人话原因。连续失败 3 次后这一局不再调它，整局退回规则机器人。
-- 自定义地址被浏览器拦（fetch 抛 TypeError）时提示「这个地址不允许网页直接调用」。官方两个地址 2026-11-23 用 curl 预检过 CORS：DeepSeek 回 `access-control-allow-origin: https://aliceljy.github.io`，千问回 `*`；本地 `127.0.0.1` 打开时 DeepSeek 可能被拦，这时同样退回规则机器人。
+- 自定义地址被浏览器拦（fetch 抛 TypeError）时提示「这个地址不允许网页直接调用」。官方两个地址 2026-11-23 用 curl 预检过 CORS：DeepSeek 回 `access-control-allow-origin: https://aliceljy.github.io`，千问回 `*`。2026-12-20 搬到 `play.aliceljy.xyz` 后重新预检：DeepSeek 对 `https://play.aliceljy.xyz`、旧地址、`http://127.0.0.1:8000` 乃至随便一个源都原样回显允许源（带 `access-control-allow-headers: authorization,content-type`），千问仍回 `*`，所以新地址和本地打开都不会被 CORS 拦；万一哪天被拦，同样退回规则机器人。
 
 ## key 安全
 
-- key 默认只放在页面内存里，关页就没了。勾选「在这台设备上记住」才写进 `localStorage`（键 `guangzhou-rich/v1/seats`）。**整个 `aliceljy.github.io` 是同一个源，playground 里所有页面都读得到这份存储**，勾选框旁边写明这一点，另有「清掉记住的 key」按钮。
+- key 默认只放在页面内存里，关页就没了。勾选「在这台设备上记住」才写进 `localStorage`（键 `guangzhou-rich/v1/seats`）。**整个 `play.aliceljy.xyz` 是同一个源，playground 里所有页面都读得到这份存储**，勾选框旁边写明这一点，另有「清掉记住的 key」按钮。
 - 页面上常驻一行：「key 只在你的浏览器里，直连 DeepSeek/千问，本站不经手」。
 - 页面不加载任何第三方脚本、字体、图片、CDN。CSP（`<meta>`）：`default-src 'none'; script-src 'self'; style-src 'self'; img-src 'self' data:; connect-src 'self' https://api.deepseek.com https://dashscope.aliyuncs.com https:; base-uri 'none'; form-action 'none'`。
   - 权衡：为了支持访客自填的中转站地址，`connect-src` 放开了全部 `https:`，两个官方域名写在前面只是标明本意，实际不额外收紧。代价是页面若被注入脚本，可以把 key 发到任意 https 地址；但 `script-src 'self'` 不允许内联和外部脚本，注入面只剩本仓自己的文件。`http:` 不放行，key 不会走明文。

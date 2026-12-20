@@ -2,7 +2,7 @@
 
 把一张机械钟图解（`source.jpg`）交给 Gemini 4 Argon，让它照图做成可交互的 3D 页面。这里以它一次写出的代码为基础（发布后的改动见下文）：三级齿轮按图上标的齿比啮合转动，中心轮每小时一圈，三轮每小时 8 圈，擒纵轮每小时 60 圈。
 
-**[在线看](https://aliceljy.github.io/playground/clockwork/)**
+**[在线看](https://play.aliceljy.xyz/clockwork/)**
 
 ## 操作
 

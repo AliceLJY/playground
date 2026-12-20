@@ -1,6 +1,6 @@
 # Coal Shift
 
-[中文](README_CN.md) · [Play online](https://aliceljy.github.io/playground/coal-shift/)
+[中文](README_CN.md) · [Play online](https://play.aliceljy.xyz/coal-shift/)
 
 Sixty seconds left before clocking off in a pixel office. Move the little coal creature left and right to catch falling coffee, dodge the red bugs, and keep at least one of your three hearts until 18:00.
 

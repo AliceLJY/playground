@@ -8,7 +8,7 @@
     props: [{ hw: 21, hh: 28 }, { hw: 24, hh: 21 }, { hw: 26, hh: 18 }, { hw: 20, hh: 17 }],
     // Candidate prop centres, kept clear of the start point, the boss entrances and the field edge.
     slots: [[84, 128], [276, 128], [76, 262], [284, 262], [86, 392], [274, 392], [180, 452], [180, 164]],
-    url: 'https://aliceljy.github.io/playground/coal-breakout/',
+    url: 'https://play.aliceljy.xyz/coal-breakout/',
     levels: [
       { name: '幻觉怪', subtitle: '眼见，也不一定为实。', duration: 6000, kind: 0, props: 4, boss: '大幻觉', bossHP: 65, mechanism: 1,
         wavePeriod: 480, waveLength: 150, mimicSpeed: 125, clonePeriod: 300, cloneSpeed: 80,

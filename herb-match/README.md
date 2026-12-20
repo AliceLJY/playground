@@ -2,7 +2,7 @@
 
 Chinese herbs pop out of the apothecary shelf one at a time and fall: mint, ginger, coptis, aconite and more. Before each one hits the floor, file it into one of four baskets by its nature in Chinese medicine: cold, cool, warm or hot. Tap a basket, or hold a herb and drag it in; a streak of right answers multiplies the score. File one wrong and its label flips over to say what nature it really has and why. A round lasts 75 seconds and closes on one line: the four natures describe how a herb acts on the body once taken, not how warm the herb itself is.
 
-**[Play online](https://aliceljy.github.io/playground/herb-match/)** (the interface is in Chinese)
+**[Play online](https://play.aliceljy.xyz/herb-match/)** (the interface is in Chinese)
 
 It plays on phones in either orientation and on desktop. This is a small game for learning the four natures, not medical advice.
 

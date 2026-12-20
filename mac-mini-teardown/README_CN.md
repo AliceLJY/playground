@@ -6,7 +6,7 @@ Mac mini（M4，2024）硬盘满了，有人直接拆机换大容量。我不敢
 
 不碰它时页面自己导览 54 秒；点一下就交给你：拖右下角旋钮、按「上一步 / 下一步」或 ← →，自己拆或装回去；25 秒不动交回导览。
 
-线上：https://aliceljy.github.io/playground/mac-mini-teardown/
+线上：https://play.aliceljy.xyz/mac-mini-teardown/
 
 ## 数字从哪来
 
