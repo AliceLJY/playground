@@ -1047,9 +1047,23 @@ jobs:
         run: find _site -type f | sort
 
       - uses: actions/configure-pages@v6
+      - name: Build redirect to the Cloudflare copy
+        # 网站 2026-12-20 起由 Mac mini 发布到 https://play.aliceljy.xyz/ ，这里只留跳转页（旧链接不失效）
+        run: |
+          mkdir -p _redirect
+          cat > _redirect/index.html <<'HTML'
+            <!doctype html>
+            <html lang="zh-CN"><head><meta charset="utf-8">
+            <title>已搬家 · Moved to play.aliceljy.xyz</title>
+            <link rel="canonical" href="https://play.aliceljy.xyz/">
+            <script>location.replace('https://play.aliceljy.xyz'+(location.pathname.replace(/^\/playground(?=\/|$)/i,'')||'/')+location.search+location.hash);</script>
+            <noscript><meta http-equiv="refresh" content="0;url=https://play.aliceljy.xyz/"></noscript>
+            </head><body><p>已搬到 <a href="https://play.aliceljy.xyz/">play.aliceljy.xyz</a> · Moved to <a href="https://play.aliceljy.xyz/">play.aliceljy.xyz</a></p></body></html>
+          HTML
+          cp _redirect/index.html _redirect/404.html
       - uses: actions/upload-pages-artifact@v5
         with:
-          path: _site
+          path: _redirect
       # deploy-pages@v4 caps timeout at 600000 ms (10 min); a larger value is ignored with a warning.
       # GitHub's side sometimes sits in syncing_files past 10 min with an unchanged 35 MB artifact
       # (runs 42241727604, 42245095559 on 11-06; 42741792001 on 11-10). Retry the deploy in the same job:
