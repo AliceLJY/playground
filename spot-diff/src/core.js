@@ -1,0 +1,71 @@
+// 找不同 · 欲言又止：纯规则（浏览器与 Node 共用，无 DOM）。坐标一律是 1920×1080 的图片坐标。
+(function (root) {
+  'use strict';
+  const IMG_W = 1920, IMG_H = 1080;
+  const MIN_HALF = 55;   // 判定区最小半宽（图片像素）：小处不同也给手指留够余量
+  const PAD = 24;        // 判定区在答案框外再放宽多少
+  const HINTS = 3;
+
+  function zone(d) {
+    const [x0, y0, x1, y1] = d.bbox;
+    const cx = (x0 + x1) / 2, cy = (y0 + y1) / 2;
+    // 小处往外放宽给手指留余量；本身就很大的（布帘、整棵梅树）不再放宽，免得整张图都算对
+    const pad = Math.max(x1 - x0, y1 - y0) > 300 ? 0 : PAD;
+    return { cx, cy, hw: Math.max((x1 - x0) / 2 + pad, MIN_HALF), hh: Math.max((y1 - y0) / 2 + pad, MIN_HALF) };
+  }
+  // 圈的位置和大小（视频与网页同一套）
+  function circleOf(d) {
+    const z = zone(d);
+    return { cx: z.cx, cy: z.cy, r: Math.max(z.hw, z.hh) * 1.05 };
+  }
+  // 点在哪一处没找到的不同上；都不在返回 -1。离中心最近的优先。
+  function hitTest(level, x, y, found) {
+    let best = -1, bd = Infinity;
+    level.diffs.forEach((d, i) => {
+      if (found.includes(i)) return;
+      const z = zone(d);
+      if (Math.abs(x - z.cx) <= z.hw && Math.abs(y - z.cy) <= z.hh) {
+        const dd = Math.hypot((x - z.cx) / z.hw, (y - z.cy) / z.hh);
+        if (dd < bd) { bd = dd; best = i; }
+      }
+    });
+    return best;
+  }
+  function newState(levelIndex) {
+    return { level: levelIndex, found: [], misses: 0, hints: HINTS, hinted: [], elapsed: 0, done: false };
+  }
+  // 点一下：返回 {hit:i} / {miss:true} / {already:i}
+  function tap(levels, st, x, y) {
+    if (st.done) return { ignored: true };
+    const L = levels[st.level];
+    const i = hitTest(L, x, y, st.found);
+    if (i >= 0) {
+      st.found.push(i);
+      if (st.found.length === L.diffs.length) st.done = true;
+      return { hit: i, done: st.done };
+    }
+    const j = hitTest(L, x, y, []);
+    if (j >= 0) return { already: j };
+    st.misses += 1;
+    return { miss: true };
+  }
+  // 提示：按顺序挑一个还没找到、也还没提示过的
+  function hint(levels, st) {
+    if (st.hints <= 0 || st.done) return -1;
+    const L = levels[st.level];
+    const i = L.diffs.findIndex((_, k) => !st.found.includes(k) && !st.hinted.includes(k));
+    const pick = i >= 0 ? i : L.diffs.findIndex((_, k) => !st.found.includes(k));
+    if (pick < 0) return -1;
+    st.hints -= 1; st.hinted.push(pick);
+    return pick;
+  }
+  // 结算星级：不用提示、点错不超过 2 次三星；用了提示或错多两星；其余一星
+  function stars(st) {
+    const used = HINTS - st.hints;
+    if (used === 0 && st.misses <= 2) return 3;
+    if (used <= 1 && st.misses <= 6) return 2;
+    return 1;
+  }
+  const api = { IMG_W, IMG_H, HINTS, zone, circleOf, hitTest, newState, tap, hint, stars };
+  if (typeof module === 'object' && module.exports) module.exports = api; else root.SpotCore = api;
+})(typeof globalThis !== 'undefined' ? globalThis : this);

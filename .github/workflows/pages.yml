@@ -175,6 +175,13 @@ jobs:
           for f in src/*.js tools/*.cjs; do node --check "$f"; done
           node --test tests/*.test.cjs
 
+      - name: Check Spot the Difference
+        working-directory: spot-diff
+        run: |
+          # 找不同 · 欲言又止：关卡数据是 MV 工程生成的，测试核答案框、判定区、点中点错与发布入口
+          for f in src/*.js; do node --check "$f"; done
+          node --test tests/*.test.cjs
+
       - name: Check Coal Build
         working-directory: coal-build
         run: |
@@ -577,6 +584,17 @@ jobs:
           V="${GITHUB_SHA::8}"
           sed -i -E "s#\"(src/[a-z]+\.js)\"#\"\1?v=$V\"#g" _site/pixel-match/index.html
           test "$(grep -o "?v=$V" _site/pixel-match/index.html | wc -l)" -eq 5
+
+      - name: Assemble Spot the Difference
+        run: |
+          # 找不同 · 欲言又止：DOM 加 SVG，十二张图和一首歌在 assets/，没有构建步骤，原样发布
+          mkdir -p _site/spot-diff
+          cp spot-diff/index.html _site/spot-diff/index.html
+          cp -R spot-diff/src _site/spot-diff/
+          cp -R spot-diff/assets _site/spot-diff/
+          V="${GITHUB_SHA::8}"
+          sed -i -E "s#\"(src/[a-z]+\.js)\"#\"\1?v=$V\"#g" _site/spot-diff/index.html
+          test "$(grep -o "?v=$V" _site/spot-diff/index.html | wc -l)" -eq 3
 
       - name: Assemble Coal Build
         run: |
