@@ -15,9 +15,12 @@ const fails = []; const ok = (c, m) => { if (!c) fails.push(m); };
     const bb = await btn.boundingBox(); ok(bb && bb.y + bb.height <= vp.height, `${name} 开始按钮掉出屏幕`);
     await p.click('#panel-buttons button.main');   // 放歌开始：顺带验歌词跟着播放走
     await p.waitForFunction(() => document.querySelector('#song').readyState >= 1, null, { polling: 100, timeout: 15000 });
-    await p.evaluate(() => { const a = document.querySelector('#song'); a.currentTime = 40; });
-    await p.waitForFunction(() => document.querySelector('#lyric').classList.contains('on'), null, { polling: 100, timeout: 8000 }).catch(() => {});
-    const ly = await p.textContent('#lyric'); ok(ly === '臨別細細相送', `${name} 40 秒处歌词不对：${ly}`);
+    // 2026-12-21：站点搬到 Cloudflare 后，静态文件不支持分段取（Range 请求回整份 200），歌跳不了进度；本地 http.server 也一样。
+    // 所以不再「跳到 40 秒看歌词」，改成两件：歌真的在往前放；歌词表在 40 秒处给的是那一句。
+    const t0s = await p.evaluate(() => document.querySelector('#song').currentTime); await p.waitForTimeout(1500);
+    const t1s = await p.evaluate(() => { const a = document.querySelector('#song'); return a.paused ? -1 : a.currentTime; });
+    ok(t1s > t0s, `${name} 点了放歌开始，歌没在放：${t0s} → ${t1s}`);
+    const ly = await p.evaluate(() => window.__PLAYTEST__.lyricAt(40)); ok(ly === '臨別細細相送', `${name} 40 秒处歌词不对：${ly}`);
     await p.screenshot({ path: path.join(out, `${name}-lyric.png`) });
     await p.evaluate(() => document.querySelector('#song').pause());
     const NL = await p.evaluate(() => window.SPOT_LEVELS.length);
