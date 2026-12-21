@@ -79,3 +79,28 @@ test('07 高手档：连错三次停 3 秒、停的时候点不算；超时拿�
   const s = C.newState(li, LEVELS); s.elapsed = s.limit + 1; assert.ok(C.stars(s) < 3, '超时还给三星');
   const e = C.newState(0, LEVELS); for (let k = 0; k < 5; k++) C.tap(LEVELS, e, ...miss.map((v) => v), 100 * k); assert.equal(e.lockUntil, 0, '入门档不该停');
 });
+
+test('08 同一关任意两处的判定区不大面积重叠（重叠处不超过较小那块的一半），免得一处改动点两下算两处', () => {
+  // 下面两对看过裁图：是一大块改动里套着另一件看得见的东西（布帘后面的灯笼、裙子上的玉佩），不是同一处改动算两回
+  const SEEN = new Set(['L2|窗口飘进一块白布帘|窗外灯笼不见了', 'L4|裙子换了颜色|玉佩不见了']);
+  for (const L of LEVELS) for (let i = 0; i < L.diffs.length; i++) for (let j = i + 1; j < L.diffs.length; j++) {
+    const a = C.zone(L.diffs[i]), b = C.zone(L.diffs[j]);
+    const w = Math.min(a.cx + a.hw, b.cx + b.hw) - Math.max(a.cx - a.hw, b.cx - b.hw), h = Math.min(a.cy + a.hh, b.cy + b.hh) - Math.max(a.cy - a.hh, b.cy - b.hh);
+    if (w <= 0 || h <= 0) continue;
+    if (SEEN.has(`${L.id}|${L.diffs[i].what}|${L.diffs[j].what}`)) continue;
+    const small = Math.min(a.hw * a.hh, b.hw * b.hh) * 4;
+    assert.ok(w * h <= small * 0.5, `${L.id}「${L.diffs[i].what}」和「${L.diffs[j].what}」判定区重叠 ${(w * h / small * 100).toFixed(0)}%`);
+  }
+});
+
+test('09 提示不照表头顺序给：高手六关第一次提示圈的不全是同一种东西', () => {
+  const first = LEVELS.map((L, li) => (L.tier === '高手' ? L.diffs[C.hint(LEVELS, C.newState(li, LEVELS))].what : null)).filter(Boolean);
+  assert.ok(new Set(first).size >= 4, `高手六关第一次提示：${first.join('、')}`);
+});
+
+test('10 三星差在哪说得出来：用了提示、点错超过 2 次、超时各有一句', () => {
+  const li = LEVELS.findIndex((L) => L.tier === '高手');
+  const a = C.newState(li, LEVELS); assert.deepEqual(C.starsWhy(a), []);
+  a.hints -= 1; a.misses = 3; a.elapsed = a.limit + 1;
+  const why = C.starsWhy(a).join('｜'); assert.match(why, /提示/); assert.match(why, /点错/); assert.match(why, /秒/);
+});

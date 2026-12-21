@@ -57,13 +57,14 @@
     if (lv && st.streak >= LOCK_AFTER) { st.streak = 0; st.lockUntil = now + LOCK_MS; return { miss: true, lock: LOCK_MS }; }
     return { miss: true };
   }
-  // 提示：按顺序挑一个还没找到、也还没提示过的
+  // 提示：挑一个还没找到、也还没提示过的。不照表头顺序（表头常是同一种东西，比如灯笼穗子），每关从不同的位置起跳着挑
+  function hintOrder(n, level) { return Array.from({ length: n }, (_, k) => k).sort((a, b) => ((a * 5 + level * 2 + 1) % n) - ((b * 5 + level * 2 + 1) % n) || a - b); }
   function hint(levels, st) {
     if (st.hints <= 0 || st.done) return -1;
-    const L = levels[st.level];
-    const i = L.diffs.findIndex((_, k) => !st.found.includes(k) && !st.hinted.includes(k));
-    const pick = i >= 0 ? i : L.diffs.findIndex((_, k) => !st.found.includes(k));
-    if (pick < 0) return -1;
+    const L = levels[st.level], order = hintOrder(L.diffs.length, st.level);
+    const i = order.find((k) => !st.found.includes(k) && !st.hinted.includes(k));
+    const pick = i !== undefined ? i : order.find((k) => !st.found.includes(k));
+    if (pick === undefined) return -1;
     st.hints -= 1; st.hinted.push(pick);
     return pick;
   }
@@ -75,6 +76,14 @@
     if (used <= 1 && st.misses <= 6) return 2;
     return 1;
   }
-  const api = { IMG_W, IMG_H, HINTS, TIER, LOCK_AFTER, LOCK_MS, tierOf, zone, circleOf, hitTest, newState, tap, hint, stars };
+  // 没拿到三星差在哪（给结算页说人话用）；三星时是空的
+  function starsWhy(st) {
+    const why = [], used = (st.hints0 ?? HINTS) - st.hints;
+    if (used > 0) why.push(`用了 ${used} 次提示`);
+    if (st.misses > 2) why.push(`点错 ${st.misses} 次（三星最多 2 次）`);
+    if (st.limit && st.elapsed > st.limit) why.push(`超过 ${st.limit} 秒`);
+    return why;
+  }
+  const api = { IMG_W, IMG_H, HINTS, TIER, LOCK_AFTER, LOCK_MS, tierOf, zone, circleOf, hitTest, newState, tap, hint, stars, starsWhy };
   if (typeof module === 'object' && module.exports) module.exports = api; else root.SpotCore = api;
 })(typeof globalThis !== 'undefined' ? globalThis : this);

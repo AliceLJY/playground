@@ -45,6 +45,29 @@ const fails = []; const ok = (c, m) => { if (!c) fails.push(m); };
       if (li === NL - 1) await p.screenshot({ path: path.join(out, `${name}-last-done.png`) });
       await p.click('#panel-buttons button:last-child');
     }
+    // 2026-12-21 陌生人试玩后补的几条
+    await p.evaluate(() => { localStorage.clear(); }); await p.goto(url + '?view=done&level=3'); await p.waitForSelector('#panel:not([hidden])', { timeout: 4000 });
+    ok(await p.evaluate(() => localStorage.getItem('spot-diff-done-v1')) === null, `${name} 固定机位 ?view=done 往浏览器里记了通关`);
+    await p.goto(url); await p.waitForFunction(() => window.__PLAYTEST__ && window.__PLAYTEST__.ready, null, { polling: 100 });
+    ok(/三星：不用提示、点错不超过 2 次/.test(await p.textContent('#panel-text')), `${name} 开始页没写三星条件`);
+    await p.click('#panel-buttons button:last-child');   // 静音开始
+    ok(!(await p.evaluate(() => document.querySelector('#lyric').classList.contains('on'))), `${name} 静音开始还冒歌词`);
+    await p.evaluate(() => window.__PLAYTEST__.start(12));   // 高手第一关
+    ok(/连错 3 次停 3 秒/.test(await p.textContent('#banner')), `${name} 高手档开局没说连错会停`);
+    await p.evaluate(() => { const L = window.SPOT_LEVELS[12]; for (const k of [0, 1]) { const c = window.SpotCore.circleOf(L.diffs[k]); window.__PLAYTEST__.tapImage(c.cx, c.cy, 1); } });
+    const t0 = await p.textContent('#time'); await p.click('#menu-btn'); await p.waitForTimeout(2300);
+    ok(/重开这关/.test(await p.textContent('#panel-buttons')), `${name} 选关面板没有「重开这关」`);
+    await p.click('#level-row button.cur');   // 在选关面板里点当前这关：应当接着玩，不清进度
+    const s2 = await p.evaluate(() => window.__PLAYTEST__.snapshot()); ok(s2.level === 12 && s2.found.length === 2, `${name} 选关面板点当前关把进度清了：${JSON.stringify(s2)}`);
+    await p.waitForTimeout(300); const t1 = await p.textContent('#time');
+    const sec = (t) => { const m = /(\d+):(\d+)/.exec(t); return +m[1] * 60 + +m[2]; };
+    ok(Math.abs(sec(t0) - sec(t1)) <= 1, `${name} 开着选关面板时计时还在走：${t0} → ${t1}`);
+    await p.click('#hint-btn'); await p.waitForTimeout(100);
+    const hr = await p.$eval('circle.hint', (e) => +e.getAttribute('r')); ok(hr <= 170, `${name} 提示圈半径 ${hr} 太大`);
+    await p.evaluate(() => window.__PLAYTEST__.start(1)); await p.click('#hint-btn'); await p.waitForTimeout(100);
+    const hr2 = await p.$$eval('circle.hint', (es) => Math.max(...es.map((e) => +e.getAttribute('r')))); ok(hr2 <= 170, `${name} 第 2 关提示圈半径 ${hr2} 太大`);
+    await p.screenshot({ path: path.join(out, `${name}-L2-hint-capped.png`) });
+    await p.waitForTimeout(6300); ok(await p.$eval('#banner', (e) => e.hidden), `${name} 开局横幅 6 秒后还盖着`);
     ok(errs.length === 0, `${name} 页面报错：${errs.join(' | ')}`);
     await p.close();
   }

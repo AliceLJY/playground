@@ -9,6 +9,9 @@ Listen to the song and hunt for slips. Two pictures, one above the other (side b
   - Intermediate (7–12): seven smaller differences, two hints.
   - Expert (13–18): nine differences, one hint; three stars only if you finish within 150 seconds; three wrong taps in a row pause you for three seconds.
 - A wrong tap only shows a red cross and is counted; you cannot lose.
+- Three stars need no hints and at most two wrong taps (plus the 150-second limit on Expert); the result card says what was missing when you fall short.
+- Hints start from a different spot on each level, so they do not keep circling the same kind of object, and the hint circle has a maximum size.
+- The timer stops while the level menu is open. Tapping the current level there resumes it; use "重开这关" to start it over.
 - The music is Alice's own Cantonese recording of her song "Yuyan Youzhi" (it starts only when you press the start-with-music button; you can play muted).
 
 Play: <https://play.aliceljy.xyz/spot-diff/>
