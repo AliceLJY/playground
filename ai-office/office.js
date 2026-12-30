@@ -204,11 +204,14 @@
     // Production: Grok and Muse share the film room; a little camera on a tripod in the corner.
     zone(g, 198, 162, 146, 88, '#8a63a8'); plaque(g, '制片室', 247, 164, 36, '#7a5896');
     r(g, '#4a4552', 334, 222, 2, 22); r(g, '#4a4552', 330, 242, 10, 2); r(g, '#2f3a3c', 329, 214, 12, 9); r(g, '#90b8a3', 331, 216, 4, 4); r(g, '#d96952', 338, 215, 2, 2);
-    // Companion: etwin-cc's stool beside the boss desk, a pink rug and a heart cushion.
-    const [cx, cy] = C.desks[7], hx = cx, hy = cy + 27;
-    r(g, '#e58f9a30', hx - 16, hy - 20, 30, 26); r(g, '#e58f9a90', hx - 16, hy + 5, 30, 1);
-    r(g, '#8c6447', hx - 7, hy - 3, 14, 4); r(g, '#e58f9a', hx - 7, hy - 5, 14, 3); r(g, '#8c6447', hx - 6, hy + 1, 2, 4); r(g, '#8c6447', hx + 4, hy + 1, 2, 4);
-    plaque(g, '陪伴', hx - 12, hy + 7, 24, '#c9727e');
+    // Companion: a stool beside the boss desk, a pink rug and a heart cushion — drawn only while someone holds desk 7.
+    // etwin-cc sat here until 2026-12-30 (the chat moved to Duet); seat a colleague on desk 7 and the corner comes back.
+    if (sim?.actors.some(a => a.i === 7)) {
+      const [cx, cy] = C.desks[7], hx = cx, hy = cy + 27;
+      r(g, '#e58f9a30', hx - 16, hy - 20, 30, 26); r(g, '#e58f9a90', hx - 16, hy + 5, 30, 1);
+      r(g, '#8c6447', hx - 7, hy - 3, 14, 4); r(g, '#e58f9a', hx - 7, hy - 5, 14, 3); r(g, '#8c6447', hx - 6, hy + 1, 2, 4); r(g, '#8c6447', hx + 4, hy + 1, 2, 4);
+      plaque(g, '陪伴', hx - 12, hy + 7, 24, '#c9727e');
+    }
   }
 
   function gameFurniture(g) {

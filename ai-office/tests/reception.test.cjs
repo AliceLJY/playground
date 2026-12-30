@@ -41,6 +41,15 @@ test('all off: etwin-cc and Cobbler, awake on the night shift, receive at the te
  s.step(15000);for(const id of s.reception.hosts)assert.ok(C.distance(s.actors.find(a=>a.id===id),s.layout.pantry)<30);assert.match(s.receptionSpeech().text,/热茶/);
  finish(s);assert.deepEqual(s.actors.filter(a=>!duty(a)).map(a=>[a.x,a.y]),before);
 });
+// 12-30 Alice took etwin-cc off the real roster (the chat moved to Duet): with desk 7 empty, Cobbler keeps the night shift alone.
+test('all off with nobody on desk 7: Cobbler alone receives at the teahouse; nobody else gets up',()=>{
+ const nine=roster.filter(a=>a.desk!==7);assert.equal(nine.length,roster.length-1);
+ const s=C.create(nine,7,'portrait');for(const a of s.actors)s.setStatus(a.id,'off',at);s.step(60000);
+ const before=s.actors.filter(a=>!s.isCourier(a)).map(a=>[a.x,a.y]);s.meet('chat',at);s.step(500);
+ assert.equal(s.reception.mode,'tea');assert.deepEqual(s.reception.hosts,s.actors.filter(a=>s.isCourier(a)).map(a=>a.id));assert.equal(s.reception.hosts.length,1);assert.match(s.receptionSpeech().text,/值夜班/);
+ s.step(15000);assert.ok(C.distance(s.actors.find(a=>a.id===s.reception.hosts[0]),s.layout.pantry)<30);assert.match(s.receptionSpeech().text,/热茶/);
+ finish(s);assert.deepEqual(s.actors.filter(a=>!s.isCourier(a)).map(a=>[a.x,a.y]),before);
+});
 test('all off and the night shift away: the boss receives at the door, visible entry then exit after 10s, sleepers stay asleep',()=>{
  for(const guard of [false,true]) {const s=create('portrait',Object.fromEntries(roster.map(a=>[a.id,'off'])));for(const a of s.actors)if(a.i===7||s.isCourier(a))s.setStatus(a.id,'away',at);s.night=guard;if(guard)s.setScene({...C.emptyScene(),guard:{phase:'patrol',at,ok:null}});
  s.step(60000);const before=s.actors.map(a=>[a.x,a.y]);s.meet('chat',at);s.step(1000);assert.equal(s.reception.mode,'closed');assert.match(s.receptionSpeech().text,/我来招呼你/);assert.equal(s.receptionSpeech().id,'boss');assert.ok(C.distance(s.reception.visitor,s.layout.door)>1);
