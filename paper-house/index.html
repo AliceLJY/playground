@@ -1,0 +1,155 @@
+<!DOCTYPE html>
+<html lang="zh-CN" data-phase="day">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0, viewport-fit=cover">
+  <title>日光纸雕小楼</title>
+  <link rel="icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 64 64'%3E%3Crect width='64' height='64' rx='16' fill='%23d8eef7'/%3E%3Crect x='14' y='16' width='36' height='36' rx='4' fill='%23faf6ee' stroke='%23e0d6c6' stroke-width='2'/%3E%3Crect x='20' y='22' width='10' height='10' rx='2' fill='%2388c7b2'/%3E%3Crect x='34' y='22' width='10' height='10' rx='2' fill='%23f2c464'/%3E%3Cpath d='M22 52V40a10 10 0 0 1 20 0v12' fill='%23e89c8a'/%3E%3C/svg%3E">
+  <link rel="stylesheet" href="styles.css">
+</head>
+<body>
+  <div class="app-shell" id="appShell">
+    <!-- 顶部纸签栏（手机竖屏精简一行，桌面端移入侧栏） -->
+    <header class="top-bar" aria-label="小楼状态栏">
+      <div class="brand-group">
+        <h1 class="brand-title">日光纸雕小楼</h1>
+        <span class="paper-pill phase-pill" id="phasePill" aria-live="polite">早安 · 09:00</span>
+        <span class="paper-pill connecting-pill" id="connectingPill" hidden>连接中…</span>
+        <span class="paper-pill demo-pill" id="demoPill" hidden>演示</span>
+      </div>
+      <div class="meta-group">
+        <span class="paper-pill visitor-pill" id="visitorPill" title="正在看小楼的人">在看 0</span>
+        <button type="button" class="paper-icon-btn" id="ktvToggleBtn" aria-label="二楼唱K点歌" aria-expanded="false" aria-controls="ktvDrawer">
+          <span class="icon-note" aria-hidden="true">♪</span>
+          <span class="btn-label" id="ktvBtnLabel">唱K</span>
+        </button>
+      </div>
+    </header>
+
+    <!-- 主舞台：四层纸雕小楼 -->
+    <main class="stage-wrap" id="stageWrap">
+      <div class="diorama-frame" id="dioramaFrame">
+        <canvas id="houseCanvas" width="756" height="1344" aria-label="四层日光纸雕小楼：四楼泳池与菜地、三楼办公与开会、二楼唱K客厅与吊床、一楼骑楼早茶"></canvas>
+
+        <!-- 屏幕阅读器与键盘无障碍操作层（透明覆盖，不影响视觉） -->
+        <div class="a11y-layer" id="a11yLayer" role="region" aria-label="楼里的小伙伴和互动入口"></div>
+
+        <!-- 轻提示浮条（只在需要时出现，例如送出点心、麦克风状态或播放提示） -->
+        <div class="toast-banner" id="toastBanner" role="status" aria-live="polite" hidden></div>
+      </div>
+    </main>
+
+    <!-- 桌面端右侧纸卡面板 / 手机端底部精简名册条 -->
+    <aside class="side-panel" aria-label="小楼花名册与点歌台">
+      <!-- 桌面端抬头 -->
+      <section class="paper-card desk-header-card">
+        <div class="desk-title-row">
+          <h2 class="desk-title">日光纸雕小楼</h2>
+          <span class="paper-pill connecting-pill" id="deskConnectingPill" hidden>连接中…</span>
+          <span class="paper-pill demo-pill" id="deskDemoPill" hidden>演示</span>
+        </div>
+        <p class="desk-sub" id="deskSubText">广州四层小洋楼 · 正在过日子</p>
+        <div class="desk-meta-row">
+          <span class="paper-pill phase-pill" id="deskPhasePill">早安 · 09:00</span>
+          <span class="paper-pill visitor-pill" id="deskVisitorPill">在看 0</span>
+          <span class="paper-pill treat-pill" id="deskTreatPill">已送点心 0 笼</span>
+        </div>
+      </section>
+
+      <!-- 住户花名册（手机端横向可滑，桌面端网格） -->
+      <section class="paper-card roster-card" aria-label="小楼住户">
+        <div class="card-head">
+          <h3 class="card-title">楼里的人</h3>
+          <span class="card-hint" id="rosterSummary">读取中…</span>
+        </div>
+        <div class="roster-scroller" id="rosterList" role="list"></div>
+        <div class="away-strip" id="awayStrip" hidden>
+          <span class="away-title">外出 / 休假</span>
+          <div class="away-list" id="awayList"></div>
+        </div>
+      </section>
+
+      <!-- 蒸笼小玩意状态卡（桌面可见，手机端在画面内直接玩+右下小按钮） -->
+      <section class="paper-card steamer-card" aria-label="送早茶小玩意">
+        <div class="card-head">
+          <h3 class="card-title">一楼早茶蒸笼</h3>
+          <span class="treat-count-badge" id="treatCountBadge">0 笼</span>
+        </div>
+        <p class="steamer-desc" id="steamerDesc">按住一楼左桌冒热气的蒸笼往上拖，就能把热乎点心送到楼上小伙伴或小猫手边。</p>
+        <div class="steamer-actions">
+          <button type="button" class="paper-btn" id="micToggleBtn" aria-pressed="false">
+            <span aria-hidden="true">〰</span>
+            <span id="micBtnLabel">试试吹气送蒸笼</span>
+          </button>
+          <button type="button" class="paper-btn ghost" id="sfxToggleBtn" aria-pressed="true" aria-label="切换音效">
+            <span id="sfxBtnLabel">音效：开</span>
+          </button>
+        </div>
+      </section>
+
+      <!-- 桌面端直接可见的二楼唱K点歌单 -->
+      <section class="paper-card desk-ktv-card" aria-label="二楼唱K点歌">
+        <div class="card-head">
+          <h3 class="card-title">二楼唱K · 小试AI 歌单</h3>
+          <span class="ktv-now-tag" id="deskKtvStatus">点歌才加载</span>
+        </div>
+        <div class="song-list" id="deskSongList"></div>
+      </section>
+    </aside>
+
+    <!-- 手机端底部精简控制条（不遮挡小楼，一屏完整显示） -->
+    <nav class="mobile-dock" aria-label="楼里快捷栏">
+      <div class="mobile-roster-strip" id="mobileRosterStrip" role="list" aria-label="点名字查看谁在干嘛"></div>
+      <div class="mobile-mini-tools">
+        <button type="button" class="mini-pill-btn" id="mobileMicBtn" aria-pressed="false" title="吹气送蒸笼">
+          <span aria-hidden="true">〰</span>
+          <span id="mobileMicLabel">吹气</span>
+        </button>
+        <span class="mini-treat-pill" id="mobileTreatPill" aria-label="已送出点心笼数">🥟 0</span>
+      </div>
+    </nav>
+
+    <!-- 人物 / 小猫详情浮卡 -->
+    <div class="sheet-backdrop" id="detailBackdrop" hidden></div>
+    <section class="detail-sheet" id="detailSheet" role="dialog" aria-modal="false" aria-labelledby="detailName" hidden>
+      <div class="detail-head">
+        <div class="detail-avatar" id="detailAvatar" aria-hidden="true"></div>
+        <div class="detail-titles">
+          <h3 class="detail-name" id="detailName"></h3>
+          <p class="detail-role" id="detailRole"></p>
+        </div>
+        <button type="button" class="close-btn" id="detailCloseBtn" aria-label="关闭详情">×</button>
+      </div>
+      <div class="detail-body">
+        <div class="detail-status-row">
+          <span class="status-dot" id="detailStatusDot"></span>
+          <span class="detail-status-text" id="detailStatusText"></span>
+        </div>
+        <p class="detail-activity" id="detailActivity"></p>
+        <p class="detail-meta" id="detailMeta" hidden></p>
+      </div>
+      <div class="detail-actions" id="detailActions"></div>
+    </section>
+
+    <!-- 手机端唱K抽屉 -->
+    <div class="sheet-backdrop" id="ktvBackdrop" hidden></div>
+    <section class="ktv-drawer" id="ktvDrawer" role="dialog" aria-modal="false" aria-label="二楼唱K点歌" hidden>
+      <div class="detail-head">
+        <div class="detail-titles">
+          <h3 class="detail-name">二楼唱K · 点一首歌</h3>
+          <p class="detail-role" id="mobileKtvStatus">点歌才加载，再点停下</p>
+        </div>
+        <button type="button" class="close-btn" id="ktvCloseBtn" aria-label="关闭点歌单">×</button>
+      </div>
+      <div class="song-list" id="mobileSongList"></div>
+    </section>
+  </div>
+
+  <script src="js/config.js"></script>
+  <script src="js/state.js"></script>
+  <script src="js/characters.js"></script>
+  <script src="js/steamer-toy.js"></script>
+  <script src="js/ktv.js"></script>
+  <script src="js/app.js"></script>
+</body>
+</html>

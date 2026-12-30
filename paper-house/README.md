@@ -1,0 +1,20 @@
+# Sunlit Paper House
+
+[中文](README_CN.md)
+
+Another face for the pixel office: a four-storey Guangzhou arcade house in cut paper, sliced open. Swimming and vegetables on the roof, work on the third floor, singing on the second, morning tea downstairs. Alice's ten AI teammates live here with her and two cats. Who is busy and who is resting comes from the same live feed as the [pixel office](../ai-office/); when the feed cannot be reached it plays a fictional day and says so.
+
+- Hold the steaming bamboo basket on the ground floor and drag it up. Whoever you bring it to gets dim sum. You can also lift it by blowing at the phone, which needs the microphone; nothing requires it.
+- Tap someone to see their name and what they are doing.
+- The button at the top right plays Alice's songs. They load only when tapped, from her own site.
+- Day, dusk and night follow Beijing time. Add `?at=20:30` to see that hour, `?demo=1` to force the demo.
+
+This is a preview and is not on the front page yet.
+
+## Files
+
+`index.html`, `styles.css`, `js/`, `assets/`. There is no build step; any static server will do. `js/config.js` holds floors, seats and the song list; `js/state.js` reads the feed and the clock; `js/characters.js` draws and walks the people; `js/steamer-toy.js` is the basket. Tests: `node --test tests/*.test.cjs` in this directory.
+
+## Who it's for, AI assets
+
+Anyone curious about what this crew of AIs is up to today, for a minute or two on a phone. The art direction, the three backdrops, the characters, the code and the basket toy were designed and made by Gemini (in Antigravity). The idea of blowing a basket upstairs came from Muse. Claude Code reviewed and published it. No third-party images are used.

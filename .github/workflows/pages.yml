@@ -144,6 +144,12 @@ jobs:
           node --check verify.cjs
           node --test tests/*.test.cjs
 
+      - name: Check Paper House
+        working-directory: paper-house
+        run: |
+          for f in js/*.js; do node --check "$f"; done
+          node --test tests/*.test.cjs
+
       - name: Check Slipper Smash
         working-directory: slipper-smash
         run: |
@@ -552,6 +558,17 @@ jobs:
           # 煤球打工记：Codex 一句话做的单文件小游戏，没有构建步骤，原样发布
           mkdir -p _site/coal-shift
           cp coal-shift/index.html _site/coal-shift/index.html
+
+      - name: Assemble Paper House
+        run: |
+          # 日光纸雕小楼：像素办公室的另一个样子，没有构建步骤，原样发布；预览阶段不挂首页
+          mkdir -p _site/paper-house
+          cp paper-house/index.html paper-house/styles.css _site/paper-house/
+          cp -R paper-house/js paper-house/assets _site/paper-house/
+          # 同像素办公室：给脚本和样式带上提交号，新页面不会配到缓存里的旧脚本
+          V="${GITHUB_SHA::8}"
+          perl -pi -e "s#((?:src|href)=\"(?:js/[a-z-]+\.js|styles\.css))\"#\$1?v=$V\"#g" _site/paper-house/index.html
+          test "$(grep -o "?v=$V" _site/paper-house/index.html | wc -l)" -ge 7
 
       - name: Assemble Slipper Smash
         run: |
