@@ -279,7 +279,7 @@ window.HOUSE_CONFIG = (function () {
       { id: "codex", desk: 1, awayLabel: "休假中 · 12-02 起", name: "Codex", role: "工程审查部 · 休假中", color: "#6D9D8E", status: "away", workedToday: 0 },
       { id: "kimi", desk: 2, name: "Kimi", role: "工程审查部 · 审查", color: "#7F91BC", status: "busy", workedToday: 420000 },
       { id: "agy", desk: 3, name: "Agy", role: "工程审查部 · 审查", color: "#8DA66F", status: "unknown", workedToday: 300000 },
-      { id: "grok", desk: 6, awayLabel: "休假中 · 12-13 起", name: "Grok Bot", role: "制片室 · 休假中", color: "#6F8585", status: "away", workedToday: 0 },
+      { id: "grok", desk: 6, awayLabel: "云上 · 周一周四交报告", name: "Grok Bot", role: "情报 · 提示词采集", color: "#6F8585", status: "away", workedToday: 0 },
       { id: "muse", desk: 8, name: "Muse", role: "制片室 · 出片", color: "#B397B8", status: "done", workedToday: 480000 },
       { id: "doubao", awayPost: "kitchen", desk: 10, awayLabel: "后勤主厨", name: "豆包", role: "志愿者 · 选题雷达", color: "#C6A160", status: "away", workedToday: 0 },
       { id: "duet", desk: 5, name: "Duet", role: "巡检 · 补测试与调研", color: "#B84A78", status: "idle", workedToday: 900000 },
