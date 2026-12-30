@@ -67,6 +67,19 @@
     if (tv.v.paused && !tv.v.ended) tv.v.play().catch(() => {});
     return tv.v.readyState >= 2 ? tv.v : null;
   }
+  // K 房点歌（2026-12-30 Alice：「游戏虽然没写，但歌写了点」）。Only songs she has already published go in this list.
+  // The files sit next to the teasers on her own site (/songs/), so the CSP that lets the theatre play lets these play too.
+  // Nothing is loaded until a visitor taps a song.
+  const SONGS = [
+    ['yuyange', '欲言又止', '粤语 · 我自己唱的', '2:57'],
+    ['yuyan', '欲言又止', '纯音乐 · 笛子二胡古筝', '1:17'],
+    ['huanzhao', '还招', '纯音乐 · 琵琶二胡过招', '1:08'],
+    ['chiyibu', '迟一步', '纯音乐 · 门开时她已经走了', '1:28'],
+    ['chunshan', '春山可望', '纯音乐 · 接到信就骑马去', '1:11'],
+    ['toudaitang', '头啖汤', '纯音乐 · 广州的一天', '0:24'],
+    ['buxiang', '我不想', 'AI 唱的 · 3 岁和 33 岁', '1:19']];
+  const SONG_BASE = location.hostname === 'aliceljy.xyz' ? '/songs/' : 'https://aliceljy.xyz/songs/';
+  let songOn = null; // the row of SONGS now playing
   const wallBoard = () => Core.noticeBoard(sim.notices,now(),guest && !demo,noticesToday);
 
   function plant(g, x, y, large = false) {
@@ -575,8 +588,10 @@
       });
       placed(ctx,o.ktv,()=>{
         // Lyrics scroll while someone sings; the disco ball always turns.
-        const singing = !!at('sing');
+        const singing = !!at('sing') || !!songOn;
         for (let j = 0; j < 3; j++) r(ctx, singing ? ['#ffe066','#ffffff','#e58fb0'][j] : '#5a6a9a', 39, 8 + j * 4, singing ? 10 + ((Math.floor(t * 3) + j * 7) % 26) : 20, 2);
+        if (songOn) { r(ctx,'#24305a',36,6,42,14); text(ctx,songOn[1],57,15,7,'#ffe066'); }
+        if (hotspots()) text(ctx,songOn?'♪ 正在放':'♪ 点我点歌',57,29,5,'#ffe9a0');
         r(ctx,'#9aa3a0',19,0,1,5); r(ctx,'#d9e2dc',16,5,7,7); r(ctx,'#ffffff',17 + Math.floor(t * 4) % 4,6,2,2);
         if (singing) for (let j = 0; j < 4; j++) { const k = (t * 2 + j) % 4; r(ctx, ['#ff7ab0','#7ad7ff','#ffe066','#9cff8a'][j], 8 + ((j * 29 + Math.floor(t * 5) * 13) % 96), 24 + ((j * 17 + Math.floor(t * 3) * 7) % 30), 2, 2); }
       });
@@ -1854,17 +1869,45 @@
   const arcade=$('#arcade'), scrim=document.createElement('div');
   // Menus live at the top of the page (not inside the room) so no button, drawer or photo card can cover them; a
   // scrim behind them closes on any tap outside.
-  scrim.className='scrim'; scrim.hidden=true; document.body.append(scrim,arcade,$('#showcase'));
-  const syncScrim=()=>{ scrim.hidden=arcade.hidden && $('#showcase').hidden; };
-  scrim.addEventListener('click',()=>{ arcade.hidden=true; $('#showcase').hidden=true; $('#hot-games').setAttribute('aria-expanded','false'); $('#hot-show').setAttribute('aria-expanded','false'); syncScrim(); });
+  scrim.className='scrim'; scrim.hidden=true; document.body.append(scrim,arcade,$('#showcase'),$('#jukebox'));
+  const syncScrim=()=>{ scrim.hidden=arcade.hidden && $('#showcase').hidden && $('#jukebox').hidden; };
+  scrim.addEventListener('click',()=>{ arcade.hidden=true; $('#showcase').hidden=true; openJukebox(false); $('#hot-games').setAttribute('aria-expanded','false'); $('#hot-show').setAttribute('aria-expanded','false'); syncScrim(); });
   new MutationObserver(syncScrim).observe(arcade,{attributes:true,attributeFilter:['hidden']});
-  $('#hot-games').addEventListener('click',()=>{ showcase.hidden=true; arcade.hidden=!arcade.hidden; $('#hot-games').setAttribute('aria-expanded',String(!arcade.hidden)); if(!arcade.hidden)arcade.querySelector('a').focus(); });
+  $('#hot-games').addEventListener('click',()=>{ showcase.hidden=true; openJukebox(false); arcade.hidden=!arcade.hidden; $('#hot-games').setAttribute('aria-expanded',String(!arcade.hidden)); if(!arcade.hidden)arcade.querySelector('a').focus(); });
   const showcase=$('#showcase');
   new MutationObserver(syncScrim).observe(showcase,{attributes:true,attributeFilter:['hidden']});
-  $('#hot-show').addEventListener('click',()=>{ arcade.hidden=true; showcase.hidden=!showcase.hidden; $('#hot-show').setAttribute('aria-expanded',String(!showcase.hidden)); if(!showcase.hidden)showcase.querySelector('a').focus(); });
+  $('#hot-show').addEventListener('click',()=>{ arcade.hidden=true; openJukebox(false); showcase.hidden=!showcase.hidden; $('#hot-show').setAttribute('aria-expanded',String(!showcase.hidden)); if(!showcase.hidden)showcase.querySelector('a').focus(); });
   $('#showcase-close').addEventListener('click',()=>{ showcase.hidden=true; $('#hot-show').setAttribute('aria-expanded','false'); $('#hot-show').focus(); });
   $('#arcade-close').addEventListener('click',()=>{ arcade.hidden=true; $('#hot-games').setAttribute('aria-expanded','false'); $('#hot-games').focus(); });
-  document.addEventListener('keydown',e=>{ if(e.key!=='Escape')return; if(!arcade.hidden) $('#arcade-close').click(); if(!$('#showcase').hidden) $('#showcase-close').click(); });
+  // K 房: tap the room, pick a song. It keeps playing after the menu closes; the strip above the room stops it.
+  const jukebox=$('#jukebox'), song=$('#song'), songNow=$('#song-now'), songNote=$('#song-note'), SONG_HINT=songNote.textContent;
+  new MutationObserver(syncScrim).observe(jukebox,{attributes:true,attributeFilter:['hidden']});
+  function openJukebox(on,focus) {
+    jukebox.hidden=!on; $('#hot-ktv').setAttribute('aria-expanded',String(on));
+    if(on){ arcade.hidden=true; showcase.hidden=true; } if(focus)(on?$('#songs button'):$('#hot-ktv')).focus();
+  }
+  function markSong() {
+    [...$('#songs').children].forEach((b,i)=>{ const on=SONGS[i]===songOn; b.classList.toggle('on',on); b.setAttribute('aria-pressed',String(on)); });
+    songNow.hidden=!songOn; if(songOn) songNow.textContent=`♪ 正在放《${songOn[1]}》 · 点我停`;
+  }
+  function stopSong(note=SONG_HINT) { songOn=null; song.pause(); songNote.textContent=note; markSong(); }
+  function playSong(row) {
+    if(songOn===row) return stopSong();
+    songOn=row; songNote.textContent=SONG_HINT; song.src=`${SONG_BASE}${row[0]}.m4a`; markSong();
+    song.play().catch(e=>{ if(songOn===row && e.name!=='AbortError') stopSong('这首没放出来，换一首或者等会儿再点。'); });
+  }
+  for(const row of SONGS) {
+    const b=document.createElement('button'), name=document.createElement('b'), about=document.createElement('span'), len=document.createElement('small');
+    b.type='button'; name.textContent=`《${row[1]}》`; about.textContent=row[2]; len.textContent=row[3]; b.append(name,about,len);
+    b.addEventListener('click',()=>playSong(row)); $('#songs').append(b);
+  }
+  markSong();
+  song.addEventListener('ended',()=>stopSong());
+  songNow.addEventListener('click',()=>stopSong());
+  $('#hot-ktv').addEventListener('click',()=>openJukebox(jukebox.hidden,true));
+  $('#jukebox-close').addEventListener('click',()=>openJukebox(false,true));
+  if(location.hash==='#ktv' && hotspots()) openJukebox(true); // the playground front page links straight to the song list
+  document.addEventListener('keydown',e=>{ if(e.key!=='Escape')return; if(!jukebox.hidden) $('#jukebox-close').click(); if(!arcade.hidden) $('#arcade-close').click(); if(!$('#showcase').hidden) $('#showcase-close').click(); });
   $('#wall-board').addEventListener('click',()=>{
     boardRequested=true; $(`#${guest && !demo?'today':'board'}-tab`).click(); $('#drawer-body').scrollTop=0; updateUI();
   });
@@ -1882,7 +1925,7 @@
     if(funHint) funHint.textContent=C.bands?'↓ 二楼 · 三楼':'↓ 娱乐层';
     $('#room-viewport').setAttribute('aria-label',wide?'办公室全景：上两层同屏，往下滚是娱乐层':C.bands?'办公室三层楼，可上下滚动':'办公室、附楼和娱乐层，可上下滚动');
     canvas.setAttribute('aria-label',wide?'AI 伙伴在工位、游戏室、茶楼、健身房和会议室之间活动，楼下娱乐层有 K 房、阅读室、小花园、黑匣子剧场和小卖部。详细状态可在手记中阅读。':C.bands?'一楼是工位、游戏室、老板桌旁的会议室和累计木牌；二楼是热闹的 K 房、黑匣子剧场、小卖部、茶楼、自助厨房、烧烤、电话亭、健身房、泳池和猫窝；三楼安静，有阅读室、休息室、医务室和菜地。橘猫满楼跑。可上下滚动。':'AI 伙伴在工位、游戏室和老板桌之间活动。下方附楼有会议室、茶楼、休息室和健身房，再往下是娱乐层，可上下滚动。');
-    for (const [id,rect] of [['#hot-show',{x:C.storageOffset[0]+258,y:C.storageOffset[1]+594,w:80,h:88}],['#hot-games',C.gameRect],['#hot-tea',C.teaOffset && {x:C.teaOffset[0],y:C.teaOffset[1],w:78,h:100}],['#hot-wall-tv',{x:96,y:23,w:66,h:46}],['#hot-tv',C.funOffsets && C.funOffsets.cinema && {x:C.funOffsets.cinema[0]+8,y:C.funOffsets.cinema[1]+2,w:94,h:32}]]) {
+    for (const [id,rect] of [['#hot-show',{x:C.storageOffset[0]+258,y:C.storageOffset[1]+594,w:80,h:88}],['#hot-games',C.gameRect],['#hot-tea',C.teaOffset && {x:C.teaOffset[0],y:C.teaOffset[1],w:78,h:100}],['#hot-wall-tv',{x:96,y:23,w:66,h:46}],['#hot-tv',C.funOffsets && C.funOffsets.cinema && {x:C.funOffsets.cinema[0]+8,y:C.funOffsets.cinema[1]+2,w:94,h:32}],['#hot-ktv',C.funOffsets && C.funOffsets.ktv && {x:C.funOffsets.ktv[0]+2,y:C.funOffsets.ktv[1]+2,w:106,h:48}]]) {
       const el=$(id); el.hidden=!hotspots() || !rect; if(!rect)continue;
       Object.assign(el.style,{left:`${rect.x/C.W*100}%`,top:`${rect.y/C.H*100}%`,width:`${rect.w/C.W*100}%`,height:`${rect.h/C.H*100}%`});
     }
