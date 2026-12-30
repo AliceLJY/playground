@@ -231,6 +231,7 @@ window.HOUSE_CONFIG = (function () {
     codex: { headgear: "glasses", hair: "neat", hairColor: "#4A3F3A", accent: "#A8D5C7", skin: "#FADDC7" },
     kimi: { headgear: "headphones", hair: "fluffy", hairColor: "#463D49", accent: "#DCE6FF", skin: "#FDE2CE" },
     agy: { headgear: "sprout", hair: "fluffy", hairColor: "#4B4438", accent: "#88C97A", skin: "#FCE0C8" },
+    // etwin-cc 2026-12-30 已从名单撤下；样式留着，哪天回来还是这只蝴蝶结
     etwin: { headgear: "bow", hair: "bob", hairColor: "#5A3F42", accent: "#F6B5BC", skin: "#FDE3D1" },
     grok: { headgear: "clapper", hair: "spiky", hairColor: "#3D474A", accent: "#A5C0C2", skin: "#FADCC5" },
     muse: { headgear: "beret", hair: "wavyShort", hairColor: "#534057", accent: "#E7C9EC", skin: "#FDE2CF" },
@@ -270,7 +271,7 @@ window.HOUSE_CONFIG = (function () {
     };
   }
 
-  // 来自 材料/state-样例.json 的 10 人初始演示名册（仅在接口连续 3 次取不到或 ?demo=1 时使用）
+  // 来自 材料/state-样例.json 的初始演示名册（原 10 人；etwin-cc 2026-12-30 撤下后 9 人）（仅在接口连续 3 次取不到或 ?demo=1 时使用）
   const SAMPLE_STATE = {
     updatedAt: "2026-12-30T01:24:21.750Z",
     roster: [
@@ -278,7 +279,6 @@ window.HOUSE_CONFIG = (function () {
       { id: "codex", desk: 1, awayLabel: "休假中 · 12-02 起", name: "Codex", role: "工程审查部 · 休假中", color: "#6D9D8E", status: "away", workedToday: 0 },
       { id: "kimi", desk: 2, name: "Kimi", role: "工程审查部 · 审查", color: "#7F91BC", status: "busy", workedToday: 420000 },
       { id: "agy", desk: 3, name: "Agy", role: "工程审查部 · 审查", color: "#8DA66F", status: "unknown", workedToday: 300000 },
-      { id: "etwin", desk: 7, name: "etwin-cc", role: "前台 · 陪伴热线", color: "#D69A9E", status: "off", workedToday: 0 },
       { id: "grok", desk: 6, awayLabel: "休假中 · 12-13 起", name: "Grok Bot", role: "制片室 · 休假中", color: "#6F8585", status: "away", workedToday: 0 },
       { id: "muse", desk: 8, name: "Muse", role: "制片室 · 出片", color: "#B397B8", status: "done", workedToday: 480000 },
       { id: "doubao", awayPost: "kitchen", desk: 10, awayLabel: "后勤主厨", name: "豆包", role: "志愿者 · 选题雷达", color: "#C6A160", status: "away", workedToday: 0 },
