@@ -172,6 +172,20 @@ window.HOUSE_STEAMER = (function () {
     }
   }
 
+  // 别人送来新点心时的可视化浮现（不增加自己的计数，温柔提示楼里来好东西啦！）
+  let incomingAnim = null; // { x, y, t, kind, name }
+  function spawnIncomingTreatVisual(kind) {
+    const name = (C.TREAT_KIND_NAMES && C.TREAT_KIND_NAMES[kind]) || "好吃的";
+    incomingAnim = {
+      x: 514,
+      y: 1140,
+      t: 0,
+      kind: kind || "dimsum",
+      name
+    };
+    spawnDeliverBurst(514, 1142);
+    playDeliverChime();
+  }
   let onDeliveredCallback = null;
   function setOnDelivered(fn) {
     onDeliveredCallback = fn;
@@ -186,6 +200,11 @@ window.HOUSE_STEAMER = (function () {
     try {
       localStorage.setItem("paper_house_treats", String(deliveredCount));
     } catch (_e) {}
+
+    // 真实模式下顺手向办公室记一次早茶点心（演示时不发，429 当没事！）
+    if (window.HOUSE_STATE && window.HOUSE_STATE.sendRealTreat) {
+      window.HOUSE_STATE.sendRealTreat();
+    }
 
     window.HOUSE_CHARACTERS.triggerTreatReaction(entity.id, treat.name);
     if (!reduced) {
@@ -399,6 +418,10 @@ window.HOUSE_STEAMER = (function () {
       p.y += p.vy * dt;
       p.rot += p.vrot * dt;
       if (p.life >= p.maxLife) confetti.splice(i, 1);
+    }
+    if (incomingAnim) {
+      incomingAnim.t += dt;
+      if (incomingAnim.t >= 3.2) incomingAnim = null;
     }
   }
 
@@ -627,7 +650,91 @@ window.HOUSE_STEAMER = (function () {
       ctx.restore();
     }
 
-    // 5. 纸雕庆祝彩片
+    // 5. 别人送来新点心时，在一楼茶桌上浮现一枚手工纸雕礼盒/点心
+    if (incomingAnim) {
+      const p = Math.min(1, incomingAnim.t / 3.2);
+      const lift = Math.sin(Math.min(1, p * 3) * Math.PI * 0.5) * 14;
+      const alpha = p > 0.8 ? Math.max(0, (1 - p) / 0.2) : 1;
+      ctx.save();
+      ctx.globalAlpha = alpha;
+      ctx.translate(incomingAnim.x, incomingAnim.y - lift);
+
+      ctx.fillStyle = "rgba(255, 251, 240, 0.96)";
+      ctx.shadowColor = "rgba(180, 120, 60, 0.24)";
+      ctx.shadowBlur = 10;
+      ctx.beginPath();
+      ctx.arc(0, 0, 20, 0, Math.PI * 2);
+      ctx.fill();
+      ctx.shadowColor = "transparent";
+
+      const k = incomingAnim.kind;
+      if (k === "melon") {
+        ctx.fillStyle = "#5EA57B";
+        ctx.beginPath();
+        ctx.arc(0, -2, 12, 0, Math.PI);
+        ctx.closePath();
+        ctx.fill();
+        ctx.fillStyle = "#EE7E74";
+        ctx.beginPath();
+        ctx.arc(0, -2, 9.5, 0, Math.PI);
+        ctx.closePath();
+        ctx.fill();
+      } else if (k === "milktea" || k === "coffee") {
+        ctx.fillStyle = k === "milktea" ? "#E8C39E" : "#A67C5B";
+        ctx.beginPath();
+        ctx.roundRect(-7, -7, 14, 16, 3);
+        ctx.fill();
+        ctx.fillStyle = "#FFFDF7";
+        ctx.fillRect(-8, -9, 16, 3);
+        ctx.strokeStyle = "#7D6250";
+        ctx.lineWidth = 2;
+        ctx.beginPath();
+        ctx.moveTo(2, -9);
+        ctx.lineTo(4, -15);
+        ctx.stroke();
+      } else if (k === "cake") {
+        ctx.fillStyle = "#F7DF9C";
+        ctx.beginPath();
+        ctx.roundRect(-10, -4, 20, 11, 3);
+        ctx.fill();
+        ctx.fillStyle = "#FFFDF7";
+        ctx.fillRect(-10, -6, 20, 4);
+        ctx.fillStyle = "#E77575";
+        ctx.beginPath();
+        ctx.arc(0, -9, 3.2, 0, Math.PI * 2);
+        ctx.fill();
+      } else {
+        ctx.fillStyle = "#F7EFE6";
+        ctx.strokeStyle = "#EFA09A";
+        ctx.lineWidth = 1.6;
+        ctx.beginPath();
+        ctx.arc(0, 2, 10, Math.PI, Math.PI * 2);
+        ctx.quadraticCurveTo(10, 8, 0, 8);
+        ctx.quadraticCurveTo(-10, 8, -10, 2);
+        ctx.closePath();
+        ctx.fill();
+        ctx.stroke();
+      }
+
+      // 迷你纯文字小礼签
+      ctx.font = "600 11px 'PingFang SC', 'Hiragino Sans GB', sans-serif";
+      const lbl = `客人送来${incomingAnim.name}`;
+      const lw = ctx.measureText(lbl).width + 14;
+      ctx.fillStyle = "rgba(255, 252, 245, 0.96)";
+      ctx.beginPath();
+      ctx.roundRect(-lw / 2, -44, lw, 22, 11);
+      ctx.fill();
+      ctx.strokeStyle = "rgba(224, 154, 112, 0.45)";
+      ctx.lineWidth = 1.1;
+      ctx.stroke();
+      ctx.fillStyle = "#5B4333";
+      ctx.textAlign = "center";
+      ctx.textBaseline = "middle";
+      ctx.fillText(lbl, 0, -32.5);
+      ctx.restore();
+    }
+
+    // 6. 纸雕庆祝彩片
     confetti.forEach((p) => {
       const a = Math.max(0, 1 - p.life / p.maxLife);
       ctx.save();
@@ -651,6 +758,7 @@ window.HOUSE_STEAMER = (function () {
     toggleMic,
     stopMic,
     setOnDelivered,
+    spawnIncomingTreatVisual,
     isPickingTarget: () => mode === "pickTarget",
     cancelPickTarget: () => { if (mode === "pickTarget") mode = "idle"; },
     isDragging: () => mode === "dragging" || mode === "blowing",

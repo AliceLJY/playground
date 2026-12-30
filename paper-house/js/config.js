@@ -3,11 +3,37 @@ window.HOUSE_CONFIG = (function () {
   const W = 756;
   const H = 1344;
 
-  // 状态 API 与轮询配置
+  // 状态、打招呼与送点心 API 配置
   const API_URL = "https://mac-mini.tail791fb9.ts.net:8443/office/api/state";
+  const VISIT_URL = "https://mac-mini.tail791fb9.ts.net:8443/office/visit";
+  const TREAT_URL = "https://mac-mini.tail791fb9.ts.net:8443/office/treat";
   const POLL_INTERVAL_MS = 10000;
   const FETCH_TIMEOUT_MS = 6000;
   const DEMO_FAIL_THRESHOLD = 3;
+
+  // 别人送来点心时的中文称呼
+  const TREAT_KIND_NAMES = {
+    dimsum: "早茶点心",
+    melon: "冰西瓜",
+    milktea: "奶茶",
+    coffee: "咖啡",
+    cake: "小蛋糕"
+  };
+
+  // 二楼吊床前景遮罩坐标（匹配 assets/hammock-mask.png，走楼梯从背后掠过）
+  const HAMMOCK_OCC = { x: 442, y: 788, w: 206, h: 134 };
+
+  // 来逛小楼的纸雕客人漫步点位（避开中柱、外柱、茶桌与吊床）
+  const VISITOR_SPOTS = [
+    { id: "vis-1f-l", floor: 1, x: 140, y: 1246, facing: 1, label: "在一楼左骑楼廊下逛逛" },
+    { id: "vis-1f-r", floor: 1, x: 610, y: 1246, facing: -1, label: "在一楼右骑楼廊下看早茶" },
+    { id: "vis-2f-l", floor: 2, x: 146, y: 926, facing: 1, label: "在二楼窗边听歌看热闹" },
+    { id: "vis-2f-m", floor: 2, x: 442, y: 926, facing: -1, label: "在二楼立灯旁串门" },
+    { id: "vis-3f-m", floor: 3, x: 378, y: 656, facing: -1, label: "在三楼办公区转一圈" },
+    { id: "vis-4f-d", floor: 4, x: 546, y: 356, facing: -1, label: "上四楼天台吹吹风" },
+    { id: "vis-3f-r", floor: 3, x: 544, y: 654, facing: -1, label: "在三楼楼梯旁探头看大家" },
+    { id: "vis-2f-r", floor: 2, x: 332, y: 926, facing: -1, label: "在二楼客厅跟着节拍晃悠" }
+  ];
 
   // 二楼唱K 7首歌（点歌时才加载）
   const SONGS = [
@@ -280,9 +306,14 @@ window.HOUSE_CONFIG = (function () {
     W,
     H,
     API_URL,
+    VISIT_URL,
+    TREAT_URL,
     POLL_INTERVAL_MS,
     FETCH_TIMEOUT_MS,
     DEMO_FAIL_THRESHOLD,
+    TREAT_KIND_NAMES,
+    HAMMOCK_OCC,
+    VISITOR_SPOTS,
     SONGS,
     FLOOR_CLIPS,
     FLOORS,

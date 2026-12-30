@@ -135,9 +135,141 @@ window.HOUSE_CHARACTERS = (function () {
   }
 
   // ======================================================
-  // 实体集合：动态小伙伴 + 老板小试AI + 两只猫（小橘 & 三花）
+  // 实体集合：动态小伙伴 + 老板小试AI + 两只猫（小橘 & 三花）+ 来逛的纸雕客人（最多 6 位）
   // ======================================================
   const actors = new Map(); // id -> actor
+  const visitors = []; // 纸雕客人数组，最多 6 位，第一位标为「你」
+  let visitorSeq = 0;
+
+  // 二楼吊床前景遮罩缓存（按当前时段底图动态合成，白天/傍晚/夜里零色差！）
+  const hammockMaskImg = new Image();
+  hammockMaskImg.decoding = "async";
+  hammockMaskImg.src = "assets/hammock-mask.png";
+  let hammockCacheCanvas = null;
+  let hammockCachePhase = "";
+
+  function getHammockForeground(bgImg, phase) {
+    if (!bgImg || !bgImg.complete || !bgImg.naturalWidth) return null;
+    if (!hammockMaskImg.complete || !hammockMaskImg.naturalWidth) return null;
+    if (hammockCacheCanvas && hammockCachePhase === phase) return hammockCacheCanvas;
+    const occ = C.HAMMOCK_OCC;
+    const c = hammockCacheCanvas || document.createElement("canvas");
+    c.width = occ.w;
+    c.height = occ.h;
+    const g = c.getContext("2d");
+    g.clearRect(0, 0, occ.w, occ.h);
+    g.globalCompositeOperation = "source-over";
+    g.drawImage(bgImg, occ.x, occ.y, occ.w, occ.h, 0, 0, occ.w, occ.h);
+    g.globalCompositeOperation = "destination-in";
+    g.drawImage(hammockMaskImg, 0, 0, occ.w, occ.h);
+    g.globalCompositeOperation = "source-over";
+    hammockCacheCanvas = c;
+    hammockCachePhase = phase;
+    return c;
+  }
+
+  // 为来逛小楼的纸雕客人挑一个不撞小伙伴、不撞柱子的空位
+  function pickVisitorSpot(selfVisitor, preferredIdx) {
+    const spots = C.VISITOR_SPOTS || [];
+    if (!spots.length) return { id: "vis-1f-l", floor: 1, x: 134, y: 1244, facing: 1, label: "在一楼骑楼逛逛" };
+    const isClear = (s) => {
+      if (s.floor === boss.floor && Math.hypot(s.x - boss.targetX, s.y - boss.targetY) < 46) return false;
+      for (const a of actors.values()) {
+        if (!a.inHouse) continue;
+        const af = a.targetFloor || a.floor;
+        if (af === s.floor && Math.hypot(a.targetX - s.x, a.targetY - s.y) < 46) return false;
+      }
+      for (const v of visitors) {
+        if (v === selfVisitor || v.leaving) continue;
+        if (v.spotId === s.id) return false;
+        const vf = v.targetFloor || v.floor;
+        if (vf === s.floor && Math.hypot(v.targetX - s.x, v.targetY - s.y) < 46) return false;
+      }
+      return true;
+    };
+    if (typeof preferredIdx === "number") {
+      const pref = spots[preferredIdx % spots.length];
+      if (isClear(pref)) return pref;
+    }
+    for (let i = 0; i < spots.length; i++) {
+      const s = spots[(i + (preferredIdx || 0)) % spots.length];
+      if (isClear(s)) return s;
+    }
+    return spots[(preferredIdx || 0) % spots.length];
+  }
+
+  // 同步来逛的客人数量（最多 6 位，第一位标为「你」；多了从一楼进门逛，少了从一楼出门！）
+  function syncVisitors(count, isInitial) {
+    const target = Math.max(0, Math.min(6, Math.floor(count || 0)));
+    const active = visitors.filter((v) => !v.leaving);
+
+    // 1. 需要新增客人（确保至少第一位是「你」）
+    while (active.length < target) {
+      const hasSelf = visitors.some((v) => !v.leaving && v.isSelf);
+      const isSelf = !hasSelf;
+      const idx = active.length;
+      const entrySide = idx % 2 === 0 ? 112 : 644;
+      const spot = pickVisitorSpot(null, isSelf ? 0 : idx + 1);
+      const palettes = [
+        { cloak: "#FAF6EE", scarf: "#EE9B7B", hat: "#F0D594" },
+        { cloak: "#F1F7F8", scarf: "#84BEB0", hat: "#DCE9EE" },
+        { cloak: "#F9F2F0", scarf: "#D99AA8", hat: "#F4DEC8" },
+        { cloak: "#F4F2FA", scarf: "#9E94C9", hat: "#E7DFF2" },
+        { cloak: "#F6F7EE", scarf: "#A6BF7C", hat: "#EAE5C8" },
+        { cloak: "#FAF4EA", scarf: "#DFAC70", hat: "#F2E2C4" }
+      ];
+      const pal = palettes[isSelf ? 0 : ((visitorSeq % (palettes.length - 1)) + 1)];
+      visitorSeq += 1;
+      const v = {
+        id: `__visitor_${visitorSeq}__`,
+        kind: "visitor",
+        isSelf,
+        name: isSelf ? "你" : "来串门的客人",
+        role: isSelf ? "正在逛日光纸雕小楼的你" : "路过进楼串门的朋友",
+        color: pal.scarf,
+        palette: pal,
+        floor: isInitial ? spot.floor : 1,
+        x: isInitial ? spot.x : entrySide,
+        y: isInitial ? spot.y : 1244,
+        targetFloor: spot.floor,
+        targetX: spot.x,
+        targetY: spot.y,
+        spotId: spot.id,
+        facing: spot.facing || 1,
+        targetFacing: spot.facing || 1,
+        pose: isInitial ? "guestIdle" : "walk",
+        path: isInitial ? [] : buildPath(1, entrySide, 1244, spot.floor, spot.x, spot.y),
+        activityLabel: spot.label,
+        leaving: false,
+        walkPhase: idx * 1.1,
+        bobSeed: idx * 0.9,
+        roamTimer: 16 + idx * 5,
+        speech: null,
+        speechUntil: 0,
+        cheerUntil: 0
+      };
+      visitors.push(v);
+      active.push(v);
+    }
+
+    // 2. 人走了 → 非「你」的客人先从一楼走出门！
+    while (active.length > target) {
+      let victimIdx = active.length - 1;
+      if (target > 0 && active[victimIdx].isSelf) {
+        victimIdx = active.findIndex((v) => !v.isSelf);
+        if (victimIdx < 0) victimIdx = active.length - 1;
+      }
+      const victim = active.splice(victimIdx, 1)[0];
+      victim.leaving = true;
+      victim.spotId = null;
+      const exitX = victim.x < 378 ? 108 : 648;
+      victim.targetFloor = 1;
+      victim.targetX = exitX;
+      victim.targetY = 1244;
+      victim.activityLabel = "挥挥手出门啦";
+      victim.path = buildPath(victim.floor, victim.x, victim.y, 1, exitX, 1244);
+    }
+  }
 
   const boss = {
     id: "__boss__",
@@ -723,6 +855,91 @@ window.HOUSE_CHARACTERS = (function () {
         cat.lookingAtSteamer = false;
       }
     });
+
+    // 4. 更新来逛小楼的纸雕客人（进门漫步、换层逛逛、离开时走到一楼出门）
+    for (let i = visitors.length - 1; i >= 0; i--) {
+      const v = visitors[i];
+      if (v.path && v.path.length > 0) {
+        if (reduced) {
+          const last = v.path[v.path.length - 1];
+          v.x = last.x;
+          v.y = last.y;
+          v.floor = last.floor;
+          v.path = [];
+          if (v.leaving) {
+            visitors.splice(i, 1);
+            continue;
+          }
+          v.pose = "guestIdle";
+          v.facing = v.targetFacing || 1;
+        } else {
+          const next = v.path[0];
+          if (next.portal) {
+            v.x = next.x;
+            v.y = next.y;
+            v.floor = next.floor;
+            v.path.shift();
+          } else {
+            const dx = next.x - v.x;
+            const dy = next.y - v.y;
+            const dist = Math.hypot(dx, dy);
+            const speed = v.leaving ? 82 : 64;
+            if (Math.abs(dx) > 1.5) v.facing = dx >= 0 ? 1 : -1;
+            v.pose = "walk";
+            v.walkPhase += dt * 9.5;
+            if (dist <= speed * dt + 1) {
+              v.x = next.x;
+              v.y = next.y;
+              v.floor = next.floor;
+              v.path.shift();
+              if (v.path.length === 0) {
+                if (v.leaving) {
+                  visitors.splice(i, 1);
+                  continue;
+                }
+                v.pose = "guestIdle";
+                v.facing = v.targetFacing || 1;
+              }
+            } else {
+              v.x += (dx / dist) * speed * dt;
+              v.y += (dy / dist) * speed * dt;
+            }
+          }
+        }
+      } else if (!reduced && !v.leaving) {
+        v.roamTimer -= dt;
+        if (v.roamTimer <= 0) {
+          v.roamTimer = 18 + Math.random() * 14;
+          const nextSpot = pickVisitorSpot(v, Math.floor(Math.random() * (C.VISITOR_SPOTS.length || 1)));
+          if (nextSpot && nextSpot.id !== v.spotId) {
+            v.spotId = nextSpot.id;
+            v.targetFloor = nextSpot.floor;
+            v.targetX = nextSpot.x;
+            v.targetY = nextSpot.y;
+            v.targetFacing = nextSpot.facing || 1;
+            v.activityLabel = nextSpot.label;
+            v.path = buildPath(v.floor, v.x, v.y, nextSpot.floor, nextSpot.x, nextSpot.y);
+          }
+        }
+      }
+    }
+  }
+
+  // 收到别人送来的真实点心时，楼里老板与小伙伴开心回应！
+  function triggerIncomingTreat(kindName) {
+    const now = performance.now();
+    boss.cheerUntil = now + 3800;
+    boss.speech = `哇，有客人送来${kindName}啦！`;
+    boss.speechUntil = now + 3800;
+    // 挑一位醒着的在楼小伙伴一起开心
+    for (const a of actors.values()) {
+      if (a.inHouse && a.status !== "off" && a.status !== "unknown") {
+        a.cheerUntil = now + 3400;
+        a.speech = `谢谢客人的${kindName}～`;
+        a.speechUntil = now + 3400;
+        break;
+      }
+    }
   }
 
   // 给某个角色或猫触发开心反应 & 一句短气泡（用于蒸笼送到点心时！）
@@ -1938,7 +2155,130 @@ window.HOUSE_CHARACTERS = (function () {
     ctx.restore();
   }
 
-  // 主渲染入口：先按楼层裁切画坐/泳人物，复贴精准前景桌面/泳池壁，再画其余走动人物与猫
+  // 绘制来逛的纸雕客人（同质感棉纸微缩，半透明浅米白访客斗篷+草帽+小围巾，一眼分清是客人不是伙伴！）
+  function drawVisitor(ctx, v, nowSec, phase, reduced, isSelected, isHovered) {
+    const light = getLightProfile(phase, v.floor);
+    const t = reduced ? 0 : nowSec;
+    const isWalk = v.pose === "walk";
+    const walkSin = isWalk && !reduced ? Math.sin(v.walkPhase || 0) : 0;
+    const bob = isWalk ? (reduced ? 0 : -Math.abs(walkSin) * 3.2) : (reduced ? 0 : Math.sin(t * 2.0 + v.bobSeed) * 0.9);
+    const pal = v.palette;
+
+    ctx.save();
+    ctx.translate(v.x, v.y);
+
+    if (isSelected || isHovered) {
+      ctx.save();
+      ctx.beginPath();
+      ctx.ellipse(0, -3, 22, 8.5, 0, 0, Math.PI * 2);
+      ctx.fillStyle = isSelected ? "rgba(238, 155, 123, 0.34)" : "rgba(255, 248, 220, 0.44)";
+      ctx.fill();
+      ctx.strokeStyle = pal.scarf;
+      ctx.lineWidth = 1.8;
+      ctx.stroke();
+      ctx.restore();
+    }
+
+    // 脚底投影
+    ctx.fillStyle = light.shadowColor;
+    ctx.beginPath();
+    ctx.ellipse(light.shadowDx * 0.5, 1, 13, 4, 0, 0, Math.PI * 2);
+    ctx.fill();
+
+    ctx.save();
+    ctx.scale(0.96, 0.96); // 略比楼里常驻伙伴轻巧一点，透出「来做客」的轻盈感
+    ctx.translate(0, bob);
+
+    // 小短腿
+    const legL = isWalk ? walkSin * 0.42 : 0;
+    const legR = isWalk ? -walkSin * 0.42 : 0;
+    ctx.save();
+    ctx.translate(-4.5, -18);
+    ctx.rotate(legL);
+    drawPaperPath(ctx, (c) => roundedRectPath(c, -3, 0, 6, 15, 3), "#8E877E", light, 0.5);
+    ctx.restore();
+    ctx.save();
+    ctx.translate(4.5, -18);
+    ctx.rotate(legR);
+    drawPaperPath(ctx, (c) => roundedRectPath(c, -3, 0, 6, 15, 3), "#8E877E", light, 0.5);
+    ctx.restore();
+
+    // 标志性「浅色棉纸访客小斗篷」（一眼区分于十位纯彩纸衣服的团队伙伴！）
+    ctx.save();
+    ctx.shadowColor = light.shadowColor;
+    ctx.shadowBlur = 5;
+    ctx.shadowOffsetX = light.shadowDx * 0.5;
+    ctx.shadowOffsetY = light.shadowDy * 0.6;
+    drawPaperPath(ctx, (c) => {
+      c.beginPath();
+      c.moveTo(-10, -42);
+      c.quadraticCurveTo(0, -45, 10, -42);
+      c.lineTo(16, -16);
+      c.quadraticCurveTo(0, -13, -16, -16);
+      c.closePath();
+    }, pal.cloak, light, 0.9);
+    ctx.restore();
+
+    // 彩色小围巾（标明身份）+ 斜挎小纸相机/游览牌
+    drawPaperPath(ctx, (c) => roundedRectPath(c, -9.5, -43, 19, 5.5, 2.8), pal.scarf, light, 0.5);
+    drawPaperPath(ctx, (c) => roundedRectPath(c, 5, -39, 4.2, 10, 2), pal.scarf, light, 0.4);
+    ctx.strokeStyle = "rgba(130, 114, 96, 0.55)";
+    ctx.lineWidth = 1.2;
+    ctx.beginPath();
+    ctx.moveTo(-7, -38);
+    ctx.lineTo(7, -26);
+    ctx.stroke();
+    drawPaperPath(ctx, (c) => roundedRectPath(c, 4, -28, 7.5, 5.5, 1.5), "#6B645C", light, 0.4);
+
+    // 柔和圆头 + 逛街小草帽
+    ctx.save();
+    ctx.translate(0, -54);
+    drawPaperPath(ctx, (c) => {
+      c.beginPath();
+      c.arc(0, 2, 13.4, 0, Math.PI * 2);
+    }, "#FCE4D0", light, 0.7);
+    // 简约短发
+    drawPaperPath(ctx, (c) => {
+      c.beginPath();
+      c.arc(0, 0, 13.6, Math.PI, Math.PI * 2);
+      c.closePath();
+    }, "#6B5A4E", light, 0.5);
+    // 访客专属圆檐小草帽
+    drawPaperPath(ctx, (c) => {
+      c.beginPath();
+      c.ellipse(0, -7, 17, 4.2, 0, 0, Math.PI * 2);
+    }, pal.hat, light, 0.7);
+    drawPaperPath(ctx, (c) => {
+      c.beginPath();
+      c.arc(0, -7, 10, Math.PI, Math.PI * 2);
+      c.closePath();
+    }, pal.hat, light, 0.7);
+    ctx.strokeStyle = pal.scarf;
+    ctx.lineWidth = 2;
+    ctx.beginPath();
+    ctx.moveTo(-9.5, -8.5);
+    ctx.lineTo(9.5, -8.5);
+    ctx.stroke();
+
+    // 好奇亮眼睛 & 浅笑
+    const lx = (v.facing || 1) * 2;
+    ctx.fillStyle = "#483A32";
+    ctx.beginPath();
+    ctx.arc(lx - 4, 3.5, 1.8, 0, Math.PI * 2);
+    ctx.arc(lx + 4, 3.5, 1.8, 0, Math.PI * 2);
+    ctx.fill();
+    ctx.strokeStyle = "#8C5B50";
+    ctx.lineWidth = 1.3;
+    ctx.beginPath();
+    ctx.arc(lx, 7.2, 2.3, 0.2, Math.PI - 0.2);
+    ctx.stroke();
+    ctx.restore();
+
+    ctx.restore();
+    ctx.restore();
+  }
+
+  // 主渲染入口：按楼层裁切绘制，先画走二楼粉楼梯经过吊床后方的人 -> 复贴吊床前景遮罩 -> 再画其余楼内角色、客人与猫
   function renderAll(ctx, bgImg, nowSec, phase, reduced, opts) {
     const selectedId = opts && opts.selectedId;
     const hoveredId = opts && opts.hoveredId;
@@ -1949,30 +2289,47 @@ window.HOUSE_CHARACTERS = (function () {
       if (a.inHouse) list.push({ y: a.y, floor: a.floor, type: "member", obj: a });
     });
     list.push({ y: boss.y, floor: boss.floor, type: "boss", obj: boss });
+    visitors.forEach((v) => list.push({ y: v.y, floor: v.floor, type: "visitor", obj: v }));
     cats.forEach((c) => list.push({ y: c.y, floor: c.floor, type: "cat", obj: c }));
     list.sort((a, b) => a.y - b.y);
 
+    const isBehindHammock = (item) =>
+      item.floor === 2 &&
+      item.obj.path &&
+      item.obj.path.length > 0 &&
+      item.obj.x > 435 &&
+      item.obj.y <= 922;
+
     const activeOcclusions = new Set();
+    let needHammockMask = false;
     list.forEach((item) => {
+      if (isBehindHammock(item)) needHammockMask = true;
       const occKey = item.obj.occlude;
       const stopped = !item.obj.path || item.obj.path.length === 0;
       if (occKey && stopped) activeOcclusions.add(occKey);
     });
 
-    // 第一层：坐在桌子后或泳池里的人（含老板在一楼坐着喝早茶）
-    list.forEach((item) => {
-      const occluded = !!(item.obj.occlude && (!item.obj.path || item.obj.path.length === 0));
-      if (!occluded) return;
+    function drawItem(item) {
       drawWithFloorClip(ctx, item.floor, () => {
         if (item.type === "member") {
           drawMember(ctx, item.obj, nowSec, phase, reduced, item.obj.id === selectedId, item.obj.id === hoveredId);
         } else if (item.type === "boss") {
           drawBoss(ctx, nowSec, phase, reduced, isPlayingSong, boss.id === selectedId, boss.id === hoveredId);
+        } else if (item.type === "visitor") {
+          drawVisitor(ctx, item.obj, nowSec, phase, reduced, item.obj.id === selectedId, item.obj.id === hoveredId);
+        } else if (item.type === "cat") {
+          drawCat(ctx, item.obj, nowSec, phase, reduced, item.obj.id === selectedId, item.obj.id === hoveredId);
         }
       });
+    }
+
+    // 第一层 A：坐在桌子后或泳池里的人
+    list.forEach((item) => {
+      const occluded = !!(item.obj.occlude && (!item.obj.path || item.obj.path.length === 0));
+      if (occluded) drawItem(item);
     });
 
-    // 复贴精准前景遮挡（直接从当前底图切出桌面与半透明泳池玻璃，0 色差！）
+    // 复贴精准前景桌面与泳池玻璃
     if (bgImg && bgImg.complete && bgImg.naturalWidth > 0) {
       activeOcclusions.forEach((key) => {
         const occ = C.OCCLUSIONS[key];
@@ -1994,31 +2351,34 @@ window.HOUSE_CHARACTERS = (function () {
       });
     }
 
-    // 第二层：其余所有在楼里走动、上下楼梯、唱歌、睡觉、打盹的人和猫（严格裁在楼层内腔！）
+    // 第一层 B：正在走二楼粉楼梯经过吊床后方的人 -> 随后盖上吊床前景遮罩，绝不从吊床前面掠过！
+    if (needHammockMask) {
+      list.forEach((item) => {
+        if (isBehindHammock(item)) drawItem(item);
+      });
+      const hm = getHammockForeground(bgImg, phase);
+      if (hm) {
+        ctx.drawImage(hm, C.HAMMOCK_OCC.x, C.HAMMOCK_OCC.y);
+      }
+    }
+
+    // 第二层：其余所有在楼里走动、唱歌、睡觉、打盹的人、客人和猫
     list.forEach((item) => {
       const occluded = !!(item.obj.occlude && (!item.obj.path || item.obj.path.length === 0));
-      if (occluded) return;
-      drawWithFloorClip(ctx, item.floor, () => {
-        if (item.type === "member") {
-          drawMember(ctx, item.obj, nowSec, phase, reduced, item.obj.id === selectedId, item.obj.id === hoveredId);
-        } else if (item.type === "boss") {
-          drawBoss(ctx, nowSec, phase, reduced, isPlayingSong, boss.id === selectedId, boss.id === hoveredId);
-        } else if (item.type === "cat") {
-          drawCat(ctx, item.obj, nowSec, phase, reduced, item.obj.id === selectedId, item.obj.id === hoveredId);
-        }
-      });
+      if (occluded || isBehindHammock(item)) return;
+      drawItem(item);
     });
   }
 
-  // 独立无裁切顶层绘制：名签与送点心气泡（绝不被楼板截断，也绝不被点心小图标挡住！）
+  // 独立无裁切顶层绘制：名签、「你」小标与送点心气泡
   function renderOverlays(ctx, nowSec, phase, opts) {
     const selectedId = opts && opts.selectedId;
     const hoveredId = opts && opts.hoveredId;
 
-    function drawFor(entity, label, tagOffset, bubbleOffset) {
+    function drawFor(entity, label, tagOffset, bubbleOffset, forceTag) {
       ctx.save();
       ctx.translate(entity.x, entity.y);
-      if (entity.id === selectedId || entity.id === hoveredId) {
+      if (forceTag || entity.id === selectedId || entity.id === hoveredId) {
         drawNameTag(ctx, label, 0, tagOffset, phase);
       }
       drawSpeechBubbleIfAny(ctx, entity, nowSec, bubbleOffset);
@@ -2028,16 +2388,39 @@ window.HOUSE_CHARACTERS = (function () {
     actors.forEach((a) => {
       if (!a.inHouse) return;
       const isLow = a.pose === "swim" || a.pose === "hammock";
-      drawFor(a, a.member.name, isLow ? -62 : -102, isLow ? -70 : -110);
+      drawFor(a, a.member.name, isLow ? -62 : -102, isLow ? -70 : -110, false);
     });
-    drawFor(boss, boss.name, -102, -110);
+    drawFor(boss, boss.name, -102, -110, false);
+    visitors.forEach((v) => {
+      // 标出哪个纸雕客人是「你」（柔和常驻小标，不刺眼、一眼认出！）
+      if (v.isSelf && !v.leaving) {
+        ctx.save();
+        ctx.translate(v.x, v.y - 84);
+        ctx.font = "700 11.5px 'PingFang SC', 'Hiragino Sans GB', sans-serif";
+        ctx.fillStyle = "rgba(255, 244, 236, 0.96)";
+        ctx.shadowColor = "rgba(60, 44, 34, 0.18)";
+        ctx.shadowBlur = 6;
+        roundedRectPath(ctx, -15, -10, 30, 20, 10);
+        ctx.fill();
+        ctx.shadowColor = "transparent";
+        ctx.strokeStyle = "rgba(232, 146, 114, 0.65)";
+        ctx.lineWidth = 1.2;
+        ctx.stroke();
+        ctx.fillStyle = "#B8533B";
+        ctx.textAlign = "center";
+        ctx.textBaseline = "middle";
+        ctx.fillText("你", 0, 0.5);
+        ctx.restore();
+      } else if (v.id === selectedId || v.id === hoveredId) {
+        drawFor(v, v.name, -84, -92, true);
+      }
+    });
     cats.forEach((c) => {
-      // 猫的对话气泡严格高出小鱼干图标（小鱼干在身侧 y-16~y-42），气泡在 y-56~y-82，零重叠！
-      drawFor(c, c.name, -42, -56);
+      drawFor(c, c.name, -42, -56, false);
     });
   }
 
-  // 点击命中检测（手机手指宽松热区，绝不难点！）
+  // 点击命中检测（含小伙伴、老板、客人、两只猫）
   function hitTest(px, py) {
     let best = null;
     let bestDist = Infinity;
@@ -2050,17 +2433,18 @@ window.HOUSE_CHARACTERS = (function () {
       }
     }
 
-    // 小伙伴
     actors.forEach((a) => {
       if (!a.inHouse) return;
       const cy = a.pose === "swim" ? a.y - 16 : a.pose === "hammock" ? a.y - 6 : a.y - 40;
       check(a, a.x, cy, 40);
     });
 
-    // 老板小试AI
     check(boss, boss.x, boss.y - 42, 42);
 
-    // 两只猫
+    visitors.forEach((v) => {
+      if (!v.leaving) check(v, v.x, v.y - 36, 36);
+    });
+
     cats.forEach((c) => {
       check(c, c.x, c.y - 10, 34);
     });
@@ -2098,24 +2482,28 @@ window.HOUSE_CHARACTERS = (function () {
 
   function getAllEntities() {
     const members = Array.from(actors.values());
-    return { members, boss, cats };
+    return { members, boss, cats, visitors: visitors.filter((v) => !v.leaving) };
   }
 
   function getEntityById(id) {
     if (id === boss.id) return boss;
     const cat = cats.find((c) => c.id === id);
     if (cat) return cat;
+    const vis = visitors.find((v) => v.id === id);
+    if (vis) return vis;
     return actors.get(String(id)) || null;
   }
 
   return {
     syncRoster,
+    syncVisitors,
     update,
     renderAll,
     renderOverlays,
     hitTest,
     findNearestRecipient,
     triggerTreatReaction,
+    triggerIncomingTreat,
     getAllEntities,
     getEntityById
   };

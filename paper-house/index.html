@@ -3,13 +3,44 @@
 <head>
   <meta charset="UTF-8">
   <meta name="viewport" content="width=device-width, initial-scale=1.0, viewport-fit=cover">
-  <title>日光纸雕小楼</title>
+  <title>日光纸雕小楼 · 小试AI和十个伙伴的日常</title>
+  <meta name="description" content="推开一栋四层广州纸雕小楼：看十个 AI 小伙伴、老板小试AI和两只猫正在过日子，还能拖起一楼蒸笼送早茶、去二楼听歌。">
+  <meta property="og:type" content="website">
+  <meta property="og:title" content="日光纸雕小楼">
+  <meta property="og:description" content="一栋四层广州纸雕小楼，十个 AI 小伙伴、老板和两只猫正在里面过日子。">
+  <meta property="og:image" content="https://play.aliceljy.xyz/paper-house/assets/share.jpg">
+  <meta property="og:image:width" content="1200">
+  <meta property="og:image:height" content="630">
+  <meta name="twitter:card" content="summary_large_image">
+  <meta name="twitter:title" content="日光纸雕小楼">
+  <meta name="twitter:description" content="一栋四层广州纸雕小楼，十个 AI 小伙伴、老板和两只猫正在里面过日子。">
+  <meta name="twitter:image" content="https://play.aliceljy.xyz/paper-house/assets/share.jpg">
   <link rel="icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 64 64'%3E%3Crect width='64' height='64' rx='16' fill='%23d8eef7'/%3E%3Crect x='14' y='16' width='36' height='36' rx='4' fill='%23faf6ee' stroke='%23e0d6c6' stroke-width='2'/%3E%3Crect x='20' y='22' width='10' height='10' rx='2' fill='%2388c7b2'/%3E%3Crect x='34' y='22' width='10' height='10' rx='2' fill='%23f2c464'/%3E%3Cpath d='M22 52V40a10 10 0 0 1 20 0v12' fill='%23e89c8a'/%3E%3C/svg%3E">
+  <link rel="apple-touch-icon" href="https://play.aliceljy.xyz/paper-house/assets/share.jpg">
+  <script>
+    // 首帧渲染前先定好北京时间时段，避免夜景/傍晚先闪一下白天底色
+    (function () {
+      try {
+        var at = new URLSearchParams(location.search).get("at");
+        var h;
+        if (at && /^\d{1,2}:\d{2}$/.test(at.trim())) {
+          var p = at.trim().split(":");
+          h = Math.max(0, Math.min(23, parseInt(p[0], 10) || 0)) + (parseInt(p[1], 10) || 0) / 60;
+        } else {
+          var now = new Date();
+          var bj = new Date(now.getTime() + now.getTimezoneOffset() * 60000 + 28800000);
+          h = bj.getHours() + bj.getMinutes() / 60;
+        }
+        var phase = (h >= 6 && h < 17) ? "day" : (h >= 17 && h < 19.5) ? "evening" : "night";
+        document.documentElement.setAttribute("data-phase", phase);
+      } catch (e) {}
+    })();
+  </script>
   <link rel="stylesheet" href="styles.css">
 </head>
 <body>
   <div class="app-shell" id="appShell">
-    <!-- 顶部纸签栏（手机竖屏精简一行，桌面端移入侧栏） -->
+    <!-- 顶部纸签栏（手机竖屏精简一行，宽屏/横屏移入侧栏） -->
     <header class="top-bar" aria-label="小楼状态栏">
       <div class="brand-group">
         <h1 class="brand-title">日光纸雕小楼</h1>
@@ -18,7 +49,7 @@
         <span class="paper-pill demo-pill" id="demoPill" hidden>演示</span>
       </div>
       <div class="meta-group">
-        <span class="paper-pill visitor-pill" id="visitorPill" title="正在看小楼的人">在看 0</span>
+        <span class="paper-pill visitor-pill" id="visitorPill" title="正在看小楼的人">连线中</span>
         <button type="button" class="paper-icon-btn" id="ktvToggleBtn" aria-label="二楼唱K点歌" aria-expanded="false" aria-controls="ktvDrawer">
           <span class="icon-note" aria-hidden="true">♪</span>
           <span class="btn-label" id="ktvBtnLabel">唱K</span>
@@ -26,22 +57,46 @@
       </div>
     </header>
 
-    <!-- 主舞台：四层纸雕小楼 -->
+    <!-- 主舞台：四层纸雕小楼（任何尺寸严守 756:1344，绝不变形） -->
     <main class="stage-wrap" id="stageWrap">
       <div class="diorama-frame" id="dioramaFrame">
         <canvas id="houseCanvas" width="756" height="1344" aria-label="四层日光纸雕小楼：四楼泳池与菜地、三楼办公与开会、二楼唱K客厅与吊床、一楼骑楼早茶"></canvas>
 
-        <!-- 屏幕阅读器与键盘无障碍操作层（透明覆盖，不影响视觉） -->
-        <div class="a11y-layer" id="a11yLayer" role="region" aria-label="楼里的小伙伴和互动入口"></div>
+        <!-- 四扇通往主人站点的纸雕小门（每处手机热区 >= 44px，新窗口打开） -->
+        <nav class="portal-layer" aria-label="从这里逛去别处">
+          <a class="portal-door" style="left:67.5%;top:16.4%;" href="https://play.aliceljy.xyz/ai-office/" target="_blank" rel="noopener noreferrer" aria-label="去原来的像素办公室（新窗口打开）">
+            <span class="portal-pill">像素楼 ↗</span>
+          </a>
+          <a class="portal-door" style="left:25.5%;top:36.2%;" href="https://play.aliceljy.xyz/#games" target="_blank" rel="noopener noreferrer" aria-label="去玩小游戏（新窗口打开）">
+            <span class="portal-pill">小游戏 ↗</span>
+          </a>
+          <a class="portal-door" style="left:39.2%;top:54.8%;" href="https://play.aliceljy.xyz/#3d" target="_blank" rel="noopener noreferrer" aria-label="去看 3D 展页（新窗口打开）">
+            <span class="portal-pill">3D展页 ↗</span>
+          </a>
+          <a class="portal-door" style="left:30.2%;top:78.8%;" href="https://aliceljy.xyz/videos/" target="_blank" rel="noopener noreferrer" aria-label="去看她做的短片（新窗口打开）">
+            <span class="portal-pill">短片 ↗</span>
+          </a>
+        </nav>
 
-        <!-- 轻提示浮条（只在需要时出现，例如送出点心、麦克风状态或播放提示） -->
+        <!-- 屏幕阅读器与键盘无障碍操作层 -->
+        <div class="a11y-layer" id="a11yLayer" role="region" aria-label="楼里的小伙伴、客人与互动入口"></div>
+
+        <!-- 放歌收起后一眼可见的正在播放控制条（一眼看出在放哪首 + 一键停） -->
+        <div class="now-playing-bar" id="nowPlayingBar" role="status" aria-live="polite" hidden>
+          <button type="button" class="np-info-btn" id="npOpenBtn" aria-label="打开二楼歌单切换歌曲">
+            <span class="np-dot" aria-hidden="true">♪</span>
+            <span class="np-text" id="npSongText">正在唱《欲言又止》</span>
+          </button>
+          <button type="button" class="np-stop-btn" id="npStopBtn" aria-label="停止播放">■ 停止</button>
+        </div>
+
+        <!-- 轻提示浮条 -->
         <div class="toast-banner" id="toastBanner" role="status" aria-live="polite" hidden></div>
       </div>
     </main>
 
-    <!-- 桌面端右侧纸卡面板 / 手机端底部精简名册条 -->
+    <!-- 桌面/折叠展开/横屏右侧纸卡面板 -->
     <aside class="side-panel" aria-label="小楼花名册与点歌台">
-      <!-- 桌面端抬头 -->
       <section class="paper-card desk-header-card">
         <div class="desk-title-row">
           <h2 class="desk-title">日光纸雕小楼</h2>
@@ -51,16 +106,15 @@
         <p class="desk-sub" id="deskSubText">广州四层小洋楼 · 正在过日子</p>
         <div class="desk-meta-row">
           <span class="paper-pill phase-pill" id="deskPhasePill">早安 · 09:00</span>
-          <span class="paper-pill visitor-pill" id="deskVisitorPill">在看 0</span>
+          <span class="paper-pill visitor-pill" id="deskVisitorPill">连线中</span>
           <span class="paper-pill treat-pill" id="deskTreatPill">已送点心 0 笼</span>
         </div>
       </section>
 
-      <!-- 住户花名册（手机端横向可滑，桌面端网格） -->
       <section class="paper-card roster-card" aria-label="小楼住户">
         <div class="card-head">
           <h3 class="card-title">楼里的人</h3>
-          <span class="card-hint" id="rosterSummary">读取中…</span>
+          <span class="card-hint" id="rosterSummary">正在连线…</span>
         </div>
         <div class="roster-scroller" id="rosterList" role="list"></div>
         <div class="away-strip" id="awayStrip" hidden>
@@ -69,7 +123,6 @@
         </div>
       </section>
 
-      <!-- 蒸笼小玩意状态卡（桌面可见，手机端在画面内直接玩+右下小按钮） -->
       <section class="paper-card steamer-card" aria-label="送早茶小玩意">
         <div class="card-head">
           <h3 class="card-title">一楼早茶蒸笼</h3>
@@ -87,7 +140,6 @@
         </div>
       </section>
 
-      <!-- 桌面端直接可见的二楼唱K点歌单 -->
       <section class="paper-card desk-ktv-card" aria-label="二楼唱K点歌">
         <div class="card-head">
           <h3 class="card-title">二楼唱K · 小试AI 歌单</h3>
@@ -97,19 +149,19 @@
       </section>
     </aside>
 
-    <!-- 手机端底部精简控制条（不遮挡小楼，一屏完整显示） -->
+    <!-- 手机竖屏底部快捷栏（零遮挡、每项至少 44px 高、最右一个人也能顺手点到） -->
     <nav class="mobile-dock" aria-label="楼里快捷栏">
       <div class="mobile-roster-strip" id="mobileRosterStrip" role="list" aria-label="点名字查看谁在干嘛"></div>
       <div class="mobile-mini-tools">
         <button type="button" class="mini-pill-btn" id="mobileMicBtn" aria-pressed="false" title="吹气送蒸笼">
           <span aria-hidden="true">〰</span>
           <span id="mobileMicLabel">吹气</span>
+          <span class="mini-treat-num" id="mobileTreatPill" aria-label="已送出点心笼数">🥟0</span>
         </button>
-        <span class="mini-treat-pill" id="mobileTreatPill" aria-label="已送出点心笼数">🥟 0</span>
       </div>
     </nav>
 
-    <!-- 人物 / 小猫详情浮卡 -->
+    <!-- 人物 / 客人 / 小猫详情浮卡 -->
     <div class="sheet-backdrop" id="detailBackdrop" hidden></div>
     <section class="detail-sheet" id="detailSheet" role="dialog" aria-modal="false" aria-labelledby="detailName" hidden>
       <div class="detail-head">

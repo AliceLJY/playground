@@ -1,4 +1,4 @@
-/* 日光纸雕小楼 — 清爽棉纹纸雕样式系统 */
+/* 日光纸雕小楼 — 清爽棉纹纸雕样式系统（锁定外观，全屏比例严守 756:1344） */
 :root {
   --font-ui: "PingFang SC", "Hiragino Sans GB", "Noto Sans SC", "Microsoft YaHei", system-ui, -apple-system, sans-serif;
 
@@ -6,6 +6,7 @@
   --bg-top: #cfe9f4;
   --bg-mid: #dff1f8;
   --bg-bot: #f4efe3;
+  --frame-placeholder: linear-gradient(180deg, #cbe6f3 0%, #d8eef7 24%, #f4efe5 25%, #f2ebd9 92%, #efe7d8 100%);
   --paper-card: rgba(252, 250, 245, 0.92);
   --paper-card-solid: #fcfaf5;
   --paper-edge: rgba(255, 255, 255, 0.92);
@@ -27,6 +28,7 @@ html[data-phase="evening"] {
   --bg-top: #baa9d8;
   --bg-mid: #ecc0c4;
   --bg-bot: #f7cfa8;
+  --frame-placeholder: linear-gradient(180deg, #b5a6d6 0%, #e7bcc3 25%, #f3d7bd 26%, #f0cfb0 92%, #f2cfa8 100%);
   --paper-card: rgba(255, 247, 239, 0.90);
   --paper-card-solid: #fff7ef;
   --paper-edge: rgba(255, 248, 235, 0.92);
@@ -44,6 +46,7 @@ html[data-phase="night"] {
   --bg-top: #263c65;
   --bg-mid: #35507c;
   --bg-bot: #47638f;
+  --frame-placeholder: linear-gradient(180deg, #273e69 0%, #37527f 25%, #4a6490 26%, #455f8b 92%, #4a648f 100%);
   --paper-card: rgba(244, 241, 232, 0.93);
   --paper-card-solid: #f5f2e9;
   --paper-edge: rgba(255, 250, 236, 0.85);
@@ -79,7 +82,7 @@ html, body {
   -webkit-user-select: none;
 }
 
-/* 细微棉纸底纹（纯CSS噪点感，无外链） */
+/* 细微棉纸底纹 */
 body::before {
   content: "";
   position: fixed;
@@ -93,7 +96,7 @@ body::before {
   background-position: 0 0, 7px 11px;
 }
 
-:where(button, [tabindex]):focus-visible {
+:where(a, button, [tabindex]):focus-visible {
   outline: 2.5px solid var(--focus-ring);
   outline-offset: 2px;
 }
@@ -111,7 +114,8 @@ button:active {
 }
 
 /* =====================================================
-   手机竖屏优先布局（390×844 一屏完整看见整栋四层小楼）
+   手机竖屏优先布局（360×640 / 390×844 / 390×900）
+   所有底部按钮与名册项至少 44px 高、绝不互相遮挡
    ===================================================== */
 .app-shell {
   position: relative;
@@ -119,7 +123,7 @@ button:active {
   max-width: 100vw;
   height: 100dvh;
   display: grid;
-  grid-template-rows: 44px minmax(0, 1fr) 64px;
+  grid-template-rows: 48px minmax(0, 1fr) 58px;
   grid-template-columns: minmax(0, 1fr);
   padding: env(safe-area-inset-top, 0px) 0 env(safe-area-inset-bottom, 0px);
   overflow: hidden;
@@ -130,23 +134,23 @@ button:active {
   display: flex;
   align-items: center;
   justify-content: space-between;
-  gap: 6px;
+  gap: 5px;
   min-width: 0;
   width: 100%;
-  padding: 5px 10px 2px;
+  padding: 2px 8px;
   z-index: 10;
 }
 
 .brand-group, .meta-group {
   display: flex;
   align-items: center;
-  gap: 5px;
+  gap: 4px;
   min-width: 0;
 }
 
 .brand-title {
   margin: 0;
-  font-size: 15px;
+  font-size: 14.5px;
   font-weight: 700;
   letter-spacing: 0.02em;
   color: var(--ink-main);
@@ -162,7 +166,7 @@ html[data-phase="night"] .brand-title {
   display: inline-flex;
   align-items: center;
   gap: 4px;
-  padding: 3px 8px;
+  padding: 3px 7px;
   border-radius: 999px;
   font-size: 11px;
   font-weight: 600;
@@ -187,11 +191,14 @@ html[data-phase="night"] .brand-title {
 }
 
 .roster-empty-hint {
+  display: inline-flex;
+  align-items: center;
+  min-height: 44px;
   font-size: 12px;
   color: var(--ink-sub);
-  padding: 5px 8px;
+  padding: 4px 10px;
   background: var(--pill-bg);
-  border-radius: 10px;
+  border-radius: 12px;
   border: 1px dashed rgba(130, 120, 108, 0.28);
   white-space: nowrap;
 }
@@ -199,8 +206,11 @@ html[data-phase="night"] .brand-title {
 .paper-icon-btn {
   display: inline-flex;
   align-items: center;
-  gap: 4px;
-  padding: 4px 10px;
+  justify-content: center;
+  gap: 3px;
+  min-height: 40px;
+  min-width: 44px;
+  padding: 0 10px;
   border-radius: 999px;
   font-size: 12px;
   font-weight: 600;
@@ -208,6 +218,7 @@ html[data-phase="night"] .brand-title {
   background: var(--paper-card-solid);
   border: 1px solid var(--pill-border);
   box-shadow: 0 2px 6px rgba(60, 70, 80, 0.10);
+  white-space: nowrap;
 }
 .paper-icon-btn:hover {
   box-shadow: 0 3px 10px rgba(60, 70, 80, 0.18);
@@ -222,7 +233,11 @@ html[data-phase="night"] .brand-title {
   font-size: 13px;
 }
 
-/* 舞台容器：严格按 9:16 居中完整放入剩余高度，绝不裁剪楼顶或骑楼 */
+/* =====================================================
+   舞台容器：container-type: size 严锁 756:1344 等比居中
+   任何尺寸（360×640、390×844、904×1000 折叠屏展开、844×390 横放、1920×1080）
+   以及开合、转屏瞬间，数学上都不可能发生一丝一毫变形！
+   ===================================================== */
 .stage-wrap {
   position: relative;
   display: flex;
@@ -233,28 +248,20 @@ html[data-phase="night"] .brand-title {
   width: 100%;
   height: 100%;
   padding: 2px 6px;
+  container-type: size;
 }
 
 .diorama-frame {
   position: relative;
-  height: 100%;
-  max-height: 100%;
-  max-width: 100%;
-  aspect-ratio: 9 / 16;
+  width: min(calc(100cqw - 12px), calc((100cqh - 4px) * 756 / 1344));
+  height: min(calc(100cqh - 4px), calc((100cqw - 12px) * 1344 / 756));
   border-radius: 18px;
   overflow: hidden;
   box-shadow: var(--frame-shadow);
-  background: var(--bg-mid);
+  background: var(--frame-placeholder);
   border: 2px solid var(--paper-edge);
   touch-action: none;
-}
-
-/* 手机竖屏极窄时如果宽度受限，确保以宽度为准依然完整显示 */
-@media (max-width: 859px) {
-  .diorama-frame {
-    width: min(calc(100vw - 12px), calc((100dvh - 116px) * 9 / 16));
-    height: auto;
-  }
+  flex-shrink: 0;
 }
 
 #houseCanvas {
@@ -264,10 +271,67 @@ html[data-phase="night"] .brand-title {
   cursor: pointer;
 }
 
+/* 四扇通往主人站点的纸雕小门（优雅书签纸签，手机每处热区 >= 44×44px） */
+.portal-layer {
+  position: absolute;
+  inset: 0;
+  pointer-events: none;
+  z-index: 6;
+}
+
+.portal-door {
+  position: absolute;
+  transform: translate(-50%, -50%);
+  min-width: 44px;
+  min-height: 44px;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  text-decoration: none;
+  pointer-events: auto;
+  border-radius: 12px;
+  transition: transform 160ms ease-out;
+}
+.portal-door:hover {
+  transform: translate(-50%, -53%) scale(1.04);
+}
+.portal-door:active {
+  transform: translate(-50%, -50%) scale(0.95);
+}
+
+.portal-pill {
+  display: inline-flex;
+  align-items: center;
+  gap: 2px;
+  padding: 2px 6px;
+  border-radius: 999px;
+  font-size: 9.5px;
+  font-weight: 700;
+  line-height: 1.2;
+  letter-spacing: 0.01em;
+  color: #4b4036;
+  background: rgba(255, 252, 245, 0.86);
+  border: 1px solid rgba(186, 162, 132, 0.42);
+  box-shadow: 0 2px 6px rgba(60, 52, 42, 0.14);
+  white-space: nowrap;
+}
+html[data-phase="night"] .portal-pill {
+  background: rgba(255, 248, 228, 0.90);
+  color: #3a3128;
+  border-color: rgba(232, 198, 128, 0.55);
+  box-shadow: 0 2px 8px rgba(15, 24, 46, 0.28);
+}
+.portal-door:hover .portal-pill {
+  background: #fffdf8;
+  border-color: var(--accent-coral);
+  color: #b44d3b;
+}
+
 .a11y-layer {
   position: absolute;
   inset: 0;
   pointer-events: none;
+  z-index: 4;
 }
 .a11y-hotspot {
   position: absolute;
@@ -283,13 +347,67 @@ html[data-phase="night"] .brand-title {
   background: rgba(255, 255, 255, 0.2);
 }
 
-.toast-banner {
+/* 正在放歌且歌单收起时的醒目控制条（一眼看出在放哪首 + 一键停） */
+.now-playing-bar {
   position: absolute;
   left: 50%;
   top: 8px;
   transform: translateX(-50%);
+  display: inline-flex;
+  align-items: center;
+  gap: 4px;
+  max-width: calc(100% - 16px);
+  padding: 2px 4px 2px 8px;
+  border-radius: 999px;
+  background: rgba(255, 248, 244, 0.96);
+  border: 1.5px solid rgba(224, 123, 103, 0.48);
+  box-shadow: 0 6px 18px rgba(72, 42, 36, 0.18);
+  z-index: 18;
+}
+.np-info-btn {
+  display: inline-flex;
+  align-items: center;
+  gap: 5px;
+  min-height: 36px;
+  padding: 0 4px;
+  font-size: 12px;
+  font-weight: 700;
+  color: #9e3d30;
+  min-width: 0;
+}
+.np-text {
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+  max-width: 220px;
+}
+.np-dot {
+  flex-shrink: 0;
+  font-size: 13px;
+  color: #d95d4c;
+}
+.np-stop-btn {
+  flex-shrink: 0;
+  min-height: 34px;
+  min-width: 52px;
+  padding: 0 9px;
+  border-radius: 999px;
+  font-size: 11.5px;
+  font-weight: 700;
+  color: #fffdf8;
+  background: #d96455;
+}
+.np-stop-btn:hover {
+  background: #c24d3e;
+}
+
+.toast-banner {
+  position: absolute;
+  left: 50%;
+  bottom: 10px;
+  transform: translateX(-50%);
   max-width: calc(100% - 20px);
-  padding: 5px 12px;
+  padding: 6px 12px;
   border-radius: 999px;
   font-size: 11.5px;
   font-weight: 600;
@@ -305,11 +423,13 @@ html[data-phase="night"] .brand-title {
   pointer-events: none;
 }
 
-/* 手机端底部精简名册条 */
+/* =====================================================
+   手机竖屏底部快捷栏：无遮挡、无渐变盖字、所有按钮 >= 44px 高
+   ===================================================== */
 .mobile-dock {
   display: flex;
   align-items: center;
-  gap: 6px;
+  gap: 8px;
   min-width: 0;
   width: 100%;
   overflow: hidden;
@@ -325,10 +445,8 @@ html[data-phase="night"] .brand-title {
   gap: 6px;
   overflow-x: auto;
   scroll-snap-type: x proximity;
-  padding: 4px 16px 4px 2px;
+  padding: 2px 6px 2px 2px;
   scrollbar-width: none;
-  -webkit-mask-image: linear-gradient(to right, #000 0%, #000 88%, transparent 100%);
-  mask-image: linear-gradient(to right, #000 0%, #000 88%, transparent 100%);
 }
 .mobile-roster-strip::-webkit-scrollbar {
   display: none;
@@ -340,8 +458,9 @@ html[data-phase="night"] .brand-title {
   display: inline-flex;
   align-items: center;
   gap: 5px;
-  padding: 6px 9px;
-  border-radius: 12px;
+  min-height: 44px;
+  padding: 0 11px;
+  border-radius: 13px;
   background: var(--paper-card);
   border: 1px solid var(--pill-border);
   box-shadow: 0 2px 6px rgba(60, 70, 80, 0.08);
@@ -354,8 +473,8 @@ html[data-phase="night"] .brand-title {
   box-shadow: 0 4px 10px rgba(60, 70, 80, 0.14);
 }
 .roster-chip.is-away {
-  opacity: 0.72;
-  background: rgba(246, 243, 236, 0.76);
+  opacity: 0.78;
+  background: rgba(246, 243, 236, 0.82);
 }
 .roster-chip.is-selected {
   border-color: var(--accent-coral);
@@ -371,7 +490,7 @@ html[data-phase="night"] .brand-title {
   box-shadow: 0 1px 2px rgba(0, 0, 0, 0.15);
 }
 .chip-state {
-  font-size: 10px;
+  font-size: 10.5px;
   font-weight: 500;
   color: var(--ink-sub);
 }
@@ -379,55 +498,57 @@ html[data-phase="night"] .brand-title {
 .mobile-mini-tools {
   flex-shrink: 0;
   display: flex;
-  flex-direction: column;
-  align-items: flex-end;
-  gap: 3px;
+  align-items: center;
+  padding-left: 6px;
+  border-left: 1px dashed rgba(130, 122, 112, 0.28);
 }
 
 .mini-pill-btn {
   display: inline-flex;
   align-items: center;
-  gap: 3px;
-  padding: 4px 8px;
-  border-radius: 999px;
-  font-size: 11px;
+  justify-content: center;
+  gap: 4px;
+  min-height: 44px;
+  min-width: 44px;
+  padding: 0 10px;
+  border-radius: 13px;
+  font-size: 11.5px;
   font-weight: 600;
   background: var(--paper-card-solid);
   border: 1px solid var(--pill-border);
   box-shadow: 0 2px 6px rgba(60, 70, 80, 0.08);
+  white-space: nowrap;
 }
 .mini-pill-btn[aria-pressed="true"] {
   background: #dff3ea;
   color: #256b52;
   border-color: rgba(94, 165, 139, 0.45);
 }
-
-.mini-treat-pill {
-  font-size: 10px;
-  font-weight: 600;
-  color: var(--ink-sub);
-  background: var(--pill-bg);
-  padding: 2px 7px;
+.mini-treat-num {
+  font-size: 11px;
+  color: #9e5c1f;
+  background: #fdf0d5;
+  padding: 2px 6px;
   border-radius: 999px;
-  border: 1px solid var(--pill-border);
 }
 
-/* 手机端隐藏桌面侧栏 */
 .side-panel {
   display: none;
 }
 
 /* =====================================================
-   桌面端双栏画框布局（1280×800 舒朗大方）
+   宽屏 / 折叠屏展开（904×1000）/ 手机横放（844×390）/ 桌面（1280×800、1920×1080）
+   双栏画框布局：小楼严守 756:1344 且吃满可用高度，右侧卡片舒适排布！
    ===================================================== */
-@media (min-width: 860px) {
+@media (min-width: 740px), (orientation: landscape) and (min-width: 580px) {
   .app-shell {
-    grid-template-rows: 1fr;
-    grid-template-columns: minmax(380px, auto) minmax(340px, 410px);
-    justify-content: center;
+    grid-template-rows: minmax(0, 1fr);
+    grid-template-columns: minmax(0, 1.25fr) minmax(290px, 400px);
+    max-width: 1180px;
+    margin: 0 auto;
     align-items: center;
-    gap: 28px;
-    padding: 20px 32px;
+    gap: 20px;
+    padding: 14px 20px;
   }
 
   .top-bar, .mobile-dock {
@@ -435,23 +556,24 @@ html[data-phase="night"] .brand-title {
   }
 
   .stage-wrap {
-    height: calc(100dvh - 40px);
+    height: 100%;
+    max-height: 960px;
     padding: 0;
   }
 
   .diorama-frame {
-    height: 100%;
-    max-height: 920px;
-    border-radius: 24px;
-    border-width: 4px;
+    width: min(100cqw, calc(100cqh * 756 / 1344));
+    height: min(100cqh, calc(100cqw * 1344 / 756));
+    border-radius: 22px;
+    border-width: 3px;
   }
 
   .side-panel {
     display: flex;
     flex-direction: column;
     gap: 9px;
-    height: calc(100dvh - 36px);
-    max-height: 920px;
+    height: 100%;
+    max-height: 960px;
     overflow-y: auto;
     padding: 2px 4px 2px 2px;
     scrollbar-width: thin;
@@ -513,10 +635,12 @@ html[data-phase="night"] .brand-title {
   }
   .roster-scroller .roster-chip {
     justify-content: flex-start;
+    min-height: 32px;
     padding: 5px 8px;
     width: 100%;
     overflow: hidden;
     font-size: 11.5px;
+    border-radius: 10px;
   }
   .roster-scroller .chip-name {
     overflow: hidden;
@@ -594,11 +718,43 @@ html[data-phase="night"] .brand-title {
   }
 }
 
+/* 手机横放（高 <= 460px，如 844×390）：紧凑双栏，小楼吃满几乎全部视口高度，右边轻松滑看名册与歌单！ */
+@media (orientation: landscape) and (max-height: 460px) {
+  .app-shell {
+    grid-template-columns: minmax(0, 1fr) minmax(300px, 52vw);
+    gap: 12px;
+    padding: 6px 14px;
+  }
+  .diorama-frame {
+    border-radius: 14px;
+    border-width: 2px;
+  }
+  .portal-pill {
+    font-size: 9px;
+    padding: 2px 5px;
+  }
+  .side-panel {
+    gap: 7px;
+  }
+  .paper-card {
+    padding: 8px 10px;
+    border-radius: 13px;
+  }
+  .desk-title {
+    font-size: 15px;
+  }
+  .desk-sub {
+    display: none;
+  }
+}
+
 .paper-btn {
   display: inline-flex;
   align-items: center;
+  justify-content: center;
   gap: 5px;
-  padding: 6px 11px;
+  min-height: 36px;
+  padding: 6px 12px;
   border-radius: 10px;
   font-size: 12px;
   font-weight: 600;
@@ -624,7 +780,7 @@ html[data-phase="night"] .brand-title {
 }
 
 /* =====================================================
-   唱K 歌单样式（手机抽屉 & 桌面卡片共用）
+   唱K 歌单样式
    ===================================================== */
 .song-list {
   display: flex;
@@ -638,6 +794,7 @@ html[data-phase="night"] .brand-title {
   justify-content: space-between;
   gap: 8px;
   width: 100%;
+  min-height: 44px;
   padding: 7px 10px;
   border-radius: 11px;
   background: rgba(255, 255, 255, 0.72);
@@ -645,6 +802,9 @@ html[data-phase="night"] .brand-title {
   text-align: left;
   font-size: 12.5px;
   color: var(--ink-main);
+}
+.desk-ktv-card .song-item {
+  min-height: 32px;
 }
 .song-item:hover {
   background: rgba(255, 255, 255, 0.96);
@@ -763,11 +923,11 @@ html[data-phase="night"] .brand-title {
 }
 
 .close-btn {
-  width: 32px;
-  height: 32px;
+  width: 44px;
+  height: 44px;
   border-radius: 50%;
   background: rgba(130, 120, 108, 0.12);
-  font-size: 19px;
+  font-size: 20px;
   line-height: 1;
   color: var(--ink-sub);
   display: inline-flex;
@@ -817,7 +977,6 @@ html[data-phase="night"] .brand-title {
   display: none;
 }
 
-/* 减少动态偏好：关闭一切过渡晃动 */
 @media (prefers-reduced-motion: reduce) {
   *, *::before, *::after {
     transition-duration: 0.01ms !important;

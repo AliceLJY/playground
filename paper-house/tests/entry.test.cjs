@@ -10,9 +10,10 @@ test('页面引用的脚本、样式都在，整页不超过 6MB',()=>{
   const size=['index.html','styles.css','js','assets'].flatMap(p=>fs.statSync(path.join(DIR,p)).isDirectory()?walk(path.join(DIR,p)):[path.join(DIR,p)]).reduce((n,f)=>n+fs.statSync(f).size,0);
   assert.ok(size<6e6,`${size} 字节`);
 });
-test('只连自己的状态接口和自己网站上的歌',()=>{
+test('只连自己的办公室接口、自己网站上的歌、四扇门和分享图',()=>{
   const urls=[...['index.html','styles.css',...js].map(read).join('\n').matchAll(/https?:\/\/[^\s"'`)<>]+/g)].map(m=>m[0]).filter(u=>!u.startsWith('http://www.w3.org/'));
-  assert.ok(urls.length); for(const u of urls) assert.match(u,/^https:\/\/(mac-mini\.tail791fb9\.ts\.net:8443\/office\/|aliceljy\.xyz\/songs\/)/,u);
+  assert.ok(urls.length); for(const u of urls) assert.match(u,/^https:\/\/(mac-mini\.tail791fb9\.ts\.net:8443\/office\/(api\/state|visit|treat)$|aliceljy\.xyz\/(songs\/|videos\/$)|play\.aliceljy\.xyz\/(#games|#3d|ai-office\/|paper-house\/assets\/share\.jpg)$)/,u);
+  assert.ok(fs.statSync(path.join(DIR,'assets','share.jpg')).size<200e3,'分享图太大');
 });
 test('歌单和像素办公室 K 房是同一批公开过的歌',()=>{
   const office=fs.readFileSync(path.join(DIR,'..','ai-office','office.js'),'utf8'); const i=office.indexOf('const SONGS = [');
