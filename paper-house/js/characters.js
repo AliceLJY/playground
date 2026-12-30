@@ -1678,7 +1678,9 @@ window.HOUSE_CHARACTERS = (function () {
 
     // 独一无二的纸雕头饰
     ctx.save();
-    ctx.translate(0, -10.5);
+    // 眼镜要跟着眼睛走（眼睛随朝向偏 lookX），别的头饰照旧戴在头顶
+    if (st.headgear === "glasses") ctx.translate(lookX, -5.7);
+    else ctx.translate(0, -10.5);
     drawHeadgear(ctx, st.headgear, st.accent, st.shirt, light);
     ctx.restore();
 
