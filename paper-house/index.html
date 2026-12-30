@@ -18,10 +18,14 @@
   <link rel="icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 64 64'%3E%3Crect width='64' height='64' rx='16' fill='%23d8eef7'/%3E%3Crect x='14' y='16' width='36' height='36' rx='4' fill='%23faf6ee' stroke='%23e0d6c6' stroke-width='2'/%3E%3Crect x='20' y='22' width='10' height='10' rx='2' fill='%2388c7b2'/%3E%3Crect x='34' y='22' width='10' height='10' rx='2' fill='%23f2c464'/%3E%3Cpath d='M22 52V40a10 10 0 0 1 20 0v12' fill='%23e89c8a'/%3E%3C/svg%3E">
   <link rel="apple-touch-icon" href="https://play.aliceljy.xyz/paper-house/assets/share.jpg">
   <script>
-    // 首帧渲染前先定好北京时间时段，避免夜景/傍晚先闪一下白天底色
+    // 首帧渲染前先定好北京时间时段与壁纸模式，避免夜景/傍晚或壁纸模式先闪一下
     (function () {
       try {
-        var at = new URLSearchParams(location.search).get("at");
+        var sp = new URLSearchParams(location.search);
+        if (sp.get("wall") === "1") {
+          document.documentElement.setAttribute("data-wall", "1");
+        }
+        var at = sp.get("at");
         var h;
         if (at && /^\d{1,2}:\d{2}$/.test(at.trim())) {
           var p = at.trim().split(":");
@@ -39,6 +43,7 @@
   <link rel="stylesheet" href="styles.css">
 </head>
 <body>
+  <canvas id="wallBackdropCanvas" class="wall-backdrop-canvas" aria-hidden="true"></canvas>
   <div class="app-shell" id="appShell">
     <!-- 顶部纸签栏（手机竖屏精简一行，宽屏/横屏移入侧栏） -->
     <header class="top-bar" aria-label="小楼状态栏">
@@ -161,6 +166,24 @@
       </div>
     </nav>
 
+    <!-- 桌面壁纸模式 (?wall=1) 专用：贴在天空右侧的一小张安静纸条（零按钮、不可点、隔一臂距离清晰可读） -->
+    <aside class="wall-note" id="wallNote" aria-hidden="true">
+      <div class="wall-note-head">
+        <span class="wall-clock-time" id="wallClockTime">09:00</span>
+        <span class="wall-clock-greet" id="wallClockGreet">早安</span>
+        <span class="wall-badge" id="wallModeBadge" hidden>演示</span>
+      </div>
+      <div class="wall-note-row">
+        <span class="wall-row-label">正忙</span>
+        <div class="wall-people" id="wallBusyList"></div>
+      </div>
+      <div class="wall-note-row">
+        <span class="wall-row-label">歇着</span>
+        <div class="wall-people" id="wallRestList"></div>
+      </div>
+      <p class="wall-visitor-line" id="wallVisitorLine" hidden></p>
+    </aside>
+
     <!-- 人物 / 客人 / 小猫详情浮卡 -->
     <div class="sheet-backdrop" id="detailBackdrop" hidden></div>
     <section class="detail-sheet" id="detailSheet" role="dialog" aria-modal="false" aria-labelledby="detailName" hidden>
@@ -202,6 +225,7 @@
   <script src="js/characters.js"></script>
   <script src="js/steamer-toy.js"></script>
   <script src="js/ktv.js"></script>
+  <script src="js/wall.js"></script>
   <script src="js/app.js"></script>
 </body>
 </html>

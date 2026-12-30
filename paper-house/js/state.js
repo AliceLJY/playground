@@ -85,6 +85,7 @@ window.HOUSE_STATE = (function () {
 
   const params = new URLSearchParams(window.location.search);
   const forcedDemo = params.get("demo") === "1";
+  const wallMode = params.get("wall") === "1";
   const forcedAt = params.get("at");
 
   // 已见过的 treats 时间戳（首次打开时把历史旧记录全部吞掉，不重放！）
@@ -181,6 +182,7 @@ window.HOUSE_STATE = (function () {
       mode: current.mode,
       isConnecting: current.mode === "connecting",
       isDemo: current.mode === "demo",
+      isWall: wallMode,
       data: current.data,
       phase: current.phase,
       timeLabel: current.timeLabel,
@@ -301,9 +303,9 @@ window.HOUSE_STATE = (function () {
     startDemoInterval();
   }
 
-  // 打招呼：仅在真实在线且页面可见时，随每 10 秒轮询发一次；演示时不打招呼！
+  // 打招呼：仅在真实在线、非壁纸模式且页面可见时发一次；演示与壁纸模式都不打招呼！
   function sayHello() {
-    if (forcedDemo || current.mode !== "live" || document.hidden) return;
+    if (forcedDemo || wallMode || current.mode !== "live" || document.hidden) return;
     const url = `${C.VISIT_URL}?v=${encodeURIComponent(visitorTag)}&s=${encodeURIComponent(visitorSource)}`;
     const controller = new AbortController();
     const tid = window.setTimeout(() => controller.abort(), C.FETCH_TIMEOUT_MS);
@@ -317,9 +319,9 @@ window.HOUSE_STATE = (function () {
       .finally(() => clearTimeout(tid));
   }
 
-  // 真实送点心：演示时不发；429 或断网当没事，不报错不吓人！
+  // 真实送点心：演示与壁纸模式都不发；429 或断网当没事，不报错不吓人！
   async function sendRealTreat() {
-    if (forcedDemo || current.mode !== "live") {
+    if (forcedDemo || wallMode || current.mode !== "live") {
       return { sent: false, demo: true };
     }
     const controller = new AbortController();

@@ -2,7 +2,7 @@
 
 [中文](README_CN.md)
 
-Another face for the pixel office: a four-storey Guangzhou arcade house in cut paper, sliced open. Swimming and vegetables on the roof, work on the third floor, singing on the second, morning tea downstairs. Alice's ten AI teammates live here with her and two cats. Who is busy and who is resting comes from the same live feed as the [pixel office](../ai-office/); when the feed cannot be reached it plays a fictional day and says so.
+The new face of the [pixel office](../ai-office/) and the front door of Alice's site: a four-storey Guangzhou arcade house in cut paper, sliced open. Swimming and vegetables on the roof, work on the third floor, singing on the second, morning tea downstairs. Alice's ten AI teammates live here with her and two cats. Who is busy and who is resting comes from the same live feed as the old office; when the feed cannot be reached it plays a fictional day and says so.
 
 - Hold the steaming bamboo basket on the ground floor and drag it up. Whoever you bring it to gets dim sum. You can also lift it by blowing at the phone, which needs the microphone; nothing requires it.
 - Visitors walk in as paper people in straw hats; the one marked 「你」 is you. Dim sum you deliver also reaches the pixel office, once a minute.
@@ -11,7 +11,7 @@ Another face for the pixel office: a four-storey Guangzhou arcade house in cut p
 - The button at the top right plays Alice's songs. They load only when tapped, from her own site.
 - Day, dusk and night follow Beijing time. Add `?at=20:30` to see that hour, `?demo=1` to force the demo.
 
-This is a preview and is not on the front page yet.
+A link ending in `#ktv` opens the song list. `?wall=1` is the desktop wallpaper: it fills a landscape screen, has no buttons, does not count as a visitor and stays at 20 frames a second or less.
 
 ## Files
 

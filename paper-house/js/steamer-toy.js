@@ -549,8 +549,9 @@ window.HOUSE_STEAMER = (function () {
       ctx.stroke();
       ctx.restore();
 
-      // 极淡的小小向上浮标提示（仅在待机且尚未送过任何点心时出现，纯图形无文字！）
-      if (mode === "idle" && deliveredCount === 0 && !reduced) {
+      // 极淡的小小向上浮标提示（仅在非壁纸模式待机且尚未送过任何点心时出现，纯图形无文字！）
+      const isWall = document.documentElement.getAttribute("data-wall") === "1";
+      if (!isWall && mode === "idle" && deliveredCount === 0 && !reduced) {
         const up = Math.sin(t * 3.2) * 3;
         ctx.save();
         ctx.globalAlpha = 0.72;

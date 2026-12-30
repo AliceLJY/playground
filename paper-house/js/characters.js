@@ -198,15 +198,16 @@ window.HOUSE_CHARACTERS = (function () {
     return spots[(preferredIdx || 0) % spots.length];
   }
 
-  // 同步来逛的客人数量（最多 6 位，第一位标为「你」；多了从一楼进门逛，少了从一楼出门！）
-  function syncVisitors(count, isInitial) {
+  // 同步来逛的客人数量（最多 6 位；普通模式第一位标「你」，壁纸模式自己不算客人不标「你」！）
+  function syncVisitors(count, isInitial, opts) {
+    const markSelf = !(opts && opts.markSelf === false);
     const target = Math.max(0, Math.min(6, Math.floor(count || 0)));
     const active = visitors.filter((v) => !v.leaving);
 
-    // 1. 需要新增客人（确保至少第一位是「你」）
+    // 1. 需要新增客人
     while (active.length < target) {
       const hasSelf = visitors.some((v) => !v.leaving && v.isSelf);
-      const isSelf = !hasSelf;
+      const isSelf = markSelf && !hasSelf;
       const idx = active.length;
       const entrySide = idx % 2 === 0 ? 112 : 644;
       const spot = pickVisitorSpot(null, isSelf ? 0 : idx + 1);

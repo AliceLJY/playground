@@ -5,7 +5,14 @@
   const CHARS = window.HOUSE_CHARACTERS;
   const STEAMER = window.HOUSE_STEAMER;
   const KTV = window.HOUSE_KTV;
+  const WALL = window.HOUSE_WALL;
 
+  const isWall = new URLSearchParams(window.location.search).get("wall") === "1";
+  if (isWall) {
+    document.documentElement.setAttribute("data-wall", "1");
+  }
+
+  const dioramaFrame = document.getElementById("dioramaFrame");
   const canvas = document.getElementById("houseCanvas");
   const ctx = canvas.getContext("2d");
   const a11yLayer = document.getElementById("a11yLayer");
@@ -127,20 +134,20 @@
     showToast(`热乎的${treatName}送到 ${recipientName} 手边啦！`, 2600);
   });
 
-  // 收到别人送来的新点心时，楼里立刻开心回应！
+  // 收到别人送来的新点心时，楼里立刻开心回应！（壁纸模式只画画面，不弹提示条）
   STATE.onIncomingTreat((t) => {
     const kindName = (C.TREAT_KIND_NAMES && C.TREAT_KIND_NAMES[t.kind]) || "好吃的";
     STEAMER.spawnIncomingTreatVisual(t.kind);
     CHARS.triggerIncomingTreat(kindName);
-    showToast(`有客人送来了${kindName}～`, 3200);
+    if (!isWall) showToast(`有客人送来了${kindName}～`, 3200);
   });
 
-  // 计算展示的在看人数（接口已含自己，绝不盲目 +1；仅在首次招呼还没被计入返回 0 时保底显示 1）
+  // 计算展示的在看人数（桌面壁纸模式自己不算客人，绝不保底加到 1；普通模式接口已含自己，仅首次招呼未算进返回 0 时保底 1）
   function computeDisplayVisitors(snap) {
     if (snap.isConnecting) return null;
     const raw = typeof snap.data.visitors === "number" ? snap.data.visitors : 0;
+    if (isWall) return Math.max(0, raw);
     if (snap.isDemo) return Math.max(1, raw);
-    // 真实在线时你本人正在看，第一次招呼还没算进接口返回 0 时不显示「在看 0」
     return raw < 1 ? 1 : raw;
   }
 
@@ -528,6 +535,7 @@
   }
 
   canvas.addEventListener("pointerdown", (ev) => {
+    if (isWall) return;
     const { x, y } = clientToCanvas(ev);
 
     if (STEAMER.isPickingTarget()) {
@@ -562,6 +570,7 @@
   });
 
   canvas.addEventListener("pointermove", (ev) => {
+    if (isWall) return;
     const { x, y } = clientToCanvas(ev);
     if (STEAMER.onPointerMove(x, y, ev.pointerId)) {
       canvas.style.cursor = "grabbing";
@@ -667,6 +676,43 @@
     }
   }
 
+  // ======================================================
+  // #ktv 锚点支持（普通模式打开 #ktv 直接亮出二楼歌单，绝不自动放歌！）
+  // ======================================================
+  let ktvHighlightTimer = null;
+  function handleKtvHash() {
+    if (isWall) return;
+    if ((window.location.hash || "").toLowerCase() !== "#ktv") return;
+    const isMobilePortrait = window.innerWidth < 740 && window.innerHeight > 460;
+    if (isMobilePortrait) {
+      openKtvDrawer();
+    } else {
+      const card = document.querySelector(".desk-ktv-card");
+      if (card) {
+        card.scrollIntoView({ behavior: reducedMotion ? "auto" : "smooth", block: "center" });
+        card.classList.add("is-ktv-highlight");
+        if (ktvHighlightTimer) clearTimeout(ktvHighlightTimer);
+        ktvHighlightTimer = window.setTimeout(() => {
+          card.classList.remove("is-ktv-highlight");
+        }, 3600);
+      }
+    }
+  }
+  window.addEventListener("hashchange", handleKtvHash);
+
+  // 壁纸模式初始化：6 小时安全刷新 + 监听窗口变化重绘全屏无缝背景
+  function syncWallBackdrop() {
+    if (!isWall || !WALL || !dioramaFrame) return;
+    WALL.renderBackdrop(currentSnap.phase || "day", dioramaFrame.getBoundingClientRect());
+  }
+  if (isWall && WALL) {
+    WALL.scheduleSafeReload();
+    window.addEventListener("resize", () => {
+      WALL.invalidate();
+      syncWallBackdrop();
+    });
+  }
+
   // 启动状态引擎再订阅
   STATE.start();
 
@@ -679,42 +725,65 @@
 
     const dispVis = computeDisplayVisitors(snap);
     if (dispVis !== null) {
-      CHARS.syncVisitors(dispVis, isFirstVisitorSync);
+      CHARS.syncVisitors(dispVis, isFirstVisitorSync, { markSelf: !isWall });
       isFirstVisitorSync = false;
     } else {
-      CHARS.syncVisitors(0, true);
+      CHARS.syncVisitors(0, true, { markSelf: !isWall });
     }
 
-    renderRosterUI(snap);
+    if (isWall && WALL) {
+      WALL.updateWallNote(snap);
+      syncWallBackdrop();
+    } else {
+      renderRosterUI(snap);
+    }
   });
 
   KTV.subscribe((ktvState) => {
     renderSongLists(ktvState);
-    renderRosterUI(currentSnap);
+    if (!isWall) renderRosterUI(currentSnap);
   });
 
+  // 首次打开带 #ktv 时立刻展开/点亮歌单
+  if (!isWall && (window.location.hash || "").toLowerCase() === "#ktv") {
+    window.setTimeout(handleKtvHash, 120);
+  }
+
   // ======================================================
-  // 渲染循环 + 切后台立刻停画、切回来马上续画！
+  // 渲染循环 + 切后台立刻停画 + 壁纸模式省电限频（严格 <= 20 帧/秒）
   // ======================================================
   let rafId = null;
   let lastMs = performance.now();
+  let lastDrawMs = 0;
+  const WALL_MIN_FRAME_MS = 56; // 约 17.8 fps，严格不超过 20 fps（120Hz ProMotion 同样省电！）
   window.__paperHouseFrameCount = 0;
+  window.__paperHouseDrawCount = 0;
 
   function frame(nowMs) {
     if (document.hidden) {
       rafId = null;
       return;
     }
+    if (isWall && lastDrawMs > 0 && nowMs - lastDrawMs < WALL_MIN_FRAME_MS) {
+      rafId = window.requestAnimationFrame(frame);
+      return;
+    }
+    lastDrawMs = nowMs;
     window.__paperHouseFrameCount += 1;
-    const dt = Math.min(0.05, Math.max(0.001, (nowMs - lastMs) / 1000));
+    window.__paperHouseDrawCount += 1;
+    const dt = Math.min(0.1, Math.max(0.001, (nowMs - lastMs) / 1000));
     lastMs = nowMs;
     const nowSec = nowMs / 1000;
     const phase = currentSnap.phase || "day";
 
+    if (isWall && WALL) {
+      syncWallBackdrop();
+    }
+
     STEAMER.update(dt, nowSec, reducedMotion);
     CHARS.update(dt, nowSec, {
       reducedMotion,
-      isPlayingSong: currentKtv.isPlaying,
+      isPlayingSong: !isWall && currentKtv.isPlaying,
       steamerPos: STEAMER.getPosition()
     });
 
@@ -741,19 +810,19 @@
     drawAmbientEffects(nowSec, phase);
 
     CHARS.renderAll(ctx, ready ? bg : null, nowSec, phase, reducedMotion, {
-      selectedId,
-      hoveredId,
-      isPlayingSong: currentKtv.isPlaying
+      selectedId: isWall ? null : selectedId,
+      hoveredId: isWall ? null : hoveredId,
+      isPlayingSong: !isWall && currentKtv.isPlaying
     });
 
     STEAMER.render(ctx, nowSec, phase, reducedMotion);
 
     CHARS.renderOverlays(ctx, nowSec, phase, {
-      selectedId,
-      hoveredId
+      selectedId: isWall ? null : selectedId,
+      hoveredId: isWall ? null : hoveredId
     });
 
-    if (currentSnap.isConnecting) {
+    if (!isWall && currentSnap.isConnecting) {
       ctx.save();
       ctx.font = "600 13px 'PingFang SC', 'Hiragino Sans GB', sans-serif";
       const msg = "正在连线小楼，看看小伙伴在忙什么…";
