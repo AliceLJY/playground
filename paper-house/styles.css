@@ -1048,7 +1048,7 @@ html[data-wall="1"] .stage-wrap {
   width: 100vw;
   height: calc(100vh - 44px);
   max-height: none;
-  padding: 0 clamp(140px, 16vw, 260px) 0 0;
+  padding: 0 clamp(140px, 16vw, 320px) 0 0;
   display: flex;
   align-items: flex-end;
   justify-content: center;
@@ -1063,16 +1063,9 @@ html[data-wall="1"] .diorama-frame {
   border-radius: 0;
   box-shadow: none;
   background: transparent;
-  overflow: hidden;
-  /* 左右 10px/9px + 顶部 16px 柔和羽化（避开夜空星星与屋檐），与全屏延展天空/围墙/地面零拼缝融合！ */
-  -webkit-mask-image:
-    linear-gradient(to right, transparent 0px, #000 10px, #000 calc(100% - 9px), transparent 100%),
-    linear-gradient(to bottom, transparent 0px, #000 16px, #000 100%);
-  -webkit-mask-composite: source-in;
-  mask-image:
-    linear-gradient(to right, transparent 0px, #000 10px, #000 calc(100% - 9px), transparent 100%),
-    linear-gradient(to bottom, transparent 0px, #000 16px, #000 100%);
-  mask-composite: intersect;
+  overflow: visible;
+  -webkit-mask-image: none;
+  mask-image: none;
 }
 
 html[data-wall="1"] #houseCanvas {

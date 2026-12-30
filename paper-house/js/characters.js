@@ -148,10 +148,28 @@ window.HOUSE_CHARACTERS = (function () {
   let hammockCacheCanvas = null;
   let hammockCachePhase = "";
 
+  function drawBgRegion(targetCtx, bgImg, x, y, w, h, dx, dy) {
+    const outX = dx === undefined ? x : dx;
+    const outY = dy === undefined ? y : dy;
+    if (bgImg.__wallAnchor) {
+      const a = bgImg.__wallAnchor;
+      const iw = bgImg.naturalWidth;
+      const ih = bgImg.naturalHeight;
+      const sx = iw * (a.x + (x / C.W) * a.w);
+      const sy = ih * (a.y + (y / C.H) * a.h);
+      const sw = iw * ((w / C.W) * a.w);
+      const sh = ih * ((h / C.H) * a.h);
+      targetCtx.drawImage(bgImg, sx, sy, sw, sh, outX, outY, w, h);
+    } else {
+      targetCtx.drawImage(bgImg, x, y, w, h, outX, outY, w, h);
+    }
+  }
+
   function getHammockForeground(bgImg, phase) {
     if (!bgImg || !bgImg.complete || !bgImg.naturalWidth) return null;
     if (!hammockMaskImg.complete || !hammockMaskImg.naturalWidth) return null;
-    if (hammockCacheCanvas && hammockCachePhase === phase) return hammockCacheCanvas;
+    const cacheKey = `${phase}|${bgImg.__wallAnchor ? "wall" : "house"}`;
+    if (hammockCacheCanvas && hammockCachePhase === cacheKey) return hammockCacheCanvas;
     const occ = C.HAMMOCK_OCC;
     const c = hammockCacheCanvas || document.createElement("canvas");
     c.width = occ.w;
@@ -159,12 +177,12 @@ window.HOUSE_CHARACTERS = (function () {
     const g = c.getContext("2d");
     g.clearRect(0, 0, occ.w, occ.h);
     g.globalCompositeOperation = "source-over";
-    g.drawImage(bgImg, occ.x, occ.y, occ.w, occ.h, 0, 0, occ.w, occ.h);
+    drawBgRegion(g, bgImg, occ.x, occ.y, occ.w, occ.h, 0, 0);
     g.globalCompositeOperation = "destination-in";
     g.drawImage(hammockMaskImg, 0, 0, occ.w, occ.h);
     g.globalCompositeOperation = "source-over";
     hammockCacheCanvas = c;
-    hammockCachePhase = phase;
+    hammockCachePhase = cacheKey;
     return c;
   }
 
@@ -2338,15 +2356,15 @@ window.HOUSE_CHARACTERS = (function () {
         ctx.save();
         ctx.globalAlpha = occ.alpha;
         if (key === "pool") {
-          ctx.drawImage(bgImg, occ.x, occ.y, occ.w, occ.h, occ.x, occ.y, occ.w, occ.h);
+          drawBgRegion(ctx, bgImg, occ.x, occ.y, occ.w, occ.h);
         } else if (key === "table1fl" || key === "table1fr" || key === "table3f") {
           ctx.beginPath();
           ctx.ellipse(occ.x + occ.w / 2, occ.y + 24, occ.w * 0.48, 22, 0, 0, Math.PI * 2);
           ctx.rect(occ.x + occ.w * 0.25, occ.y + 22, occ.w * 0.5, occ.h - 22);
           ctx.clip();
-          ctx.drawImage(bgImg, occ.x, occ.y, occ.w, occ.h, occ.x, occ.y, occ.w, occ.h);
+          drawBgRegion(ctx, bgImg, occ.x, occ.y, occ.w, occ.h);
         } else if (key === "desk3f") {
-          ctx.drawImage(bgImg, occ.x, occ.y, occ.w, occ.h, occ.x, occ.y, occ.w, occ.h);
+          drawBgRegion(ctx, bgImg, occ.x, occ.y, occ.w, occ.h);
         }
         ctx.restore();
       });

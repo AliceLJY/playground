@@ -78,10 +78,13 @@
     if (reducedMotion) STEAMER.stopMic();
   });
 
-  // 按需加载三时段纸雕底图 + 平滑淡入（未下载完前画柔和纸雕骨架，不白屏、不跳一下！）
+  // 按需加载三时段纸雕底图 + 平滑淡入（普通模式只载 house-*.webp，壁纸模式只载 wall-*.webp！）
   const bgImages = {};
   const bgLoadedAt = {};
   function getBgImage(phase) {
+    if (isWall && WALL) {
+      return WALL.getWallImage(phase);
+    }
     if (!bgImages[phase]) {
       const img = new Image();
       img.decoding = "async";
@@ -791,7 +794,13 @@
     const bg = getBgImage(phase);
     const ready = !!(bg && bg.complete && bg.naturalWidth > 0);
 
-    if (!ready) {
+    if (isWall) {
+      // 壁纸模式：整幅宽屏底图（含锁定原位小楼）由底层 #wallBackdropCanvas 一次性绘出，
+      // 上层 #houseCanvas 保持透明，只叠加小人、两只猫、客人、蒸笼与吊床前景，从根源上杜绝任何拼缝！
+      if (!ready) {
+        drawPlaceholderHouse(phase);
+      }
+    } else if (!ready) {
       drawPlaceholderHouse(phase);
     } else {
       const elapsedLoad = bgLoadedAt[phase] ? nowMs - bgLoadedAt[phase] : 999;
