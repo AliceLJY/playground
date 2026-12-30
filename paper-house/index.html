@@ -169,17 +169,16 @@
     <!-- 桌面壁纸模式 (?wall=1) 专用：贴在天空右侧的一小张安静纸条（零按钮、不可点、隔一臂距离清晰可读） -->
     <aside class="wall-note" id="wallNote" aria-hidden="true">
       <div class="wall-note-head">
-        <span class="wall-clock-time" id="wallClockTime">09:00</span>
-        <span class="wall-clock-greet" id="wallClockGreet">早安</span>
+        <span class="wall-clock-greet" id="wallClockGreet">早安 · 小楼动态</span>
         <span class="wall-badge" id="wallModeBadge" hidden>演示</span>
       </div>
-      <div class="wall-note-row">
-        <span class="wall-row-label">正忙</span>
-        <div class="wall-people" id="wallBusyList"></div>
+      <div class="wall-note-section is-busy">
+        <span class="wall-row-label is-busy"><i class="wall-label-dot"></i>正忙</span>
+        <div class="wall-people is-busy" id="wallBusyList"></div>
       </div>
-      <div class="wall-note-row">
-        <span class="wall-row-label">歇着</span>
-        <div class="wall-people" id="wallRestList"></div>
+      <div class="wall-note-section is-rest">
+        <span class="wall-row-label is-rest">歇着</span>
+        <div class="wall-people is-rest" id="wallRestList"></div>
       </div>
       <p class="wall-visitor-line" id="wallVisitorLine" hidden></p>
     </aside>

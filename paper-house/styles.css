@@ -1038,27 +1038,26 @@ html[data-wall="1"] .sheet-backdrop {
   display: none !important;
 }
 
-/* 顶部保留 44px 给 macOS 菜单栏，小楼紧贴底缘、略偏左中，绝无圆角卡片边框！ */
+/* 楼本体（屋顶遮阳棚 y=101 到柱脚 y=1257，占原高 86.01%）精确占屏幕高的 88%，顶部留足 >= 48px 给 40px 菜单栏，左让出 >= 150px 窗口缩略图，零变形！ */
 html[data-wall="1"] .stage-wrap {
+  --wall-frame-h: min(102.31vh, calc(60vw * 1344 / 756));
+  --wall-frame-w: calc(var(--wall-frame-h) * 756 / 1344);
   position: fixed;
-  top: 44px;
-  bottom: 0;
-  left: 0;
-  right: 0;
+  inset: 0;
   width: 100vw;
-  height: calc(100vh - 44px);
+  height: 100vh;
   max-height: none;
-  padding: 0 clamp(140px, 16vw, 320px) 0 0;
-  display: flex;
-  align-items: flex-end;
-  justify-content: center;
-  container-type: size;
+  padding: 0;
+  display: block;
   pointer-events: none;
 }
 
 html[data-wall="1"] .diorama-frame {
-  width: min(100cqw, calc(100cqh * 756 / 1344));
-  height: min(100cqh, calc(100cqw * 1344 / 756));
+  position: fixed;
+  width: var(--wall-frame-w);
+  height: var(--wall-frame-h);
+  left: calc(41.5vw - var(--wall-frame-w) / 2);
+  top: calc(max(48px, 5.4vh) - var(--wall-frame-h) * 0.07515);
   border: none;
   border-radius: 0;
   box-shadow: none;
@@ -1073,20 +1072,20 @@ html[data-wall="1"] #houseCanvas {
   pointer-events: none;
 }
 
-/* 贴在右侧天空的一小张安静棉纸小纸条（一臂距离清晰可读，不抢画面） */
+/* 贴在右侧天空视觉重心的安静棉纸小纸条（去重系统时钟，留白给大号人名；避开右边缘中上小浮标） */
 html[data-wall="1"] .wall-note {
   display: flex;
   flex-direction: column;
-  gap: 14px;
+  gap: 16px;
   position: fixed;
-  top: clamp(78px, 10vh, 118px);
-  right: clamp(36px, 4.2vw, 72px);
-  width: clamp(276px, 23vw, 336px);
-  padding: 20px 22px 18px;
-  border-radius: 16px;
-  background: rgba(254, 251, 244, 0.86);
-  border: 1.5px solid rgba(255, 255, 255, 0.88);
-  box-shadow: 0 12px 32px rgba(64, 88, 104, 0.14), 0 2px 6px rgba(64, 88, 104, 0.08);
+  top: clamp(134px, 16.5vh, 206px);
+  right: clamp(64px, 6.5vw, 130px);
+  width: clamp(316px, 25vw, 412px);
+  padding: 20px 24px 18px;
+  border-radius: 18px;
+  background: rgba(254, 251, 244, 0.88);
+  border: 1.5px solid rgba(255, 255, 255, 0.90);
+  box-shadow: 0 14px 36px rgba(64, 88, 104, 0.14), 0 2px 6px rgba(64, 88, 104, 0.08);
   color: #38312b;
   z-index: 8;
   pointer-events: none;
@@ -1099,118 +1098,166 @@ html[data-wall="1"] .wall-note::before {
   top: -9px;
   left: 50%;
   transform: translateX(-50%) rotate(-1.5deg);
-  width: 68px;
+  width: 72px;
   height: 18px;
   border-radius: 3px;
-  background: rgba(242, 224, 182, 0.78);
+  background: rgba(242, 224, 182, 0.82);
   box-shadow: 0 1px 3px rgba(90, 76, 56, 0.12);
 }
 
 html[data-wall="1"][data-phase="evening"] .wall-note {
-  background: rgba(255, 246, 236, 0.86);
+  background: rgba(255, 246, 236, 0.88);
   box-shadow: 0 14px 36px rgba(118, 68, 78, 0.18);
 }
 
 html[data-wall="1"][data-phase="night"] .wall-note {
-  background: rgba(238, 234, 224, 0.86);
-  border-color: rgba(255, 248, 226, 0.72);
-  box-shadow: 0 16px 40px rgba(12, 22, 46, 0.36);
+  background: rgba(238, 234, 224, 0.88);
+  border-color: rgba(255, 248, 226, 0.74);
+  box-shadow: 0 16px 40px rgba(12, 22, 46, 0.38);
 }
 
 .wall-note-head {
   display: flex;
-  align-items: baseline;
+  align-items: center;
   gap: 10px;
   padding-bottom: 10px;
   border-bottom: 1px dashed rgba(132, 120, 106, 0.28);
 }
 
-.wall-clock-time {
-  font-size: 42px;
-  font-weight: 700;
-  line-height: 1;
-  letter-spacing: -0.02em;
-  font-variant-numeric: tabular-nums;
-  color: #322c26;
-}
-
 .wall-clock-greet {
-  font-size: 18px;
-  font-weight: 600;
-  color: #6d6359;
+  font-size: 16px;
+  font-weight: 700;
+  letter-spacing: 0.04em;
+  color: #7c7065;
 }
 
 .wall-badge {
   margin-left: auto;
-  padding: 3px 9px;
+  padding: 3px 10px;
   border-radius: 999px;
-  font-size: 12.5px;
+  font-size: 13px;
   font-weight: 700;
 }
 .wall-badge.is-demo {
   background: #fff0c8;
   color: #8a5912;
-  border: 1px solid rgba(212, 152, 46, 0.36);
+  border: 1px solid rgba(212, 152, 46, 0.38);
 }
 .wall-badge.is-conn {
   background: #e3f0f5;
   color: #3e6978;
 }
 
-.wall-note-row {
+.wall-note-section {
   display: flex;
-  align-items: flex-start;
-  gap: 12px;
+  flex-direction: column;
+  gap: 9px;
+}
+
+.wall-note-section.is-rest {
+  padding-top: 12px;
+  border-top: 1px dashed rgba(132, 120, 106, 0.22);
 }
 
 .wall-row-label {
-  flex-shrink: 0;
-  font-size: 14.5px;
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  font-size: 14px;
   font-weight: 700;
-  color: #877c70;
-  line-height: 1.65;
-  min-width: 34px;
+  letter-spacing: 0.06em;
+}
+.wall-row-label.is-busy {
+  color: #b8563c;
+}
+.wall-row-label.is-rest {
+  color: #8e8478;
+  font-weight: 600;
+}
+
+.wall-label-dot {
+  width: 7px;
+  height: 7px;
+  border-radius: 50%;
+  background: #e07256;
+  box-shadow: 0 0 0 3px rgba(224, 114, 86, 0.22);
 }
 
 .wall-people {
   display: flex;
   flex-wrap: wrap;
-  gap: 6px 12px;
-  font-size: 16px;
-  font-weight: 600;
-  line-height: 1.6;
-  color: #36302a;
+  align-items: center;
 }
 
-.wall-person {
+/* 「正忙」人物：字大、加粗、暖色纸签底，一眼跳出来！ */
+.wall-people.is-busy {
+  gap: 9px 10px;
+}
+
+.wall-person.is-busy-pill {
+  display: inline-flex;
+  align-items: center;
+  gap: 8px;
+  padding: 6px 14px 6px 11px;
+  border-radius: 12px;
+  background: rgba(255, 239, 222, 0.92);
+  border: 1.5px solid rgba(224, 123, 95, 0.34);
+  box-shadow: 0 2px 6px rgba(178, 104, 72, 0.08);
+  font-size: 21px;
+  font-weight: 700;
+  line-height: 1.3;
+  color: #2c231c;
+  white-space: nowrap;
+}
+
+html[data-wall="1"][data-phase="night"] .wall-person.is-busy-pill {
+  background: rgba(255, 244, 226, 0.94);
+  border-color: rgba(224, 134, 96, 0.44);
+}
+
+.wall-person.is-busy-pill .wall-dot {
+  width: 12px;
+  height: 12px;
+}
+
+/* 「歇着」人物：字号清秀易读，色温与字重明显轻于「正忙」 */
+.wall-people.is-rest {
+  gap: 7px 14px;
+}
+
+.wall-person.is-rest-item {
   display: inline-flex;
   align-items: center;
   gap: 6px;
+  font-size: 17.5px;
+  font-weight: 500;
+  line-height: 1.5;
+  color: #6c635a;
   white-space: nowrap;
 }
 
 .wall-dot {
   display: inline-block;
-  width: 10px;
-  height: 10px;
+  width: 9.5px;
+  height: 9.5px;
   border-radius: 50%;
   flex-shrink: 0;
   box-shadow: 0 0 0 1.5px rgba(255, 255, 255, 0.9);
 }
 
 .wall-muted {
-  font-size: 15px;
+  font-size: 16.5px;
   font-weight: 500;
   color: #8e8479;
 }
 
 .wall-visitor-line {
-  margin: 2px 0 0;
-  padding-top: 10px;
-  border-top: 1px dashed rgba(132, 120, 106, 0.24);
-  font-size: 14.5px;
+  margin: 0;
+  padding-top: 11px;
+  border-top: 1px dashed rgba(132, 120, 106, 0.22);
+  font-size: 15px;
   font-weight: 600;
-  color: #6b6157;
+  color: #796f64;
 }
 
 @media (prefers-reduced-motion: reduce) {

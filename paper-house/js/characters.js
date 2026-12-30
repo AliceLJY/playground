@@ -83,24 +83,56 @@ window.HOUSE_CHARACTERS = (function () {
     return `rgb(${r},${g},${b})`;
   }
 
-  // 计算楼层间真实楼梯与门洞路径（泳池沿木板绕过菜箱进小屋门；一楼左/右各自走就近的敞开薄荷绿门；跨层通过 portal 在楼板/门后切换！）
+  // 四楼泳池精确水面多边形判定（透视梯形：含 8px 池沿缓冲 y=280..386，任何脚落点在此区内一律只能游泳，绝不站在水面上！）
+  function isInsidePoolWater(floor, x, y) {
+    if (floor !== 4) return false;
+    if (y < 280 || y > 386) return false;
+    const leftEdge = 174 - (y - 280) * 0.56;
+    const rightEdge = 346 + (y - 280) * 0.22;
+    return x >= leftEdge && x <= rightEdge;
+  }
+
+  // 计算楼层间真实楼梯与门洞路径（进出四楼泳池严格走后方干木道 y=268 绕过菜箱，从池梯 x=228 下水/上岸，水面内全程游泳；跨层通过 portal 切换！）
   function buildPath(fromFloor, fromX, fromY, toFloor, toX, toY) {
     const pts = [];
     let curF = fromFloor;
+    const startInPool = curF === 4 && (fromX < 365 || isInsidePoolWater(4, fromX, fromY));
+    const endInPool = toFloor === 4 && (toX < 365 || isInsidePoolWater(4, toX, toY));
+
     if (curF === toFloor) {
-      // 同层四楼进出泳池时，沿菜箱后方过道绕行，不踩菜箱！
-      if (curF === 4 && (fromX < 365) !== (toX < 365)) {
-        pts.push({ x: fromX < 365 ? 245 : 460, y: 292, floor: 4 });
-        pts.push({ x: toX < 365 ? 245 : 460, y: 292, floor: 4 });
+      if (curF === 4 && startInPool && endInPool) {
+        // 泳池内换位：直接在水里游过去，绝不站起来！
+        pts.push({ x: toX, y: toY, floor: 4, swim: true });
+        return pts;
+      }
+      if (curF === 4 && startInPool && !endInPool) {
+        // 从泳池离开到天台：先游到池梯脚 (228, 316) -> 扶梯上干木岸 (228, 268) -> 沿池后木道绕过菜箱
+        pts.push({ x: 228, y: 316, floor: 4, swim: true });
+        pts.push({ x: 228, y: 268, floor: 4, swim: true });
+        pts.push({ x: 372, y: 268, floor: 4 });
+        pts.push({ x: 455, y: 278, floor: 4 });
+        pts.push({ x: toX, y: toY, floor: 4 });
+        return pts;
+      }
+      if (curF === 4 && !startInPool && endInPool) {
+        // 从天台去游泳：沿菜箱后干木道 (455,278)->(372,268)->池梯顶 (228,268) -> 下梯入水 (228,316) -> 游到泳位！
+        pts.push({ x: 455, y: 278, floor: 4 });
+        pts.push({ x: 372, y: 268, floor: 4 });
+        pts.push({ x: 228, y: 268, floor: 4 });
+        pts.push({ x: 228, y: 316, floor: 4, swim: true });
+        pts.push({ x: toX, y: toY, floor: 4, swim: true });
+        return pts;
       }
       pts.push({ x: toX, y: toY, floor: toFloor });
       return pts;
     }
 
-    // 离开四楼泳池时先从池梯踏上后方木道再进小屋门
-    if (curF === 4 && fromX < 365) {
-      pts.push({ x: 245, y: 292, floor: 4 });
-      pts.push({ x: 460, y: 292, floor: 4 });
+    // 跨层离开四楼泳池：游回池梯 -> 上干木岸 -> 绕过菜箱走向小屋门
+    if (startInPool) {
+      pts.push({ x: 228, y: 316, floor: 4, swim: true });
+      pts.push({ x: 228, y: 268, floor: 4, swim: true });
+      pts.push({ x: 372, y: 268, floor: 4 });
+      pts.push({ x: 455, y: 278, floor: 4 });
     }
 
     const step = toFloor > curF ? 1 : -1;
@@ -125,12 +157,16 @@ window.HOUSE_CHARACTERS = (function () {
       curF = nextF;
     }
 
-    // 从四楼小屋门去泳池时，沿后方木道走到泳池梯边再下水
-    if (toFloor === 4 && toX < 365) {
-      pts.push({ x: 460, y: 292, floor: 4 });
-      pts.push({ x: 245, y: 292, floor: 4 });
+    // 跨层进入四楼泳池：从小屋门走上干木道 -> 绕过菜箱到池梯顶 -> 下水游向目标点
+    if (endInPool) {
+      pts.push({ x: 455, y: 278, floor: 4 });
+      pts.push({ x: 372, y: 268, floor: 4 });
+      pts.push({ x: 228, y: 268, floor: 4 });
+      pts.push({ x: 228, y: 316, floor: 4, swim: true });
+      pts.push({ x: toX, y: toY, floor: 4, swim: true });
+    } else {
+      pts.push({ x: toX, y: toY, floor: toFloor });
     }
-    pts.push({ x: toX, y: toY, floor: toFloor });
     return pts;
   }
 
@@ -550,7 +586,7 @@ window.HOUSE_CHARACTERS = (function () {
         actor.path = [];
         actor.initialized = true;
       } else if (spotChanged) {
-        actor.occlude = null;
+        actor.occlude = isInsidePoolWater(actor.floor, actor.x, actor.y) ? "pool" : null;
         actor.path = buildPath(actor.floor, actor.x, actor.y, spot.floor, spot.x, spot.y);
         actor.targetFloor = spot.floor;
         actor.targetX = spot.x;
@@ -644,10 +680,12 @@ window.HOUSE_CHARACTERS = (function () {
             const dx = next.x - a.x;
             const dy = next.y - a.y;
             const dist = Math.hypot(dx, dy);
-            const speed = a.status === "done" ? 96 : 78;
+            const inWaterNow = !!(next.swim || isInsidePoolWater(a.floor, a.x, a.y));
+            const speed = inWaterNow ? 54 : (a.status === "done" ? 96 : 78);
             if (Math.abs(dx) > 1.5) a.facing = dx >= 0 ? 1 : -1;
-            a.pose = "walk";
-            a.walkPhase += dt * 10.5;
+            a.pose = inWaterNow ? "swim" : "walk";
+            a.occlude = inWaterNow ? "pool" : null;
+            a.walkPhase += dt * (inWaterNow ? 7.5 : 10.5);
 
             if (dist <= speed * dt + 1) {
               a.x = next.x;
@@ -658,10 +696,18 @@ window.HOUSE_CHARACTERS = (function () {
                 a.pose = a.targetPose;
                 a.facing = a.targetFacing;
                 a.occlude = a.targetOcclude;
+              } else {
+                const stillWater = !!(a.path[0].swim || isInsidePoolWater(a.floor, a.x, a.y));
+                a.pose = stillWater ? "swim" : "walk";
+                a.occlude = stillWater ? "pool" : null;
               }
             } else {
               a.x += (dx / dist) * speed * dt;
               a.y += (dy / dist) * speed * dt;
+              if (isInsidePoolWater(a.floor, a.x, a.y)) {
+                a.pose = "swim";
+                a.occlude = "pool";
+              }
             }
           }
         }
@@ -1192,7 +1238,8 @@ window.HOUSE_CHARACTERS = (function () {
     if (!a.inHouse) return;
     const light = getLightProfile(phase, a.floor);
     const st = a.style;
-    const pose = a.pose;
+    // 强守恒：脚落点落在四楼泳池水面上时，一律以游泳姿态呈现，绝不出现站在水上的帧！
+    const pose = isInsidePoolWater(a.floor, a.x, a.y) ? "swim" : a.pose;
     const isUnknown = a.status === "unknown";
     const isCheering = nowSec * 1000 < a.cheerUntil;
     const t = reduced ? 0 : nowSec;
@@ -2344,7 +2391,10 @@ window.HOUSE_CHARACTERS = (function () {
 
     // 第一层 A：坐在桌子后或泳池里的人
     list.forEach((item) => {
-      const occluded = !!(item.obj.occlude && (!item.obj.path || item.obj.path.length === 0));
+      const occluded = !!(
+        item.obj.occlude &&
+        (item.obj.occlude === "pool" || !item.obj.path || item.obj.path.length === 0)
+      );
       if (occluded) drawItem(item);
     });
 
@@ -2383,7 +2433,10 @@ window.HOUSE_CHARACTERS = (function () {
 
     // 第二层：其余所有在楼里走动、唱歌、睡觉、打盹的人、客人和猫
     list.forEach((item) => {
-      const occluded = !!(item.obj.occlude && (!item.obj.path || item.obj.path.length === 0));
+      const occluded = !!(
+        item.obj.occlude &&
+        (item.obj.occlude === "pool" || !item.obj.path || item.obj.path.length === 0)
+      );
       if (occluded || isBehindHammock(item)) return;
       drawItem(item);
     });

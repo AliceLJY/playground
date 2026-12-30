@@ -99,20 +99,20 @@ window.HOUSE_WALL = (function () {
     wctx.drawImage(img, 0, 0, iw, ih, drawX, drawY, drawW, drawH);
   }
 
-  // 更新墙上安静小纸条（字大清秀、隔一臂距离一眼看清，不抢小楼风头）
+  // 更新墙上安静小纸条（不重复系统大钟，把版面让给人名，「正忙」一眼跳出来、「歇着」柔和清秀）
   function updateWallNote(snap) {
     const note = document.getElementById("wallNote");
     if (!note) return;
 
-    const timeEl = document.getElementById("wallClockTime");
     const greetEl = document.getElementById("wallClockGreet");
     const badgeEl = document.getElementById("wallModeBadge");
     const busyEl = document.getElementById("wallBusyList");
     const restEl = document.getElementById("wallRestList");
     const visEl = document.getElementById("wallVisitorLine");
 
-    timeEl.textContent = snap.timeLabel || "09:00";
-    greetEl.textContent = snap.greeting || "早安";
+    if (greetEl) {
+      greetEl.textContent = `${snap.greeting || "早安"} · 小楼动态`;
+    }
 
     if (snap.isDemo) {
       badgeEl.textContent = "演示";
@@ -131,7 +131,7 @@ window.HOUSE_WALL = (function () {
     const waiting = roster.filter((m) => m.status === "waiting");
     const resting = roster.filter((m) => m.status === "idle" || m.status === "done" || m.status === "off");
 
-    function renderGroup(container, list, emptyText) {
+    function renderGroup(container, list, emptyText, isBusyGroup) {
       container.innerHTML = "";
       if (snap.isConnecting) {
         const s = document.createElement("span");
@@ -149,7 +149,7 @@ window.HOUSE_WALL = (function () {
       }
       list.forEach((m) => {
         const item = document.createElement("span");
-        item.className = "wall-person";
+        item.className = isBusyGroup ? "wall-person is-busy-pill" : "wall-person is-rest-item";
         const suffix = m.status === "waiting" ? "·等拍板" : m.status === "off" ? "·睡了" : m.status === "done" ? "·刚交活" : "";
         item.innerHTML = `<i class="wall-dot" style="background:${m.color || "#8DA66F"}"></i><span></span>`;
         item.querySelector("span").textContent = m.name + suffix;
@@ -157,8 +157,8 @@ window.HOUSE_WALL = (function () {
       });
     }
 
-    renderGroup(busyEl, [...busy, ...waiting], "这会儿没人忙");
-    renderGroup(restEl, resting, "都在忙活呢");
+    renderGroup(busyEl, [...busy, ...waiting], "这会儿没人忙", true);
+    renderGroup(restEl, resting, "都在忙活呢", false);
 
     const vCount = typeof snap.data.visitors === "number" ? snap.data.visitors : 0;
     if (!snap.isConnecting && vCount > 0) {
