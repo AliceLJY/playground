@@ -356,6 +356,7 @@ html[data-phase="night"] .portal-pill {
   display: inline-flex;
   align-items: center;
   gap: 4px;
+  width: max-content; /* left:50% 会把可用宽度砍半，歌名被截 */
   max-width: calc(100% - 16px);
   padding: 2px 4px 2px 8px;
   border-radius: 999px;
