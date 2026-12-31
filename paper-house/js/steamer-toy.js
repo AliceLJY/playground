@@ -18,7 +18,7 @@ window.HOUSE_STEAMER = (function () {
   let vy = 0;
   let tilt = 0;
 
-  let mode = "idle"; // "idle" | "dragging" | "blowing" | "falling" | "delivering" | "returning" | "pickTarget"
+  let mode = "idle"; // "idle" | "dragging" | "blowing" | "falling" | "delivering" | "returning" | "pickTarget" | "auto"
   let activePointerId = null;
   let dragTargetX = HOME.x;
   let dragTargetY = HOME.y;
@@ -236,6 +236,130 @@ window.HOUSE_STEAMER = (function () {
     }
   }
 
+  // ======================================================
+  // CC 派活时蒸笼自己飞上楼送一只虾饺（读办公室的真实派活信号；不算你送的点心，也不往办公室记账）
+  // ======================================================
+  const HAR_GOW = TREATS_HUMAN[0];
+  const AUTO_REPEAT_SEC = 45; // 同一位短时间内反复出现在派活名单里，只送一次
+  const AUTO_WAIT_SEC = 20; // 人还没走进楼里就等一等，等不到就不送了
+  const AUTO_SEAT_SEC = 16; // 刚接活的人多半在爬楼梯，等他坐下再飞；一直走个不停也不死等
+  const OPEN_SEC = 2.3; // 开盖到飘走
+  const HOP_FROM = 0.3; // 虾饺跳出蒸笼、落到手边的时刻
+  const HOP_TO = 1.05;
+  let dispatched = new Set();
+  const autoQueue = []; // [{ id, waited }]
+  const autoLast = new Map(); // id -> 上次送达的 clock
+  let auto = null; // { id, stage: "fly" | "open", t, dur, from, side, landed }
+  let clock = 0;
+
+  function setDispatched(ids) {
+    const next = new Set((Array.isArray(ids) ? ids : []).map(String));
+    next.forEach((id) => {
+      if (dispatched.has(id) || autoQueue.some((q) => q.id === id) || (auto && auto.id === id)) return;
+      if (clock - (autoLast.has(id) ? autoLast.get(id) : -Infinity) < AUTO_REPEAT_SEC) return;
+      autoQueue.push({ id, waited: 0 });
+    });
+    // 活已经收回来了、蒸笼还没起飞的，就不送了
+    for (let i = autoQueue.length - 1; i >= 0; i--) {
+      if (!next.has(autoQueue[i].id)) autoQueue.splice(i, 1);
+    }
+    dispatched = next;
+  }
+
+  const inHouse = (id) => {
+    const e = window.HOUSE_CHARACTERS.getEntityById(id);
+    return e && e.kind === "member" && e.inHouse ? e : null;
+  };
+  // 蒸笼停在人的侧边，不挡脸也不挡头顶的气泡
+  const hoverSpot = (e, side) => ({ x: e.x + side * 60, y: Math.max(236, e.y - 58) });
+  const handSpot = (e, side) => ({ x: e.x + side * 27, y: e.y - 33 });
+
+  function startAuto(dt, reduced) {
+    const job = autoQueue[0];
+    const target = inHouse(job.id);
+    if (!target) {
+      job.waited += dt;
+      if (job.waited > AUTO_WAIT_SEC) autoQueue.shift();
+      return;
+    }
+    if (target.path && target.path.length && job.waited < AUTO_SEAT_SEC) {
+      job.waited += dt;
+      return;
+    }
+    autoQueue.shift();
+    const side = target.x > C.W * 0.6 ? -1 : 1;
+    if (reduced) {
+      autoLast.set(job.id, clock);
+      window.HOUSE_CHARACTERS.triggerDispatchReaction(job.id);
+      deliverAnim = { ...handSpot(target, side * 1.8), t: 0, treat: HAR_GOW, recipientName: target.member.name };
+      mode = "delivering";
+      return;
+    }
+    const to = hoverSpot(target, side);
+    auto = {
+      id: job.id,
+      name: target.member.name,
+      stage: "fly",
+      t: 0,
+      dur: 1.5 + Math.hypot(to.x - x, to.y - y) / 300,
+      from: { x, y },
+      side,
+      landed: false
+    };
+    mode = "auto";
+    for (let i = 0; i < 6; i++) spawnCloud(x, y + 14, true);
+  }
+
+  function updateAuto(dt, nowSec) {
+    const target = inHouse(auto.id);
+    if (!target) {
+      auto = null;
+      vy = 0;
+      mode = "falling";
+      return;
+    }
+    auto.t += dt;
+    const to = hoverSpot(target, auto.side);
+    if (auto.stage === "fly") {
+      const p = Math.min(1, auto.t / auto.dur);
+      const e = p * p * (3 - 2 * p);
+      const prevX = x;
+      // 先往上冒、再左右晃着飘过去；人在走，终点就跟着人
+      const sway = Math.sin(p * Math.PI) * Math.sin(auto.t * 2.6) * 34;
+      x = Math.max(115, Math.min(C.W - 115, auto.from.x + (to.x - auto.from.x) * e * e + sway));
+      if (p === 1) x = to.x;
+      y = auto.from.y + (to.y - auto.from.y) * e - Math.sin(p * Math.PI) * 14;
+      tilt = Math.max(-0.22, Math.min(0.22, ((x - prevX) / Math.max(dt, 0.008)) * 0.0009));
+      if (p === 1) {
+        auto.stage = "open";
+        auto.t = 0;
+      }
+      return;
+    }
+    x += (to.x - x) * Math.min(1, dt * 8);
+    y += (to.y + Math.sin(nowSec * 3) * 2 - y) * Math.min(1, dt * 8);
+    tilt *= 0.85;
+    if (!auto.landed && auto.t >= HOP_TO) {
+      auto.landed = true;
+      autoLast.set(auto.id, clock);
+      const hand = handSpot(target, auto.side);
+      spawnDeliverBurst(hand.x, hand.y);
+      window.HOUSE_CHARACTERS.triggerDispatchReaction(auto.id);
+    }
+    if (auto.t >= OPEN_SEC) {
+      auto = null;
+      vy = 0;
+      mode = "falling"; // 像小降落伞一样慢慢飘回一楼
+    }
+  }
+
+  // 手指在半空接住它：先陪你玩，这一趟排回最前面
+  function interruptAuto() {
+    if (!auto) return;
+    autoQueue.unshift({ id: auto.id, waited: 0 });
+    auto = null;
+  }
+
   // 点中蒸笼开始托举（减少动态时进入轻点选人模式）
   function hitSteamer(px, py) {
     return Math.hypot(px - x, py - y) <= 44;
@@ -244,6 +368,10 @@ window.HOUSE_STEAMER = (function () {
   function onPointerDown(px, py, pointerId, reduced) {
     if (mode === "delivering" || mode === "returning") return false;
     if (!hitSteamer(px, py)) return false;
+    if (mode === "auto") {
+      if (auto && auto.stage === "open") return false;
+      interruptAuto();
+    }
 
     if (reduced) {
       mode = mode === "pickTarget" ? "idle" : "pickTarget";
@@ -283,6 +411,8 @@ window.HOUSE_STEAMER = (function () {
   // 减少动态模式或详情卡片里点击「送一笼点心给TA」的直达接口
   function deliverDirectlyTo(entity, reduced) {
     if (!entity) return;
+    if (auto && auto.stage === "fly") interruptAuto();
+    auto = null;
     x = entity.x;
     y = entity.kind === "cat" ? entity.y - 24 : entity.y - 54;
     completeDelivery(entity, reduced);
@@ -291,8 +421,10 @@ window.HOUSE_STEAMER = (function () {
   let ambientCloudTimer = 0;
 
   function update(dt, nowSec, reduced) {
+    clock += dt;
+    if (mode === "idle" && clock > 1.5 && autoQueue.length) startAuto(dt, reduced); // 刚打开先让人看清楼，再起飞
     // 1. 平时在一楼桌子上轻轻冒热气云（不看文字也一眼看出这是活的互动蒸笼！）
-    if (!reduced && (mode === "idle" || mode === "dragging" || mode === "blowing")) {
+    if (!reduced && (mode === "idle" || mode === "dragging" || mode === "blowing" || mode === "auto")) {
       ambientCloudTimer -= dt;
       if (ambientCloudTimer <= 0) {
         ambientCloudTimer = mode === "idle" ? 0.42 : 0.08;
@@ -301,7 +433,7 @@ window.HOUSE_STEAMER = (function () {
     }
 
     // 2. 吹气模式自动推力（如果用户开了吹气）
-    if (micEnabled && !reduced && mode !== "dragging" && mode !== "delivering" && mode !== "returning") {
+    if (micEnabled && !reduced && mode !== "dragging" && mode !== "delivering" && mode !== "returning" && mode !== "auto") {
       const b = sampleBreathLevel();
       micBreath = micBreath * 0.78 + b * 0.22;
       if (micBreath > 0.14) {
@@ -366,6 +498,8 @@ window.HOUSE_STEAMER = (function () {
           hoverHoldSec = 0;
         }
       }
+    } else if (mode === "auto") {
+      updateAuto(dt, nowSec);
     } else if (mode === "falling") {
       // 松手后像小降落伞一样缓缓飘回一楼桌面
       vy = Math.min(165, vy + 220 * dt);
@@ -425,6 +559,130 @@ window.HOUSE_STEAMER = (function () {
     }
   }
 
+  // 蒸笼朝人那一侧开盖；没在自动送时不影响
+  function auto_side() {
+    return auto ? -auto.side : 0;
+  }
+
+  // 一只纸雕水晶虾饺：半透明的皮透出粉虾仁，顶上一排褶，有脸；wing 0–1 是小翅膀扇动的幅度
+  function drawHarGow(ctx, scale, wing) {
+    ctx.save();
+    ctx.scale(scale, scale);
+    ctx.lineCap = "round";
+    if (wing > 0) {
+      [-1, 1].forEach((s) => {
+        ctx.save();
+        ctx.translate(s * 11, -3);
+        ctx.scale(s, 1);
+        ctx.rotate(-0.35 - wing * 0.75);
+        ctx.fillStyle = "#FFFEFA";
+        ctx.strokeStyle = "rgba(150, 175, 190, 0.6)";
+        ctx.lineWidth = 1;
+        ctx.beginPath();
+        ctx.ellipse(9, -1, 10, 5, 0, 0, Math.PI * 2);
+        ctx.fill();
+        ctx.stroke();
+        ctx.restore();
+      });
+    }
+    const body = () => {
+      ctx.beginPath();
+      ctx.moveTo(-14, 4);
+      ctx.quadraticCurveTo(-12, -11, 0, -12);
+      ctx.quadraticCurveTo(12, -11, 14, 4);
+      ctx.quadraticCurveTo(9, 11, 0, 11);
+      ctx.quadraticCurveTo(-9, 11, -14, 4);
+      ctx.closePath();
+    };
+    ctx.fillStyle = "#FFF6EC";
+    ctx.shadowColor = "rgba(150, 95, 60, 0.28)";
+    ctx.shadowBlur = 5;
+    ctx.shadowOffsetY = 1.5;
+    body();
+    ctx.fill();
+    ctx.shadowColor = "transparent";
+    ctx.save();
+    body();
+    ctx.clip();
+    ctx.fillStyle = "rgba(244, 150, 130, 0.42)";
+    ctx.beginPath();
+    ctx.ellipse(-4, 5, 8, 5, 0.25, 0, Math.PI * 2);
+    ctx.ellipse(6, 5, 7, 4.6, -0.3, 0, Math.PI * 2);
+    ctx.fill();
+    ctx.restore();
+    ctx.strokeStyle = "#E9A492";
+    ctx.lineWidth = 1.3;
+    body();
+    ctx.stroke();
+    ctx.lineWidth = 1.1;
+    ctx.beginPath();
+    [-8, -4.8, -1.6, 1.6, 4.8, 8].forEach((px) => {
+      ctx.moveTo(px, -11.4 + Math.abs(px) * 0.36);
+      ctx.lineTo(px * 0.72, -5.6 + Math.abs(px) * 0.16);
+    });
+    ctx.stroke();
+    ctx.fillStyle = "#4A3428";
+    ctx.beginPath();
+    ctx.arc(-4.4, 1, 1.5, 0, Math.PI * 2);
+    ctx.arc(4.4, 1, 1.5, 0, Math.PI * 2);
+    ctx.fill();
+    ctx.strokeStyle = "#4A3428";
+    ctx.lineWidth = 1.2;
+    ctx.beginPath();
+    ctx.arc(0, 2.6, 2, 0.2, Math.PI - 0.2);
+    ctx.stroke();
+    ctx.fillStyle = "rgba(238, 120, 110, 0.5)";
+    ctx.beginPath();
+    ctx.arc(-8, 3.8, 1.9, 0, Math.PI * 2);
+    ctx.arc(8, 3.8, 1.9, 0, Math.PI * 2);
+    ctx.fill();
+    ctx.restore();
+  }
+
+  function renderAuto(ctx, t) {
+    // 飞的时候蒸笼下面挂一张小纸签，写明送给谁
+    if (auto.stage === "fly") {
+      const label = `给 ${auto.name}`;
+      ctx.save();
+      ctx.translate(x, y + 46);
+      ctx.rotate(tilt * 0.6 + Math.sin(t * 5) * 0.03);
+      ctx.font = "600 12.5px 'PingFang SC', 'Hiragino Sans GB', sans-serif";
+      const w = ctx.measureText(label).width + 18;
+      ctx.fillStyle = "rgba(255, 252, 244, 0.97)";
+      ctx.shadowColor = "rgba(50, 42, 35, 0.2)";
+      ctx.shadowBlur = 6;
+      ctx.beginPath();
+      ctx.roundRect(-w / 2, -11, w, 22, 6);
+      ctx.fill();
+      ctx.shadowColor = "transparent";
+      ctx.strokeStyle = "rgba(224, 154, 112, 0.55)";
+      ctx.lineWidth = 1.1;
+      ctx.stroke();
+      ctx.fillStyle = "#5B4333";
+      ctx.textAlign = "center";
+      ctx.textBaseline = "middle";
+      ctx.fillText(label, 0, 0.5);
+      ctx.restore();
+      return;
+    }
+    // 开盖：虾饺扇着翅膀跳出来，落到对方手边
+    if (auto.t < HOP_FROM * 0.5) return;
+    const target = inHouse(auto.id);
+    if (!target) return;
+    const hand = handSpot(target, auto.side);
+    const p = Math.min(1, Math.max(0, (auto.t - HOP_FROM) / (HOP_TO - HOP_FROM)));
+    const from = { x, y: y - 12 };
+    const alpha = Math.min(1, Math.max(0, OPEN_SEC - auto.t) / 0.35);
+    const squash = p === 1 ? Math.max(0, 1 - (auto.t - HOP_TO) / 0.25) * 0.22 : 0;
+    ctx.save();
+    ctx.globalAlpha = alpha;
+    ctx.translate(from.x + (hand.x - from.x) * p, from.y + (hand.y - from.y) * p - Math.sin(p * Math.PI) * 46);
+    ctx.rotate(Math.sin(p * Math.PI * 2) * 0.22);
+    ctx.scale(1 + squash, 1 - squash);
+    drawHarGow(ctx, 0.7 + Math.min(1, p * 2) * 0.55, p < 1 ? 0.5 + Math.sin(t * 34) * 0.5 : 0.12);
+    ctx.restore();
+  }
+
   function render(ctx, nowSec, phase, reduced) {
     const t = reduced ? 0 : nowSec;
 
@@ -444,7 +702,7 @@ window.HOUSE_STEAMER = (function () {
     });
 
     // 2. 托举时的蒸汽云托垫 + 锁定目标环
-    if (mode === "dragging" || mode === "blowing") {
+    if (mode === "dragging" || mode === "blowing" || mode === "auto") {
       ctx.save();
       ctx.translate(x, y + 18);
       ctx.fillStyle = "rgba(255, 253, 248, 0.92)";
@@ -523,9 +781,13 @@ window.HOUSE_STEAMER = (function () {
       ctx.stroke();
 
       // 拱形竹盖（升空时微微掀开一点缝，透出热气和香味！）
-      const lidLift = (mode === "dragging" || mode === "blowing") ? -5 : (mode === "idle" && !reduced ? Math.min(0, Math.sin(t * 3.1) * 1.5) : 0);
+      const lidOpen = auto && auto.stage === "open"
+        ? Math.min(1, auto.t / 0.22) * Math.min(1, Math.max(0, OPEN_SEC - auto.t) / 0.3)
+        : 0;
+      const lidLift = mode === "auto" ? -5 - lidOpen * 9 : (mode === "dragging" || mode === "blowing") ? -5 : (mode === "idle" && !reduced ? Math.min(0, Math.sin(t * 3.1) * 1.5) : 0);
       ctx.save();
-      ctx.translate(0, lidLift);
+      ctx.translate(-auto_side() * lidOpen * 13, lidLift);
+      ctx.rotate(-auto_side() * lidOpen * 0.5);
       ctx.fillStyle = "#E2BE88";
       ctx.strokeStyle = "rgba(168, 122, 66, 0.45)";
       ctx.lineWidth = 1.1;
@@ -569,6 +831,8 @@ window.HOUSE_STEAMER = (function () {
 
       ctx.restore();
     }
+
+    if (auto) renderAuto(ctx, t);
 
     // 4. 送达瞬间：竹盖弹开 + 手工纸雕点心浮现（温和微浮 8px，绝不侵入上方气泡区！）
     if (deliverAnim) {
@@ -625,8 +889,10 @@ window.HOUSE_STEAMER = (function () {
         ctx.beginPath();
         ctx.arc(0, 0, 4, 0, Math.PI * 2);
         ctx.fill();
+      } else if (tr.id === "har_gow") {
+        drawHarGow(ctx, 0.92, 0);
       } else {
-        // 虾饺 / 叉烧包 / 烧卖
+        // 叉烧包 / 烧卖
         ctx.fillStyle = tr.color;
         ctx.strokeStyle = tr.accent;
         ctx.lineWidth = 1.6;
@@ -763,7 +1029,10 @@ window.HOUSE_STEAMER = (function () {
     isPickingTarget: () => mode === "pickTarget",
     cancelPickTarget: () => { if (mode === "pickTarget") mode = "idle"; },
     isDragging: () => mode === "dragging" || mode === "blowing",
-    getPosition: () => (mode === "dragging" || mode === "blowing" ? { x, y } : null),
+    getPosition: () => (mode === "dragging" || mode === "blowing" || mode === "auto" ? { x, y } : null),
+    setDispatched,
+    getAuto: () => (auto ? { id: auto.id, stage: auto.stage, x, y, queued: autoQueue.length } : null),
+    getMode: () => mode,
     getDeliveredCount: () => deliveredCount,
     isMicEnabled: () => micEnabled,
     setSfxEnabled: (v) => { sfxEnabled = !!v; },

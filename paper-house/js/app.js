@@ -725,6 +725,8 @@
     const hasRoster = Array.isArray(snap.data && snap.data.roster) && snap.data.roster.length > 0;
     CHARS.syncRoster(snap.data, isFirstSync);
     if (hasRoster) isFirstSync = false;
+    // CC 派活给谁，蒸笼就自己飞去给谁送虾饺
+    if (hasRoster) STEAMER.setDispatched(snap.data.scene && snap.data.scene.dispatched);
 
     const dispVis = computeDisplayVisitors(snap);
     if (dispVis !== null) {

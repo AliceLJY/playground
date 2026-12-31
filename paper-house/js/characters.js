@@ -1008,6 +1008,18 @@ window.HOUSE_CHARACTERS = (function () {
   }
 
   // 给某个角色或猫触发开心反应 & 一句短气泡（用于蒸笼送到点心时！）
+  // CC 派了活、蒸笼把虾饺送到手边：吃一口，开工
+  const DISPATCH_LINES = ["收到！吃完就开工", "有虾饺？这活我接了", "虾饺先吃，活马上干", "多谢 CC，这就去办"];
+  function triggerDispatchReaction(entityId) {
+    const a = actors.get(String(entityId));
+    if (!a) return null;
+    const now = performance.now();
+    a.cheerUntil = now + 2600;
+    a.speech = DISPATCH_LINES[Math.floor(Math.random() * DISPATCH_LINES.length)];
+    a.speechUntil = now + 3800;
+    return a;
+  }
+
   function triggerTreatReaction(entityId, treatName) {
     const now = performance.now();
     const linesMember = [
@@ -2577,6 +2589,7 @@ window.HOUSE_CHARACTERS = (function () {
     hitTest,
     findNearestRecipient,
     triggerTreatReaction,
+    triggerDispatchReaction,
     triggerIncomingTreat,
     getAllEntities,
     getEntityById

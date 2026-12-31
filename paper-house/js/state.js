@@ -209,6 +209,7 @@ window.HOUSE_STATE = (function () {
         doubao: "away"
       },
       meeting: [],
+      dispatched: ["kimi"],
       visitors: 3
     },
     {
@@ -224,6 +225,7 @@ window.HOUSE_STATE = (function () {
         doubao: "away"
       },
       meeting: ["kimi", "duet"],
+      dispatched: ["kimi"],
       visitors: 4
     },
     {
@@ -239,6 +241,7 @@ window.HOUSE_STATE = (function () {
         doubao: "away"
       },
       meeting: ["cc", "muse"],
+      dispatched: ["muse"],
       visitors: 2
     },
     {
@@ -254,6 +257,7 @@ window.HOUSE_STATE = (function () {
         doubao: "away"
       },
       meeting: [],
+      dispatched: [],
       visitors: 5
     }
   ];
@@ -264,7 +268,8 @@ window.HOUSE_STATE = (function () {
     base.demo = true;
     base.visitors = sc.visitors;
     base.scene = {
-      meeting: sc.meeting.length ? { kind: "huddle", members: sc.meeting } : null
+      meeting: sc.meeting.length ? { kind: "huddle", members: sc.meeting } : null,
+      dispatched: sc.dispatched
     };
     base.roster.forEach((m) => {
       if (sc.statuses[m.id]) m.status = sc.statuses[m.id];
