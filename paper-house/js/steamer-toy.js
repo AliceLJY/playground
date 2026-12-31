@@ -119,6 +119,7 @@ window.HOUSE_STEAMER = (function () {
   function stopMic() {
     micEnabled = false;
     micBreath = 0;
+    if (mode === "blowing") mode = "falling"; // 吹到一半关掉，让它落回桌上，不然会一直卡在半吹的状态
     if (micStream) {
       micStream.getTracks().forEach((t) => t.stop());
       micStream = null;
@@ -248,15 +249,16 @@ window.HOUSE_STEAMER = (function () {
   const HOP_TO = 1.05;
   let dispatched = new Set();
   const autoQueue = []; // [{ id, waited }]
-  const autoLast = new Map(); // id -> 上次送达的 clock
+  const autoLast = new Map(); // id -> 上次送达的时刻（秒）
   let auto = null; // { id, stage: "fly" | "open", t, dur, from, side, landed }
   let clock = 0;
+  const wallSec = () => performance.now() / 1000; // 冷却按真实时间算，切到后台的时间也算进去
 
   function setDispatched(ids) {
     const next = new Set((Array.isArray(ids) ? ids : []).map(String));
     next.forEach((id) => {
       if (dispatched.has(id) || autoQueue.some((q) => q.id === id) || (auto && auto.id === id)) return;
-      if (clock - (autoLast.has(id) ? autoLast.get(id) : -Infinity) < AUTO_REPEAT_SEC) return;
+      if (wallSec() - (autoLast.has(id) ? autoLast.get(id) : -Infinity) < AUTO_REPEAT_SEC) return;
       autoQueue.push({ id, waited: 0 });
     });
     // 活已经收回来了、蒸笼还没起飞的，就不送了
@@ -289,7 +291,7 @@ window.HOUSE_STEAMER = (function () {
     autoQueue.shift();
     const side = target.x > C.W * 0.6 ? -1 : 1;
     if (reduced) {
-      autoLast.set(job.id, clock);
+      autoLast.set(job.id, wallSec());
       window.HOUSE_CHARACTERS.triggerDispatchReaction(job.id);
       deliverAnim = { ...handSpot(target, side * 1.8), t: 0, treat: HAR_GOW, recipientName: target.member.name };
       mode = "delivering";
@@ -341,7 +343,7 @@ window.HOUSE_STEAMER = (function () {
     tilt *= 0.85;
     if (!auto.landed && auto.t >= HOP_TO) {
       auto.landed = true;
-      autoLast.set(auto.id, clock);
+      autoLast.set(auto.id, wallSec());
       const hand = handSpot(target, auto.side);
       spawnDeliverBurst(hand.x, hand.y);
       window.HOUSE_CHARACTERS.triggerDispatchReaction(auto.id);
@@ -411,7 +413,7 @@ window.HOUSE_STEAMER = (function () {
   // 减少动态模式或详情卡片里点击「送一笼点心给TA」的直达接口
   function deliverDirectlyTo(entity, reduced) {
     if (!entity) return;
-    if (auto && auto.stage === "fly") interruptAuto();
+    if (auto && !auto.landed) interruptAuto();
     auto = null;
     x = entity.x;
     y = entity.kind === "cat" ? entity.y - 24 : entity.y - 54;
@@ -422,6 +424,15 @@ window.HOUSE_STEAMER = (function () {
 
   function update(dt, nowSec, reduced) {
     clock += dt;
+    if (reduced && auto) {
+      // 飞到一半打开了减少动态：停飞回桌，还没送到的改成直接出现在手边
+      if (auto.landed) auto = null;
+      else interruptAuto();
+      x = HOME.x;
+      y = HOME.y;
+      tilt = 0;
+      mode = "idle";
+    }
     if (mode === "idle" && clock > 1.5 && autoQueue.length) startAuto(dt, reduced); // 刚打开先让人看清楼，再起飞
     // 1. 平时在一楼桌子上轻轻冒热气云（不看文字也一眼看出这是活的互动蒸笼！）
     if (!reduced && (mode === "idle" || mode === "dragging" || mode === "blowing" || mode === "auto")) {

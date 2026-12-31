@@ -5,11 +5,15 @@ function house(){
   const people={kimi:{id:'kimi',kind:'member',inHouse:true,x:436,y:636,member:{name:'Kimi'}},agy:{id:'agy',kind:'member',inHouse:true,x:184,y:924,member:{name:'Agy'}},codex:{id:'codex',kind:'member',inHouse:false,x:0,y:0,member:{name:'Codex'}}};
   const got=[],posted=[];
   const window={HOUSE_CHARACTERS:{getEntityById:id=>people[id]||null,findNearestRecipient:()=>null,triggerDispatchReaction:id=>got.push(id),triggerTreatReaction:()=>got.push('manual')},HOUSE_STATE:{sendRealTreat:()=>posted.push(1)}};
-  const ctx=vm.createContext({window,localStorage:{getItem:()=>null,setItem(){}},navigator:{},document:{},console,performance,Math});
+  let now=0,reduced=false;
+  // 假话筒：一直有人在吹
+  class AudioContext{constructor(){this.state='running';this.currentTime=0;}createMediaStreamSource(){return{connect(){}};}createAnalyser(){return{frequencyBinCount:128,getByteFrequencyData:a=>a.fill(230)};}}
+  window.AudioContext=AudioContext;window.setTimeout=()=>0;const navigator={mediaDevices:{getUserMedia:async()=>({getTracks:()=>[{stop(){}}]})}};
+  const ctx=vm.createContext({window,localStorage:{getItem:()=>null,setItem(){}},navigator,document:{},console,performance:{now:()=>now*1000},Math});
   vm.runInContext(read('config.js'),ctx);vm.runInContext(read('steamer-toy.js'),ctx);
-  const S=window.HOUSE_STEAMER,home=window.HOUSE_CONFIG.STEAMER_HOME;let now=0,reduced=false;
+  const S=window.HOUSE_STEAMER,home=window.HOUSE_CONFIG.STEAMER_HOME;
   const run=(sec,each)=>{for(let t=0;t<sec;t+=1/60){now+=1/60;S.update(1/60,now,reduced);each&&each();}};
-  return {S,home,people,got,posted,run,setReduced:v=>{reduced=v;}};
+  return {S,home,people,got,posted,run,setReduced:v=>{reduced=v;},sleep:sec=>{now+=sec;}};
 }
 test('派活给谁就飞到谁身边开盖，送完飘回一楼；不加你的计数，也不往办公室记账',()=>{
   const h=house();h.S.setDispatched(['kimi']);let opened=null,top=1e9;
@@ -49,4 +53,18 @@ test('不在楼里的人不送，也不会卡住后面的人；还没起飞活�
 });
 test('系统设了减少动态：蒸笼不飞，虾饺直接出现在手边',()=>{
   const h=house();h.setReduced(true);h.S.setDispatched(['kimi']);let flew=false;h.run(8,()=>{if(h.S.getAuto())flew=true;});assert.equal(flew,false);assert.deepEqual(h.got,['kimi']);assert.equal(h.S.getMode(),'idle');
+});
+// 下面四条来自 Kimi 12-31 的审查
+const until=(h,ok)=>{for(let i=0;i<3000&&!ok(h.S.getAuto());i++)h.run(1/60);assert.ok(ok(h.S.getAuto()),'没等到要测的那一刻');};
+test('刚开盖、虾饺还没落手时点了「送一笼点心」，原来那位照样收得到',()=>{
+  const h=house();h.S.setDispatched(['kimi']);until(h,a=>a&&a.stage==='open');h.S.deliverDirectlyTo(h.people.agy,false);h.run(25);assert.deepEqual(h.got,['manual','kimi']);
+});
+test('切到后台很久再回来，期间的新活照送',()=>{
+  const h=house();h.S.setDispatched(['kimi']);h.run(12);h.S.setDispatched([]);h.sleep(120);h.S.setDispatched(['kimi']);h.run(12);assert.deepEqual(h.got,['kimi','kimi']);
+});
+test('飞到一半打开减少动态：当场停飞，虾饺直接出现，只送一次',()=>{
+  const h=house();h.S.setDispatched(['kimi']);until(h,a=>a&&a.y<900);h.setReduced(true);h.run(2/60);assert.equal(h.S.getAuto(),null);h.run(6);assert.deepEqual(h.got,['kimi']);assert.equal(h.S.getMode(),'idle');
+});
+test('吹着气关掉话筒，蒸笼落回桌上，之后照样会自己飞',async()=>{
+  const h=house();await h.S.toggleMic();h.run(1.2);assert.equal(h.S.getMode(),'blowing');h.S.stopMic();h.run(8);assert.equal(h.S.getMode(),'idle');h.S.setDispatched(['kimi']);h.run(12);assert.deepEqual(h.got,['kimi']);
 });
