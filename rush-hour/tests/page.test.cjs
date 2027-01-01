@@ -3,6 +3,10 @@ const SIZES = [[320, 568], [360, 600], [375, 667], [390, 664], [393, 852], [412,
 function inZone(p, where) { const Z = p.R.Z, H = Z.b * 1920 / 1480; p.R.G.shake = 0; const bad = p.R.text().filter(t => t.x0 < Z.l - .6 || t.x1 > Z.r + .6 || t.y0 < Z.t - .6 || t.y1 > Z.b + .6 || (t.y1 > Z.m + .6 && t.y0 > Z.m - t.px && t.x1 > Z.r2 + .6)); assert.deepEqual(bad.map(t => `${t.s} x${t.x0.toFixed(0)}-${t.x1.toFixed(0)} y${t.y0.toFixed(0)}-${t.y1.toFixed(0)}`), [], `${where} 有字出了安全区（高 ${H.toFixed(0)}）`); }
 test('1080×1920：安全区换算对得上 180 / 1480 / 90 / 850 / 700', () => { const { Z } = page({ w: 1080, h: 1920 }).R, k = 1080 / 390; for (const [a, b] of [[Z.t, 180], [Z.b, 1480], [Z.l, 90], [1080 / k - Z.r, 90], [Z.r2, 850], [Z.m, 700]]) assert(Math.abs(a * k - b) < .5, `${a * k} vs ${b}`); });
 test('演示从头到尾，要读的字全在安全区里', () => { const p = page({ w: 1080, h: 1920, search: '?demo=1&manual=1' }); let n = 0, words = 0; while (!p.R.done) { p.R.frame(n, 20); inZone(p, `演示第 ${(n / 20).toFixed(2)} 秒`); words += p.R.text().length; n++; } p.R.frame(n + 30, 20); inZone(p, '演示结尾卡'); assert(words > 5000, '真的画过字'); });
+test('演示里字不压字：丢早餐、全超了时旧飘字让开，清零写进任务栏，不盖住会议屏幕', () => {
+  const p = page({ w: 1080, h: 1920, search: '?demo=1&manual=1' }), seen = {}, bad = []; for (let n = 0; !p.R.done; n++) { p.R.frame(n, 20); const T = p.R.text(), has = re => T.find(t => re.test(t.s)), old = T.filter(t => /^(超过 |膝盖撞下巴)/.test(t.s)), zero = has(/委屈值已清零/); for (const [k, re] of [['丢早餐', /^(叉烧包|煎饺|糯米鸡) −1$/], ['全超了', /^全超了$/]]) { const a = has(re); if (a) { seen[k] = 1; for (const b of old) if (a.x0 < b.x1 && b.x0 < a.x1 && a.y0 < b.y1 && b.y0 < a.y1) bad.push(`${k} ${(n / 20).toFixed(2)}s 压着「${b.s}」`); } } if (zero) { seen.zero = 1; if (zero.y1 > p.R.Z.t + 80) bad.push(`清零 ${(n / 20).toFixed(2)}s 掉出任务栏`); } }
+  assert.deepEqual(Object.keys(seen).sort(), ['zero', '丢早餐', '全超了'].sort(), '三处都真的出现过'); assert.deepEqual(bad, []);
+});
 test('真人会看到的其他画面，字也在安全区里', () => {
   for (const [w, h] of [[1080, 1920], [390, 664], [360, 600], [393, 852]]) {
     const p = page({ w, h, saved: { 'rush-hour.cleared': '1,3' } }), G = p.R.G; p.run(.3); inZone(p, '首页');

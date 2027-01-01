@@ -59,7 +59,7 @@ const shake = a => { G.shake = Math.max(G.shake, a); };
 /* 委屈星：只有剧情能加，和玩得好不好无关 */
 function addStar(text) {
   G.stars = Math.min(7, G.stars + 1); G.starPop = 1; logEv('star', G.stars); sfx('star');
-  float('委屈 +1　' + text, W, Z.t + 92, { size: 20, fill: '#ffd23f', vy: 0, life: 1.6 });
+  float('委屈 +1　' + text, W, Z.t + 92, { size: 20, fill: '#ffd23f', vy: 0, life: 1.6, bg: 1 });
 }
 const LOSE = [['叉烧包先走一步了', '叉烧包 −1'], ['煎饺会飞，就是不会回来', '煎饺 −1'], ['荷叶也没兜住', '糯米鸡 −1']];
 function loseFood(x, y) {
@@ -211,9 +211,9 @@ scenes.ride = {
     this.ph = lerp(this.ph, this.pht, .3); this.v += (2.6 - this.v) * .0145; this.d += this.v / 60; this.btn[0] *= .85; this.btn[1] *= .85; this.rot = lerp(this.rot, Math.sin(this.ph) * .07, .2);
     if (this.up > 0 || this.upv > 0) { this.upv -= 900 / 60; this.up = Math.max(0, this.up + this.upv / 60); if (!this.up) { this.upv = 0; shake(7); sfx('step'); } }
     const b = BUMPS[this.bi];
-    if (b !== undefined && this.d >= b) { this.bi++; if (G.k - this.tapAt < 18) { this.upv = 430; this.v *= .72; const p = pj(0, 1.5, PZ); burst(p[0], p[1], 14, ['#fff', '#ffd23f']); loseFood(p[0], p[1]); if (!foodLeft()) return go('fail', 'food'); } else { this.upv = 130; float(['稳！', '屁股离座成功', '减震全靠腰'][this.bi - 1], W / 2, HY + 90, { size: 26, fill: '#8ff0c0' }); sfx('ok'); } logEv('bump', G.k - this.tapAt); }
+    if (b !== undefined && this.d >= b) { this.bi++; if (G.k - this.tapAt < 18) { fx.floats.length = 0; this.upv = 430; this.v *= .72; const p = pj(0, 1.5, PZ); burst(p[0], p[1], 14, ['#fff', '#ffd23f']); loseFood(p[0], p[1]); if (!foodLeft()) return go('fail', 'food'); } else { this.upv = 130; float(['稳！', '屁股离座成功', '减震全靠腰'][this.bi - 1], W / 2, HY + 90, { size: 26, fill: '#8ff0c0' }); sfx('ok'); } logEv('bump', G.k - this.tapAt); }
     const q = PASSERS[this.pi]; if (q && this.d >= q[0]) { this.pi++; G.stat.pass++; float('超过 ' + q[2], W / 2 - Math.sign(q[1]) * 70, HY + 60, { size: 18, life: .9 }); sfx('whoosh'); }
-    if (this.d >= RD && !this.won) { this.won = G.k; stamp('全超了', { size: 64, sub: '代价是膝盖和下巴', life: 1.1, y: .4 }); sfx('win'); } if (this.won && G.k - this.won > D(50, 44)) { G.clock = Math.max(G.clock, 526); clearLevel(2); go('lobby'); }
+    if (this.d >= RD && !this.won) { this.won = G.k; fx.floats.length = 0; stamp('全超了', { size: 64, sub: '代价是膝盖和下巴', life: 1.1, y: .4 }); sfx('win'); } if (this.won && G.k - this.won > D(50, 44)) { G.clock = Math.max(G.clock, 526); clearLevel(2); go('lobby'); }
   },
 };
 
@@ -265,7 +265,7 @@ scenes.end = {
   upd() {
     if (at(.45)) { sfx('crash'); shake(20); G.flash = 1; burst(W / 2, HY + 60, 30, ['#c79a68', '#e9c79b', '#fff'], 420); G.mission = '打卡'; } if (at(.95)) { stamp('打卡成功', { size: 66, fill: '#8ff0c0', life: 1.5, top: 1, sub: clockStr(1) + '  全公司第一名' }); sfx('win'); }
     if (at(this.P + .1)) { sfx('buzz'); } if (at(this.E)) { G.mode = 'calm'; G.mission = '吃早饭'; } const b = [1, 1.6, 2.2].map(v => this.E + v); b.forEach((s, i) => { if (at(s)) { sfx('bite'); burst(W / 2, HY + 108, 7, ['#fff7ea', '#ffdf9a', '#5c9a4a'], 130); float(['嗯……', '还是热的', '好吃！'][i], W / 2 + (i - 1) * 84, HY + 30, { size: 20, fill: '#fff' }); } });
-    for (let i = 0; i < 7; i++) if (at(this.E + .8 + i * .22)) { G.stars = 6 - i; G.starPop = .7; sfx('ok'); } if (at(this.E + 2.4)) float('委屈值已清零', W, Z.t + 92, { size: 22, fill: '#ffd23f', vy: 12, life: 1.4 });
+    for (let i = 0; i < 7; i++) if (at(this.E + .8 + i * .22)) { G.stars = 6 - i; G.starPop = .7; sfx('ok'); } if (at(this.E + 2.4)) G.mission = '委屈值已清零';
     if (at(this.F)) { this.fin = 1; G.hud = false; logEv('finish', { clock: clockStr(1), food: G.food.slice(), stars: G.stars, playSec: +(G.playTicks / 60).toFixed(2) }); sfx('win'); if (!G.demo) { btn(Z.l, Z.b - 98, 268, 54, '再上一天班', () => { G.playTicks = 0; newRun(1); go('intro'); }, { size: 24 }); btn(Z.l, Z.b - 37, 268, 37, '回首页', () => go('title'), { col: '#fff', size: 16 }); } }
   },
 };

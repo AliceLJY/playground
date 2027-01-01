@@ -4,7 +4,7 @@ const Snd = { ac: null, out: null, nb: null, mute: false, step: 0, r: 7 };
 const jit = () => { Snd.r = (Snd.r * 16807) % 2147483647; return 1 + (Snd.r / 2147483647 - .5) * .12; };   // 每次音高偏一点，连点不像机枪；不占用规则的随机数
 function audioOn() {
   const AC = window.AudioContext || window.webkitAudioContext; if (!AC) return;
-  try { if (!Snd.ac) { Snd.ac = new AC(); const k = Snd.ac.createDynamicsCompressor(); Snd.out = Snd.ac.createGain(); Snd.out.gain.value = .55; Snd.out.connect(k); k.connect(Snd.ac.destination); } if (Snd.ac.state !== 'running') { const p = Snd.ac.resume(); p && p.catch && p.catch(() => {}); } } catch (e) { Snd.ac = null; }
+  try { if (!Snd.ac) { Snd.ac = new AC(); const k = Snd.ac.createDynamicsCompressor(); Snd.out = Snd.ac.createGain(); Snd.out.gain.value = 1.6; Snd.out.connect(k); k.connect(Snd.ac.destination); } if (Snd.ac.state !== 'running') { const p = Snd.ac.resume(); p && p.catch && p.catch(() => {}); } } catch (e) { Snd.ac = null; }
 }
 const live = () => Snd.ac && !Snd.mute && Snd.ac.state === 'running';
 function tone(f, d, type = 'square', v = .12, f2 = 0, delay = 0) {
