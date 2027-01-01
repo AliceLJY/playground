@@ -1,0 +1,24 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+<meta charset="utf-8">
+<title>打工人早高峰</title>
+<meta name="viewport" content="width=device-width,initial-scale=1,maximum-scale=1,user-scalable=no,viewport-fit=cover">
+<style>
+html,body{margin:0;height:100%;overflow:hidden;background:#2b1d3d;overscroll-behavior:none;touch-action:none;-webkit-user-select:none;user-select:none;-webkit-touch-callout:none;-webkit-tap-highlight-color:transparent}
+body{position:fixed;inset:0}
+#game{position:absolute;display:block;touch-action:none}
+#sf{position:absolute;visibility:hidden;padding-top:env(safe-area-inset-top)}
+#tip{position:absolute;left:50%;bottom:24px;transform:translateX(-50%);background:#2b1d3d;color:#fff;font:700 15px sans-serif;padding:10px 16px;border-radius:20px;opacity:0;pointer-events:none;white-space:nowrap}
+</style>
+</head>
+<body>
+<div id="sf"></div><canvas id="game" role="img" aria-label="打工人早高峰 小游戏画面"></canvas><div id="tip" role="status">再点一下退出演示</div>
+<script src="src/rules.js"></script>
+<script src="src/sound.js"></script>
+<script src="src/paint.js"></script>
+<script src="src/places.js"></script>
+<script src="src/hud.js"></script>
+<script src="src/main.js"></script>
+</body>
+</html>

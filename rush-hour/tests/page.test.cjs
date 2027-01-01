@@ -1,0 +1,28 @@
+const test = require('node:test'), assert = require('node:assert/strict'), crypto = require('node:crypto'), { page } = require('./stub.cjs');
+const SIZES = [[320, 568], [360, 600], [375, 667], [390, 664], [393, 852], [412, 700], [430, 932], [1080, 1920], [1280, 800], [700, 340]];
+function inZone(p, where) { const Z = p.R.Z, H = Z.b * 1920 / 1480; p.R.G.shake = 0; const bad = p.R.text().filter(t => t.x0 < Z.l - .6 || t.x1 > Z.r + .6 || t.y0 < Z.t - .6 || t.y1 > Z.b + .6 || (t.y1 > Z.m + .6 && t.y0 > Z.m - t.px && t.x1 > Z.r2 + .6)); assert.deepEqual(bad.map(t => `${t.s} x${t.x0.toFixed(0)}-${t.x1.toFixed(0)} y${t.y0.toFixed(0)}-${t.y1.toFixed(0)}`), [], `${where} 有字出了安全区（高 ${H.toFixed(0)}）`); }
+test('1080×1920：安全区换算对得上 180 / 1480 / 90 / 850 / 700', () => { const { Z } = page({ w: 1080, h: 1920 }).R, k = 1080 / 390; for (const [a, b] of [[Z.t, 180], [Z.b, 1480], [Z.l, 90], [1080 / k - Z.r, 90], [Z.r2, 850], [Z.m, 700]]) assert(Math.abs(a * k - b) < .5, `${a * k} vs ${b}`); });
+test('演示从头到尾，要读的字全在安全区里', () => { const p = page({ w: 1080, h: 1920, search: '?demo=1&manual=1' }); let n = 0, words = 0; while (!p.R.done) { p.R.frame(n, 20); inZone(p, `演示第 ${(n / 20).toFixed(2)} 秒`); words += p.R.text().length; n++; } p.R.frame(n + 30, 20); inZone(p, '演示结尾卡'); assert(words > 5000, '真的画过字'); });
+test('真人会看到的其他画面，字也在安全区里', () => {
+  for (const [w, h] of [[1080, 1920], [390, 664], [360, 600], [393, 852]]) {
+    const p = page({ w, h, saved: { 'rush-hour.cleared': '1,3' } }), G = p.R.G; p.run(.3); inZone(p, '首页');
+    for (const n of [1, 2, 3]) { p.R.startLevel(n); for (let i = 0; i < 14; i++) { p.run(.25); if (G.name === 'fail') break; inZone(p, `第 ${n} 关开局`); } p.R.startLevel(n); p.run(.2); p.R.pause(); p.run(.1); inZone(p, '停一下'); G.paused = 0; }
+    p.R.startLevel(3); for (let i = 0; i < 400 && G.name !== 'fail'; i++) { p.run(.25); inZone(p, '第 3 关不动'); } assert.equal(G.name, 'fail'); p.run(3); inZone(p, '早餐没了');
+    p.R.startLevel(2); G.clock = 539.9; p.R.G.food = [1, 1, 1]; for (let i = 0; i < 40 && G.name !== 'fail'; i++) { p.run(.5); inZone(p, '第 2 关不动'); } assert.equal(G.name, 'fail'); p.run(3); inZone(p, '迟到');
+  }
+});
+test('演示逐帧画出来，两遍每一笔都一样；跳着画和连着画也一样', () => {
+  const pass = jump => { let h = crypto.createHash('sha256'), on = false; const p = page({ w: 360, h: 640, search: '?demo=1&manual=1', log: (k, a, M) => { if (on) h.update(k + a.map(v => typeof v === 'number' ? v.toFixed(3) : v).join() + M.map(v => v.toFixed(3)).join()); } }), out = [];
+    for (let i = 0; i < 1960; i += jump) { const want = i % 49 === 0; if (want) { h = crypto.createHash('sha256'); } on = want; p.R.frame(i, 30); on = false; if (want) out.push(h.digest('hex')); } return out; };
+  const a = pass(1), b = pass(1), c = pass(49); assert.equal(a.length, 40); assert.deepEqual(a, b); assert.deepEqual(a.length, c.length);
+  const st = j => { const p = page({ search: '?demo=1&manual=1' }); for (let i = 0; i <= 1900; i += j) p.R.frame(i, 30); return JSON.stringify([p.R.snapshot(), p.R.events(), p.R.sounds()]); }; assert.equal(st(1), st(50));
+});
+test('?demo=1 和 #demo 都自己从头玩到完，60 / 120 / 30 赫兹的屏幕时长一样', () => { for (const [o, hz] of [[{ search: '?demo=1' }, 60], [{ search: '?demo=1' }, 120], [{ hash: '#demo' }, 30]]) { const p = page(o); assert(p.R.G.demo); let t = 0; while (!p.R.done && t < 90) { p.run(.5, hz); t += .5; } assert(t >= 60 && t <= 65.5, `${hz}Hz ${t}`); assert.deepEqual(p.R.G.food, [0, 0, 1]); } });
+test('手指：拖动跟手；系统打断、丢了抬起、第二根手指都不会粘住', () => {
+  const p = page(); p.run(.2); p.tapBtn(/挤地铁/); assert.equal(p.R.G.name, 'walk'); const S = p.R.G.scene, x = S.x; p.fire('pointerdown', 200, 600); p.fire('pointermove', 260, 600); p.run(.1); assert(S.x > x + .2, '100 毫秒内有反应'); p.fire('pointercancel'); assert.equal(p.R.In.hold, false);
+  p.fire('pointerdown', 100, 600, 5); p.fire('pointerdown', 100, 600, 6); assert.equal(p.R.In.ptr.size, 1); p.fire('pointerup', 100, 600, 6); assert.equal(p.R.In.hold, false); p.fire('pointerdown', 100, 600, 7); p.fire('blur'); assert.equal(p.R.In.hold, false);
+  for (const t of ['touchstart', 'touchmove', 'gesturestart', 'dblclick', 'contextmenu']) { assert(p.fire(t) > 0, t); assert.equal(p.L[t][0].o.passive, false); }
+});
+test('玩到一半能停、能换关、能静音；静音和过关标记记在本机', () => { const p = page(), G = p.R.G; p.run(.2); p.tapBtn(/抢电梯/); assert.equal(G.name, 'lobby'); const Z = p.R.Z, y = Z.t + 62; p.fire('pointerdown', Z.r - 21, y); p.fire('pointerup', Z.r - 21, y); assert.equal(p.store['rush-hour.muted'], '1'); p.fire('pointerdown', Z.r - 67, y); p.fire('pointerup', Z.r - 67, y); assert.equal(G.paused, 1); p.tapBtn(/接着玩/); assert.equal(G.paused, 0); p.R.pause(); p.tapBtn(/挤地铁/); assert.equal(G.name, 'walk'); G.onClear(); G.cleared[2] = 1; G.onClear(); assert.equal(p.store['rush-hour.cleared'], '2'); });
+test('各种屏幕：画布不出界，按钮都点得到、够 40 像素高、互不压住', () => { for (const [w, h] of SIZES) { const p = page({ w, h, sf: h > 800 && w < 500 ? 47 : 0 }); p.run(.1); const cw = parseFloat(p.cv.style.width), ch = parseFloat(p.cv.style.height), k = cw / 390; assert(cw <= w + .5 && ch <= h + .5); const B = p.R.G.btns; assert.equal(B.length, 5); for (const b of B) { assert(b.y > 0 && (b.y + b.h) * k <= ch, `${w}x${h} ${b.s}`); if (w >= 375 && w < 700) assert((b.h + 5) * k >= 40, `${w}x${h} ${b.s} 只有 ${b.h * k}`); } for (const a of B) for (const b of B) if (a !== b) assert(a.x + a.w <= b.x || b.x + b.w <= a.x || a.y + a.h <= b.y || b.y + b.h <= a.y); } });
+test('固定机位 ?view= 真跑到那一刻', () => { for (const [v, s] of [['stare', 'train'], ['knees', 'ride'], ['boss', 'lobby'], ['breakfast', 'end']]) { const p = page({ search: '?view=' + v }); assert.equal(p.data.view, v); assert.equal(p.R.G.name, s); } });
