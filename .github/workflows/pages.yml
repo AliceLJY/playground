@@ -287,6 +287,13 @@ jobs:
           node --check tools/browser-check.cjs
           node --test tests/*.test.cjs
 
+      - name: Check Rush Hour
+        working-directory: rush-hour
+        run: |
+          # 打工人早高峰：全是普通脚本，规则在 Node 里直接跑；测试含自动玩家的难度两侧断言、字不出安全区、字不压字
+          for f in src/*.js tools/*.cjs; do node --check "$f"; done
+          node --test tests/*.test.cjs
+
       - name: Check Secret Sweeper
         working-directory: secret-sweeper
         run: |
@@ -713,6 +720,13 @@ jobs:
           mkdir -p _site/suisui-levels
           cp suisui-levels/index.html suisui-levels/THIRD_PARTY_NOTICES.md _site/suisui-levels/
           cp -R suisui-levels/src suisui-levels/vendor _site/suisui-levels/
+
+      - name: Assemble Rush Hour
+        run: |
+          # 打工人早高峰：二维画布，全部代码画，没有依赖和构建步骤
+          mkdir -p _site/rush-hour
+          cp rush-hour/index.html _site/rush-hour/index.html
+          cp -R rush-hour/src _site/rush-hour/
 
       - name: Assemble Secret Sweeper
         run: |

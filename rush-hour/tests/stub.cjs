@@ -1,0 +1,19 @@
+// 没有浏览器时的替身：会算坐标变换和字宽、把每一笔记成指纹的假画笔，加一个假网页
+const fs = require('node:fs'), path = require('node:path'), D = path.join(__dirname, '..');
+const FILES = ['rules', 'sound', 'paint', 'places', 'hud', 'main'].map(f => path.join(D, 'src', f + '.js'));
+// 字宽往宽了估：汉字、全角 1 个字，数字字母 0.64，其余 0.6
+const width = (s, size) => [...String(s)].reduce((w, ch) => w + (ch.codePointAt(0) > 0x2e7f || '……——·'.includes(ch) ? 1 : /[0-9A-Za-z]/.test(ch) ? .64 : .6), 0) * size;
+function makePen(log) {
+  let M = [1, 0, 0, 1, 0, 0], st = {}, stack = []; const mul = (a, b, c, d, e, f) => { const [A, B, C, E, F, G] = M; M = [A * a + C * b, B * a + E * b, A * c + C * d, B * c + E * d, A * e + C * f + F, B * e + E * f + G]; };
+  const grad = { addColorStop(o, c) { if (!(o >= 0 && o <= 1) || !/^(#([0-9a-f]{3}|[0-9a-f]{6})|rgba\([\d.,\-e]+\))$/i.test(String(c).replace(/\s/g, ''))) throw Error('坏颜色 ' + c); } }, size = () => +(/(\d+(\.\d+)?)px/.exec(st.font || '10px')[1]);
+  const fn = { save() { stack.push([M, Object.assign({}, st)]); }, restore() { const t = stack.pop(); if (t) [M, st] = t; }, translate: (x, y) => mul(1, 0, 0, 1, x, y), scale: (x, y) => mul(x, 0, 0, y, 0, 0), rotate: a => mul(Math.cos(a), Math.sin(a), -Math.sin(a), Math.cos(a), 0, 0), transform: mul, setTransform: (...a) => { M = a; }, getTransform: () => ({ a: M[0], b: M[1], c: M[2], d: M[3], e: M[4], f: M[5] }), measureText: s => ({ width: width(s, size()) }), createLinearGradient: () => grad, createRadialGradient: (a, b, r, x, y, R) => { if (r < 0 || R < 0) throw Error('负半径'); return grad; }, setLineDash() { } };
+  return new Proxy({}, { get(_, k) { if (k in fn) return fn[k]; if (k in st) return st[k]; if (k === 'globalAlpha') return 1; return (...a) => { for (const v of a) if (typeof v === 'number' && !Number.isFinite(v)) throw Error(`${k} 收到坏数字`); if ((k === 'arc' && a[2] < 0) || (k === 'ellipse' && (a[2] < 0 || a[3] < 0))) throw Error(k + ' 负半径'); log && log(k, a, M); }; }, set(_, k, v) { st[k] = v; log && typeof v !== 'object' && log(k, [v], M); return true; } });
+}
+function page({ w = 390, h = 664, search = '', hash = '', sf = 0, log, saved = {} } = {}) {
+  const L = {}, raf = [], store = Object.assign({}, saved), pen = makePen(log), cv = { getContext: () => pen, style: {}, setPointerCapture() { } }, els = { game: cv, sf: {}, tip: { style: {} } }; let now = 1000;
+  const win = { devicePixelRatio: 3 }, env = { window: win, location: { search, hash }, innerWidth: w, innerHeight: h, getComputedStyle: () => ({ paddingTop: sf + 'px' }), performance: { now: () => now }, addEventListener: (t, f, o) => (L[t] = L[t] || []).push({ f, o }), requestAnimationFrame: f => raf.push(f), setTimeout: () => 0, localStorage: { getItem: k => k in store ? store[k] : null, setItem: (k, v) => { store[k] = String(v); } },
+    document: { hidden: false, documentElement: { dataset: {} }, getElementById: i => els[i], createElement: () => ({ getContext: () => makePen(log) }), addEventListener: () => { } } };
+  new Function(...Object.keys(env), FILES.map(f => fs.readFileSync(f, 'utf8').replace(/^'use strict';/, '')).join('\n'))(...Object.values(env));
+  return { R: win.__rush, T: win.__PLAYTEST__, L, cv, store, data: env.document.documentElement.dataset, fire(t, x = 0, y = 0, id = 1, o = {}) { let n = 0; const e = Object.assign({ clientX: x, clientY: y, pointerId: id, isPrimary: true, cancelable: true, preventDefault() { n++; } }, o); for (const l of L[t] || []) l.f(e); return n; }, run(sec, hz = 60) { for (let i = Math.round(sec * hz); i--;) { now += 1000 / hz; for (const f of raf.splice(0)) f(now); } }, tapBtn(re) { const b = this.R.G.btns.find(b => re.test(b.s)), k = parseFloat(cv.style.width) / 390, x = (b.x + b.w / 2) * k + parseFloat(cv.style.left), y = (b.y + b.h / 2) * k + parseFloat(cv.style.top); this.fire('pointerdown', x, y); this.fire('pointerup', x, y); this.run(.05); } };
+}
+module.exports = { page, makePen, FILES };
