@@ -159,7 +159,7 @@ scenes.surge = {
       this.p = clamp(this.p - push * .00042 + (In.hold ? .0002 : .0016), 0, .55);
       const n = Math.floor(this.sw / 330); if (n > this.say) { this.say = n; sfx('whoosh'); if (n === 4) hint('', '……要不，先别使劲？'); if (n === 8) hint('', '松开手指试试'); shake(4); const L = ['越挤越远了', '退后 3 米', '鞋差点掉了', '人群把你还回来了', '别划了，真的', '门在笑你']; float(L[(n - 1) % L.length], W / 2 + (n % 2 ? -60 : 30), HY + 150 + (n % 2) * 28, { size: 23, fill: '#ffb3b8' }); }
       this.idle = In.hold || push ? 0 : this.idle + 1; if (G.k > 54 && this.idle > (this.sw > 200 ? 44 : 100)) { this.carry = 1; logEv('carried', +G.t.toFixed(2)); sfx('pop'); unhint(); G.mode = 'calm'; float('诶？诶诶？', W / 2, HY + 96, { size: 28, fill: '#8ff0c0', life: 1.3 }); }
-    } else { this.carry++; if (this.carry === 96) { sfx('door'); } if (this.carry === 126) { stamp('本关无需操作', { size: 46, life: 2, low: 1, sub: '松手就好，人民群众端你进去', fill: '#8ff0c0' }); sfx('win'); } if (this.carry === D(218, 192)) { G.clock = Math.max(G.clock, 511); clearLevel(1); go('flyer'); } }
+    } else { this.carry++; if (this.carry === 96) { sfx('door'); } if (this.carry === 126) { stamp('本关无需操作', { size: 46, life: 2, low: 1, sub: '松手就好，人潮端你进去', fill: '#8ff0c0' }); sfx('win'); } if (this.carry === D(218, 192)) { G.clock = Math.max(G.clock, 511); clearLevel(1); go('flyer'); } }
   },
 };
 
@@ -202,7 +202,7 @@ scenes.bikes = {
 };
 
 /* ── 2b 左右交替点来蹬车；过坎要松手 ── */
-const RD = 88, BUMPS = [22, 46, 71], PASSERS = [[9, 1.5, '晨跑大爷', '72 岁，配速 5 分', 2], [17, -1.5, '遛狗阿姨', '狗在遛她', 5], [33, 1.5, '踩滑板的实习生', '还没转正', 4], [41, -1.3, '跑车', '300 万，时速 0', -1], [55, 1.5, '外卖小哥', '还剩 2 分钟', 9], [62, -1.5, '送娃电动车', '娃在写作业', 7], [80, 1.4, '隔壁公司的', '手速 Lv.99', 6]];
+const RD = 88, BUMPS = [22, 46, 71], PASSERS = [[9, 1.5, '晨跑大爷', '72 岁，配速 5 分', 2], [17, -1.5, '遛狗阿姨', '狗在遛她', 5], [33, 1.5, '踩滑板的实习生', '还没转正', 4], [41, -1.3, '跑车', '300 万，时速 0', -1], [55, 1.5, '外卖小哥', '还剩 2 分钟', 9], [62, -1.5, '送娃电动车', '娃在背课文', 7], [80, 1.4, '隔壁公司的', '手速 Lv.99', 6]];
 scenes.ride = {
   enter() { G.mode = 'ride'; G.mission = '超过所有人'; hint('骑起来', '左右交替点着蹬，遇到坎就松手'); this.d = 0; this.v = 3.2; this.last = 0; this.ph = 0; this.pht = 0; this.tapAt = -99; this.up = 0; this.upv = 0; this.bi = 0; this.pi = 0; this.rot = 0; this.btn = [0, 0]; this.won = 0; this.taps = 0; },
   upd() {
